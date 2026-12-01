@@ -6153,23 +6153,13 @@
         "track": "lld",
         "title": "Observer pattern: tell subscribers when something changes",
         "minutes": 45,
-        "builds_on": "Day 16 · Strategy, an interface whose objects are passed in, Day 9 · open/closed, and Day 21 · enums",
-        "points": [
-          "Observer: a subject keeps a list of subscribers (observers) and calls each one when something changes. Observers subscribe and unsubscribe themselves; the subject never knows their concrete classes.",
-          "Its parts: the subject, with `subscribe(obs)`, `unsubscribe(obs)` and a notify loop; and an Observer interface, an ABC with one method such as `on_status(order_id, status)`.",
-          "Why: the thing that changes, such as an order, doesn't import the SMS, screen or analytics code. A new listener is one new class and one subscribe call, with no edits to the subject (Day 9).",
-          "Push or pull: pass the event's data in the call (push), or pass the subject and let each observer read what it needs (pull). Push is simpler; pull suits observers that need different fields.",
-          "In Python, an observer can also be a plain function: the subject keeps a list of callables, the same shortcut as Day 16's function strategies.",
-          "Pitfalls: one observer that raises shouldn't stop the rest, so catch, log and carry on; loop over a copy of the list, so an observer that unsubscribes mid-loop doesn't break it; and observers you forget to unsubscribe are never freed.",
-          "Strategy gives an object one swappable way to do its job; Observer lets many objects hear about one event. Across services, the same idea becomes publish/subscribe through a message queue (Day 39)."
-        ],
         "say": "In the Observer pattern a subject keeps a list of subscribers and notifies each one through a small interface, so new reactions are new classes rather than edits, and one failing subscriber doesn't stop the others.",
         "example": [
-          "A food app: when an order's status changes, the customer gets an SMS, the restaurant's screen updates and analytics logs it. Order.set_status calls all three directly, so Order imports all their code.",
-          "Observer: `class OrderObserver(ABC)` with an abstract `on_status(order_id, status)`. Order keeps `self._observers = []` with `subscribe(obs)` and `unsubscribe(obs)`.",
-          "`set_status(new)` stores the status, then calls `obs.on_status(self.id, new)` for each obs in a copy of the list. Order never names SmsNotifier.",
-          "A delivery-partner app is one new observer class and one subscribe call; Order doesn't change (Day 9).",
-          "Test with a FakeObserver that appends each call to a list, then assert it received `(\"o42\", Status.PICKED_UP)`, with Status an Enum (Day 21)."
+          "The job: Order.set_status calls three listeners by name, and a delivery-partner app is coming. What keeps changing? Not the status logic, but the list of who cares. So Order is the subject and each listener is an observer.",
+          "What does each listener need? Only the order's id and its new status, so push them: `class OrderObserver(ABC)` with `on_status(order_id, status)`. Status is an Enum (Day 21), so a typo such as `Status.PIKCED_UP` fails at once.",
+          "What if one listener breaks, or leaves mid-loop? Order keeps `self._observers = []` with subscribe and unsubscribe, and `set_status(new)` stores the status, then loops over `list(self._observers)`, calling each one inside try/except and printing which one failed.",
+          "How does the delivery-partner app get in without opening Order? `class PartnerApp(OrderObserver)` plus one line in main(): `order.subscribe(PartnerApp())`, next to the SMS and kitchen-screen lines. Order's file isn't touched (Day 9).",
+          "How do I prove it? With fakes, as on Day 14: a Recorder observer appends each call to `self.events`. Subscribe two, call `set_status(Status.PICKED_UP)` on order \"o42\", and assert both hold `[(\"o42\", Status.PICKED_UP)]`. Then subscribe an observer that raises before them, and assert both recorders still got the event."
         ],
         "tasks": [
           {
@@ -6198,6 +6188,81 @@
             "kind": "article",
             "source": "refactoring.guru"
           }
+        ],
+        "why": "Machine-coding briefs keep saying \"and when the status changes, tell…\": the customer's SMS, the restaurant's screen, a display board. Written the quick way, the class that changes calls every listener by name and is edited for each new one. Observer makes each listener a small class that subscribes itself.",
+        "builds_on": "Day 16 · Strategy: one small interface, with the object passed in, Day 9 · open/closed: a new case is a new class, not an edit, Day 14 · a fake passed in so a test can check what was sent, and Day 21 · enums for a fixed set of values",
+        "recall": {
+          "q": "From Day 16: a Trip holds a fare strategy. How many does it hold at a time, and who chooses it?",
+          "a": "One, chosen outside Trip and passed in; Trip just calls fare(km). Today it turns round: one object, many listeners, and they add themselves."
+        },
+        "goals": [
+          "Name Observer's parts (the subject, the observer interface, subscribe, unsubscribe and the notify loop) and build them in Python.",
+          "Turn a class that calls its listeners by name into a subject that tells whoever subscribed, so a new listener is one class and one subscribe call.",
+          "Make the notify loop safe: an observer that raises, or one that unsubscribes mid-loop, doesn't stop the rest."
+        ],
+        "lesson": [
+          {
+            "lead": "The picture: the newspaper round",
+            "text": "A newspaper vendor keeps a list of houses. Each morning he drops the paper at every house on the list. A new family asks to be added; a family going on holiday asks to stop.\n\nThat is the Observer pattern. One object, the subject, keeps a list of subscribers, the observers, and tells each of them when something changes. Observers add and remove themselves; the subject knows only that they all answer one small method.",
+            "check": {
+              "q": "In that picture, which is the subject, which are the observers, and who decides that a house joins the list?",
+              "a": "The vendor is the subject and the houses are the observers. The house decides: it asks to subscribe, and the vendor just keeps the list."
+            }
+          },
+          {
+            "lead": "The problem: one class that knows every listener",
+            "text": "A food app's Order has `set_status(new)`. When the status changes, the customer gets an SMS, the restaurant's screen updates and analytics records it. The quick version calls all three by name inside set_status: `self.sms.send(…)`, `self.screen.refresh(…)`, `self.analytics.track(…)`.\n\nNow Order imports SMS, screen and analytics code it has no business knowing, and a fourth listener, say a delivery-partner app, means opening Order and adding a line. That is Day 9's smell: working code edited for every new case.",
+            "check": {
+              "q": "Product wants a push notification when an order is picked up. In the quick version, which class do you edit, and why is that a smell?",
+              "a": "Order itself: set_status gets one more call. Every new listener edits tested code whose only job is to store a status, which breaks open/closed (Day 9)."
+            }
+          },
+          {
+            "lead": "The two parts: an interface and a list",
+            "text": "One: the observer interface, an ABC with one method, like Day 16's strategies. `class OrderObserver(ABC):` with `@abstractmethod def on_status(self, order_id, status)`. SmsNotifier, KitchenScreen and Analytics each write their own on_status.\n\nTwo: the subject keeps a list and three methods. `subscribe(obs)` appends to `self._observers`, `unsubscribe(obs)` removes it, and set_status stores the new status and then runs the notify loop, calling `obs.on_status(self.id, new)` for each one. Order never names SmsNotifier. The wiring lives in main(): `order.subscribe(SmsNotifier(sender))`.",
+            "check": {
+              "q": "Who calls subscribe, and does Order ever import SmsNotifier?",
+              "a": "The code that wires things up, usually main(), calls `order.subscribe(SmsNotifier(…))`. Order never imports it: it only knows it holds things with an on_status method."
+            }
+          },
+          {
+            "lead": "What to send: push or pull, and functions as observers",
+            "text": "Push: the subject passes the event's data in the call, `on_status(order_id, status)`, and each observer gets exactly that. Pull: the subject passes itself, `on_change(order)`, and each observer reads the fields it needs. Push is simpler; pull suits observers that need different fields.\n\nIn Python an observer with no settings can be a plain function, the same shortcut as Day 16's function strategies: the subject keeps a list of callables and calls `fn(order_id, status)`. One catch: to unsubscribe a function you must pass the same function object, so keep a name for it. A second lambda that looks the same is a different object.",
+            "check": {
+              "q": "Analytics wants the order's total and its restaurant; the SMS wants only the status. Push or pull?",
+              "a": "Pull suits this: pass the order and let each observer read what it needs, instead of a method whose arguments grow with every new listener. If everyone needed only the status, push would be simpler."
+            }
+          },
+          {
+            "lead": "Make the notify loop safe",
+            "text": "Three things go wrong in the loop.\n\nAn observer raises. The exception leaves the loop, and every observer after it misses the event, though they did nothing wrong. Wrap each call: `try:` the call, `except Exception as e:` print which observer failed and why, then carry on.\n\nAn observer unsubscribes inside its own call, such as a one-time alert. Loop over the live list and the removal shifts the rest left, so the loop skips one: with [a, b, c], a removes itself, the list becomes [b, c], and the loop's next position holds c. b never hears. Loop over a copy, `for obs in list(self._observers):`.\n\nForgotten observers. The subject's list keeps every observer alive, so one nobody unsubscribed is never freed and keeps getting events. Unsubscribe when a listener's job ends, such as when a screen closes.",
+            "check": {
+              "q": "Observers [a, b, c], a loop over the live list, and a unsubscribes itself during its call. Who hears the event?",
+              "a": "a and c. Removing a shifts b into the position the loop has already passed, so b is skipped. Looping over a copy fixes it."
+            }
+          },
+          {
+            "lead": "Observer or Strategy, and where it goes next",
+            "text": "Both use a small interface, so they get mixed up. Strategy: one object uses one swappable way to do its job, chosen from outside (Day 16's Trip and its fare). Observer: many objects are told about one event, and they subscribe themselves; the subject doesn't know who they are or how many.\n\nAcross services the same idea becomes publish/subscribe through a message queue: \"order placed\" goes out once, and the email, kitchen and analytics services each get a copy (Day 39).",
+            "check": {
+              "q": "A checkout uses one of three fee rules. A stock ticker must update a chart, an alert and a log on every price change. Which is Strategy and which is Observer?",
+              "a": "The fee rule is Strategy: one swappable way, chosen for the checkout. The ticker is Observer: many listeners told about one event."
+            }
+          }
+        ],
+        "mistakes": [
+          "The subject checking which observer it holds (`if isinstance(obs, SmsNotifier)`). It should only call the interface method; whatever is special about the SMS goes in SmsNotifier's own on_status.",
+          "Looping over the live list. An observer that unsubscribes mid-loop makes the next one miss the event; loop over `list(self._observers)`.",
+          "No try/except around each call, so one broken observer silences all the others. Catch, say which one failed, carry on.",
+          "Reaching for Observer when there is one listener that will never change. A direct call is clearer; switch when a second listener shows up."
+        ],
+        "next": [
+          "Day 35 · the parking lot: a display board subscribes and hears the free spots after every park and leave",
+          "Day 37 · the State pattern: an order's states change it, and Observer tells the subscribers when they do",
+          "Day 39 · message queues: Observer across services, as publish/subscribe through a topic",
+          "Day 49 · a logging framework: handlers are observers of the logger, and one that raises mustn't stop the rest",
+          "Day 63 · a coffee machine: the inventory is a subject, and staff screens get one low-stock alert",
+          "Day 98 · a pub-sub queue built by hand, with consumers on their own threads"
         ]
       }
     ],
