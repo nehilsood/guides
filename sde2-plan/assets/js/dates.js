@@ -1,13 +1,14 @@
-export const START = "2026-11-02";
+export const START = "2026-11-30";
 export const DAYS = 180;
 
 const MS_PER_DAY = 86400000;
-const DAY_ZERO = Date.UTC(2026, 10, 1);
 
 const parse = (dateStr) => {
   const [y, m, d] = dateStr.split("-").map(Number);
   return Date.UTC(y, m - 1, d);
 };
+
+const DAY_ZERO = parse(START) - MS_PER_DAY;
 
 const format = (ms) => new Date(ms).toISOString().slice(0, 10);
 
