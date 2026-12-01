@@ -2265,33 +2265,22 @@
         "track": "lld",
         "title": "SOLID 1: single responsibility and open/closed",
         "minutes": 45,
-        "builds_on": "Day 7 · composition and abstract base classes: SOLID says when to split a class and how to extend it",
-        "points": [
-          "SOLID is five rules for classes that stay easy to change. Today: S and O.",
-          "Single responsibility: a class should have one reason to change, meaning one job that one group of people asks you to change.",
-          "Smell: a name with \"And\" or \"Manager\", or one class that computes, formats and saves. Each part changes for a different reason, so every edit risks the others.",
-          "Fix: split it into small classes with one job each, and let a coordinator use them (composition, Day 7).",
-          "Open/closed: add new behaviour by adding code, not by editing code that already works and is tested.",
-          "Smell: an if/elif chain on a type string ('student', 'staff', …) that grows with every new case and is often copied into several methods.",
-          "Fix: one class per case behind a shared abstract method, plus a dict from name to object. A new case is one new class and one dict entry. Day 16's Strategy pattern builds on exactly this.",
-          "Don't split or abstract before a second reason or a second case actually shows up. An interface with a single implementation is just more code to read."
-        ],
         "say": "A class should have one reason to change, and new cases should arrive as new classes rather than new elif branches; I apply both once a second reason or case actually shows up.",
         "example": [
-          "Start: an Invoice class with total(), to_pdf() and email(). It has three reasons to change: tax rules, the PDF layout and the mail provider.",
-          "Single responsibility: split it into InvoiceCalculator.total(items), PdfRenderer.render(invoice) and Mailer.send(to, file). InvoiceService holds all three and calls them in order.",
-          "The discount code reads: if kind == \"student\": 10% off, elif kind == \"staff\": 20% off. A festival discount means editing this tested method.",
-          "Open/closed: an abstract Discount class with apply(total), implemented by StudentDiscount and StaffDiscount. DISCOUNTS = {\"student\": StudentDiscount(), \"staff\": StaffDiscount()}.",
-          "Adding FestivalDiscount is one new class and one dict entry. Nothing that already works is edited."
+          "Start: an Invoice class with `total()`, `to_pdf()` and `email()`. Who would ask me to change it? Accounts when tax rules change, design when the PDF layout changes, and operations when we switch mail providers. Three reasons, so three jobs.",
+          "So I split it: `InvoiceCalculator.total(items)`, `PdfRenderer.render(invoice)` and `Mailer.send(to, file)`. InvoiceService takes all three in its `__init__` and calls them in order. A new PDF layout now touches only PdfRenderer.",
+          "Next, the discount code reads: `if kind == \"student\"`: 10% off, `elif kind == \"staff\"`: 20% off. Marketing wants a festival discount, and here that means editing a tested method. Open/closed is broken.",
+          "So an abstract `Discount` class with `apply(total)`, implemented by StudentDiscount and StaffDiscount. The lookup becomes `DISCOUNTS = {\"student\": StudentDiscount(), \"staff\": StaffDiscount()}`, and the caller writes `DISCOUNTS[kind].apply(total)`.",
+          "Now FestivalDiscount is one new class and one dict entry, and nothing that already works is edited. Last check: did I build anything for a case that doesn't exist yet? No: every class here has a real reason or a real case behind it."
         ],
         "tasks": [
           {
             "id": "d9-lld-1",
-            "text": "Write a ReportJob class that reads numbers from a CSV file, computes their mean and max, and writes one line of HTML. List its reasons to change in a comment, then split it into a reader, a calculator and a writer, with ReportJob coordinating them."
+            "text": "Write a ReportJob class whose run(numbers) works out the mean and max of a list of numbers and returns one line of HTML, such as `<p>mean 4.0, max 9</p>`. List its reasons to change in a comment, then split it into a calculator and a formatter, with ReportJob coordinating them."
           },
           {
             "id": "d9-lld-2",
-            "text": "Write shipping_cost(kind, kg) as an if/elif on 'standard', 'express' and 'same_day'. Rewrite it with a Shipping ABC, one class per kind and a dict from name to object. Then add 'drone' without editing any existing class."
+            "text": "Start from this if/elif: shipping_cost(kind, kg) is 40 + 10 × kg for 'standard', 80 + 15 × kg for 'express' and 150 for 'same_day'. Rewrite it with a Shipping ABC with cost(kg), one class per kind and a dict from name to object, and check it gives the same answers. Then add 'drone' (200 flat) without editing any existing class."
           }
         ],
         "primary": {
@@ -2314,6 +2303,71 @@
             "kind": "article",
             "source": "Wikipedia"
           }
+        ],
+        "why": "Day 0 asked what single responsibility means, and it is one of the most asked object-design questions. Today you learn the first two SOLID rules: when a class is doing too much and how to split it, and how to add a new case without editing code that already works. Most of the patterns from Day 16 on are one of these two moves with a name.",
+        "builds_on": "Day 7 · composition and abstract base classes: objects built from small parts, and a contract every subclass must keep",
+        "recall": {
+          "q": "From Day 7: notices go out by email or SMS, in plain text or HTML. Why one Notifier(channel, formatter) instead of four subclasses, and what does an abstract base class add?",
+          "a": "Two things vary independently, so subclasses multiply (2 × 2 = 4, and more with every new option), while composition needs one small part per option. An abstract base class writes the contract: a subclass missing an @abstractmethod can't even be created. Today uses both: splitting a class into parts, and one class per case behind an abstract method."
+        },
+        "goals": [
+          "Say what single responsibility means, spot a class that breaks it, and split it into parts with a coordinator.",
+          "Say what open/closed means, spot the growing if/elif chain, and replace it with one class per case and a dict.",
+          "Say when not to apply either rule yet."
+        ],
+        "lesson": [
+          {
+            "lead": "Single responsibility: one reason to change",
+            "text": "SOLID is five rules for classes that stay cheap to change, one per letter. Today is S and O; Day 14 does L, I and D.\n\nPicture a small office where one person runs payroll, fixes the printers and orders lunch. Every request lands on the same desk, and a rushed payroll fix can break the lunch order. Single responsibility says a class should have one reason to change: one job, which one group of people asks you to change. One job isn't one method: a tax calculator can have five methods, as long as they all change when the tax rules do.",
+            "check": {
+              "q": "A SignupHandler checks the signup form, saves the user to the database and sends a welcome SMS. List its reasons to change.",
+              "a": "Three: the form's rules change, the database or its tables change, and the SMS provider or the message changes. Three reasons means three jobs in one class."
+            }
+          },
+          {
+            "lead": "Spot it, then split it",
+            "text": "The smells: a name with \"And\" or \"Manager\" in it, or one class that computes, formats and saves. Each part changes for a different reason, so every edit to one risks the others, and you can't test the maths without also touching files or the network.\n\nThe fix is Day 7's composition: small classes with one job each, and a thin coordinator that holds them and calls them in order. The coordinator holds no rules of its own: it only says \"first this, then that\".",
+            "check": {
+              "q": "You split the SignupHandler into a FormValidator, a UserRepo and an SmsSender, with a SignupService calling them in order. The SMS provider changes. Which classes do you edit?",
+              "a": "Only SmsSender. The validator, the repo and the coordinator stay as they are, so nothing else needs retesting."
+            }
+          },
+          {
+            "lead": "Open/closed: add a case without opening working code",
+            "text": "A power strip lets you plug in a new lamp without rewiring the house. Open/closed asks the same of code: open for extension (you can add behaviour), closed for modification (you add it as new code, not by editing code that already works and is tested).\n\nThe smell is an if/elif chain on a type string. A notes app exports a note with `if fmt == \"txt\": ... elif fmt == \"md\": ...`, and the same chain sits in `file_name()` to pick the extension. Every new format means editing tested functions, and the copy you miss is a bug.",
+            "check": {
+              "q": "The app adds 'html' to export() but forgets file_name(). What goes wrong?",
+              "a": "file_name() doesn't know 'html', so HTML exports get the wrong file name or fail when the program runs. And two tested functions were opened, so the txt and md exports need retesting too."
+            }
+          },
+          {
+            "lead": "The fix: one class per case, and a dict",
+            "text": "Give every case its own class behind shared abstract methods (Day 7's contract), and find it by name in a dict instead of an if/elif. `class Exporter(ABC):` with `@abstractmethod def export(self, note)` and `@abstractmethod def extension(self)`. `TextExporter(Exporter)` and `MarkdownExporter(Exporter)` each write both. Then `EXPORTERS = {\"txt\": TextExporter(), \"md\": MarkdownExporter()}`, and the caller writes `EXPORTERS[fmt].export(note)`.\n\nBoth chains are gone: everything about Markdown, its text and its extension, lives in one class you can test alone, and the caller never changes.",
+            "check": {
+              "q": "With exports written this way, what exactly do you write to add 'html'?",
+              "a": "One HtmlExporter(Exporter) class with its own export(note) and extension(), and one dict entry, \"html\": HtmlExporter(). The other exporters and the caller stay as they are."
+            }
+          },
+          {
+            "lead": "Wait for the second case",
+            "text": "Both rules cost something: more classes and more files to read, and an interface with a single implementation is just more code. So don't split or abstract on a guess. Apply a rule when the second reason to change, or the second case, actually shows up, and say so in an interview: it shows you know the rule and its price.",
+            "check": {
+              "q": "A notes app has exported only plain text for two years. Should you build an Exporter ABC and a dict today?",
+              "a": "No. Keep the plain function. When a second format really arrives, add the ABC, one class per format and the dict."
+            }
+          }
+        ],
+        "mistakes": [
+          "Reading \"one job\" as \"one method\" and ending up with a class per function. A class can have many methods if they all change for the same reason.",
+          "Splitting the class but leaving the if/elif chain in the coordinator. The choice of case belongs in one dict lookup.",
+          "Adding an ABC with a single subclass \"for later\". Wait until the second case actually shows up."
+        ],
+        "next": [
+          "Day 14 · SOLID 2: subclasses that keep their parent's promises (L), small interfaces (I), and parts passed in from outside (D)",
+          "Day 16 · the Strategy pattern: today's one-class-per-case fix, named, and swapped while the program runs",
+          "Day 21 · the machine-coding playbook: entities hold the data, services hold the rules, and the driver does input and output",
+          "Day 23 · the Factory pattern: today's dict of objects becomes a dict of classes, the one place that creates them",
+          "Day 44 · Singleton: a class that does its job and also controls how many of it exist breaks today's first rule"
         ]
       }
     ],
@@ -2335,8 +2389,8 @@
         "a": "A seen set: for each word, check whether its reverse is already in the set, then add the word. Checking first means a palindrome such as \"level\" can't match itself. O(n·L) time for n words of length L, O(n·L) memory."
       },
       {
-        "q": "A PaymentProcessor has an if/elif on 'upi', 'card' and 'netbanking', and adding 'wallet' means editing it. Which principle does it break, and how do you fix it?",
-        "a": "Open/closed. Make a PaymentMethod ABC with pay(amount), one class per method, and a dict from name to object. Adding a wallet is one new class and one dict entry."
+        "q": "A Billing class works out tax with an if/elif on 'food', 'clothes' and 'electronics' (clothes pay one rate below ₹1,000 and another above), and adding 'books' means editing it. Which principle does it break, and how do you fix it?",
+        "a": "Open/closed. Make a TaxRule ABC with tax(price), one class per category, and a dict from category name to object. Adding books is one new class and one dict entry."
       }
     ],
     "agent": {
@@ -2545,25 +2599,14 @@
         "track": "hld",
         "title": "Back-of-the-envelope maths: requests per second, storage, bandwidth",
         "minutes": 45,
-        "builds_on": "Day 6 · scaling out: estimates tell you how many servers you need and whether one database is enough",
-        "points": [
-          "Estimates decide the design: one database or several, whether a cache is needed, how many servers. Within 10× is good enough, as long as you say every assumption out loud.",
-          "A day has 86,400 seconds; round it to 100,000 for mental maths. So 1 million requests a day is about 10 to 12 per second.",
-          "Requests per second (QPS) = daily active users × actions per user per day ÷ 86,400. Peak is often 2 to 3 times the average; say which multiplier you use.",
-          "Storage = new items per day × bytes per item × days kept × copies (often 3 replicas).",
-          "Bandwidth = QPS × bytes per request or response. Multiply bytes by 8 to get bits per second.",
-          "Sizes: KB = 10^3, MB = 10^6, GB = 10^9, TB = 10^12, PB = 10^15 bytes. One ASCII character is 1 byte, a 64-bit integer 8 bytes, and a phone photo a few hundred KB to a few MB.",
-          "Work out reads and writes separately. Many more reads than writes points to caching, which starts on Day 13.",
-          "Servers needed ≈ peak QPS ÷ what one server handles (assume, say, 1,000 simple requests per second), plus spare for failures."
-        ],
         "say": "I estimate QPS as users × actions ÷ 86,400 with a peak multiplier, storage as items × size × retention × replicas, and bandwidth as QPS × payload, rounding hard and stating each assumption.",
         "example": [
-          "Order history for a food-delivery app: 10 million daily users, each placing 0.2 orders and opening their history 5 times a day.",
-          "Writes: 2 million orders a day ÷ 86,400 ≈ 23 per second (the 100,000 shortcut says 20). Peak at 3× ≈ 70 per second.",
-          "Reads: 50 million history views a day ≈ 580 per second, peaking near 1,700. Reads outnumber writes 25 to 1.",
-          "Storage: 2 million orders × 1 KB = 2 GB a day, about 730 GB a year, or about 2.2 TB a year with 3 replicas.",
-          "Bandwidth: 1,700 peak reads × 10 KB per history page ≈ 17 MB/s, about 140 Mbit/s.",
-          "Verdict: storage fits one database; the read load is what to plan for, so a cache in front is worth it."
+          "The ask: order history for a food-delivery app. I say my assumptions first: 10 million daily users, each placing 0.2 orders a day (one every five days) and opening their history 5 times a day. An order record is 1 KB, kept 1 year, 3 copies; a history page is 10 KB; peak is 3× the average.",
+          "Writes: 10M × 0.2 = 2 million orders a day. 2,000,000 ÷ 86,400 ≈ 23 a second (the shortcut says 20). Peak: 3 × 23 ≈ 70 a second.",
+          "Reads: 10M × 5 = 50 million history views a day. ÷ 86,400 ≈ 580 a second, peaking near 1,700. Reads outnumber writes 50 million to 2 million, 25 to 1.",
+          "Storage: 2 million orders × 1 KB = 2 GB a day. × 365 ≈ 730 GB a year, and × 3 copies ≈ 2.2 TB.",
+          "Bandwidth: 1,700 peak reads × 10 KB ≈ 17,000 KB/s = 17 MB/s. × 8 ≈ 140 Mbit/s.",
+          "Verdict: 2.2 TB and 70 writes a second fit one database. The reads are what to plan for: 1,700 ÷ 1,000 rounds up to 2 servers, so 3 with a spare, and a 25-to-1 read ratio says put a cache in front."
         ],
         "tasks": [
           {
@@ -2594,6 +2637,81 @@
             "title": "System Design School · Latency Reference Card",
             "href": "../system-design-school/reference/latency-numbers.html"
           }
+        ],
+        "why": "Early in every design interview comes \"how much traffic, and how much data?\" Your numbers decide the design: one database or several, whether a cache is needed, how many servers. Today you learn the few facts and formulas that turn \"10 million users\" into requests per second, terabytes and megabits, in your head, in about three minutes.",
+        "builds_on": "Day 6 · scaling out: more servers behind a load balancer, with one database behind them as the next weak spot",
+        "recall": {
+          "q": "From Day 6: what does scaling out mean, and which box did the scaled-out design leave as the next weak spot?",
+          "a": "More machines running the same code, with a load balancer sharing the requests between them; it needs stateless servers. The next weak spot was the single database behind them all. Today's numbers tell you how many servers you need and whether that one database can cope."
+        },
+        "goals": [
+          "Turn daily users into average and peak requests per second, with reads and writes worked out separately.",
+          "Estimate storage and bandwidth with units, rounding hard and saying each assumption out loud.",
+          "Turn the numbers into decisions: how many servers, one database or more, a cache or not."
+        ],
+        "lesson": [
+          {
+            "lead": "Why rough numbers are enough",
+            "text": "Before booking a wedding hall, you count the guests roughly. 200 or 2,000 changes everything; 200 or 230 changes nothing. Design estimates work the same way: you need the size of the problem, not its exact value.\n\nSo round hard and aim to land within about 10 times of the truth. What matters is that every assumption is said out loud (\"I'll assume 10 million daily users\"), so the interviewer can correct one number instead of the whole answer.",
+            "check": {
+              "q": "Your estimate says 700 requests a second; the true number is 1,100. Is that a problem?",
+              "a": "No. It is well within 10 times, and both numbers lead to the same design. An answer of 7 or 70,000 would have changed the design."
+            }
+          },
+          {
+            "lead": "The one number to remember: a day is about 100,000 seconds",
+            "text": "A day has 24 × 60 × 60 = 86,400 seconds. For mental maths, round it to 100,000 (10^5), knowing the answer comes out a little low.\n\nSo 1 million requests a day is 1,000,000 ÷ 100,000 = 10 a second with the shortcut, or about 11.6 with the exact divisor, 86,400. Every rate in an estimate goes through this one division.",
+            "check": {
+              "q": "A service gets 100 million requests a day. Roughly how many a second?",
+              "a": "100,000,000 ÷ 100,000 = 1,000 a second with the shortcut; ÷ 86,400 it is about 1,160."
+            }
+          },
+          {
+            "lead": "Requests per second, from users",
+            "text": "Interviewers give you users, not requests. So: requests per second (QPS, queries per second) = daily active users × actions per user per day ÷ 86,400.\n\nTraffic isn't flat: 9 p.m. is far busier than 4 a.m. Peak is often 2 to 3 times the average, so pick a multiplier and say it. And work out reads and writes separately, because they need different fixes: heavy reads point to a cache, heavy writes to more database machines.",
+            "check": {
+              "q": "A ride app has 5 million daily users, each booking 2 rides a day. What are the average and peak bookings a second, with a 3× peak?",
+              "a": "5M × 2 = 10 million a day. 10,000,000 ÷ 86,400 ≈ 116 a second (the shortcut says 100). Peak ≈ 3 × 116 ≈ 350 a second."
+            }
+          },
+          {
+            "lead": "Sizes, and storage",
+            "text": "Use powers of ten: KB = 10^3 bytes, MB = 10^6, GB = 10^9, TB = 10^12, PB = 10^15. Each step is 1,000 times the last. The reading counts in powers of two; 2^10 = 1,024 ≈ 1,000, so estimates come out the same. Sizes worth knowing: one ASCII character is 1 byte, a 64-bit integer or timestamp is 8 bytes, a row of text fields is a few hundred bytes to a few KB, and a phone photo is a few hundred KB to a few MB.\n\nThen storage = new items per day × bytes per item × days kept × copies. Data is usually kept as 3 copies (replicas) on different machines, so one dying loses nothing. Don't forget that last factor.",
+            "check": {
+              "q": "Each of those 10 million rides a day is a 500-byte record, kept 1 year with 3 copies. How much storage?",
+              "a": "10M × 500 B = 5 × 10^9 bytes = 5 GB a day. × 365 ≈ 1,825 GB ≈ 1.8 TB a year. × 3 copies ≈ 5.5 TB."
+            }
+          },
+          {
+            "lead": "Bandwidth: bytes a second, then bits",
+            "text": "Bandwidth = requests per second × bytes per request or response. That gives bytes a second. Network links are sold in bits a second, and a byte is 8 bits, so multiply by 8: 1 MB/s is 8 Mbit/s.\n\nUse the peak here: the link must carry the busiest minute, not the average one.",
+            "check": {
+              "q": "At the peak of 350 bookings a second, each response is 2 KB. What bandwidth is that, in MB/s and in Mbit/s?",
+              "a": "350 × 2 KB = 700 KB/s = 0.7 MB/s. × 8 ≈ 5.6 Mbit/s. That is small: bandwidth isn't this design's problem."
+            }
+          },
+          {
+            "lead": "From numbers to decisions",
+            "text": "The numbers matter only for what they decide. Three questions turn them into design.\n\nServers: peak QPS ÷ what one server handles (assume about 1,000 simple requests a second), plus a spare, so a crash at peak is safe, as on Day 6. The database: tens of GB to a few TB and hundreds of writes a second sit comfortably on one machine; many TB, or tens of thousands of writes a second, mean splitting it. A cache: if reads outnumber writes 10 to 1 or more, the same data is read again and again, and a cache in front of the database pays off. That is Day 13.",
+            "check": {
+              "q": "Peak traffic is 7,200 requests a second, and one server handles 1,000. How many servers do you run?",
+              "a": "7,200 ÷ 1,000 = 7.2, so 8 carry the peak, plus 1 spare: 9."
+            }
+          }
+        ],
+        "mistakes": [
+          "Giving a number with no assumption behind it. Say each one (\"10 million daily users, 3× peak\") so it can be checked.",
+          "Forgetting the peak or the copies. Size servers for the peak, not the average, and multiply storage by the number of copies.",
+          "Mixing bytes and bits. Storage is counted in bytes, network links in bits: multiply by 8.",
+          "Doing exact arithmetic. 86,400 ≈ 100,000 is fine; the goal is the size, and the time is better spent on the design."
+        ],
+        "next": [
+          "Day 13 · caching: the read-to-write ratio you work out today is the signal for a cache",
+          "Day 20 · choosing a database: the data's size and the read and write numbers feed the choice",
+          "Day 32 · the 45-minute framework: estimates get about 3 minutes, and only the numbers that change a decision",
+          "Day 34 · a URL shortener: 100 million new links a month turned into writes and redirects a second",
+          "Day 41 · sharding: what to do when the numbers say one database machine isn't enough",
+          "Day 69 · a news feed: 2 billion feed reads a day, about 23,000 a second, and what that forces"
         ]
       }
     ],
@@ -2839,25 +2957,14 @@
         "track": "hld",
         "title": "Caching: cache-aside, write-through, TTL, eviction, hit rate",
         "minutes": 150,
-        "builds_on": "Day 11 · read-heavy estimates, and Day 6 · scaling out, where the single database became the next bottleneck",
-        "points": [
-          "A cache keeps copies of often-read data in memory, for example in Redis, so most reads skip the database. A Redis read takes about a millisecond; a database query often takes several to tens.",
-          "Hit rate = hits ÷ all reads. At a 90% hit rate, the database sees only one read in ten.",
-          "Cache-aside, the usual default: read the cache; on a miss, read the database, store the result in the cache with a TTL, and return it. On a write, update the database, then delete the cached key.",
-          "Write-through: every write updates the cache and the database together, so the cache is always fresh, but writes are slower and you may cache data nobody reads. Write-back: write to the cache now and the database later, which is fast but loses data if the cache dies first.",
-          "TTL (time to live): each entry expires after a set time, which caps how stale it can get. Pick it by how much staleness is acceptable: minutes for a profile, seconds for a price.",
-          "Eviction: when memory is full, something must go. LRU drops the least recently used entry; LFU drops the least often used. LRU is the usual choice; in Redis you set it (allkeys-lru), since the default (noeviction) is to refuse writes when full.",
-          "Stampede: a hot key expires, and thousands of requests miss at once and all hit the database. Fixes: let one request refill the key while the rest wait, and add a little randomness (jitter) to TTLs so keys don't all expire together.",
-          "In an interview, say what you cache, the pattern, the TTL, the eviction policy and the hit rate you expect."
-        ],
         "say": "I put a cache-aside layer in front of the database for hot reads, with a TTL to bound staleness and LRU eviction, and size the win by the hit rate: at 95%, the database sees one read in twenty.",
         "example": [
-          "A product page gets 1,000 reads a second. A database query takes 20 ms; a Redis read takes 1 ms.",
-          "Cache-aside: a read for product 42 checks the key product:42. The first read misses, fetches from the database, and stores the result with a 10-minute TTL.",
-          "At a 95% hit rate, the database sees 50 reads a second instead of 1,000.",
-          "Average latency ≈ 0.95 × 1 ms + 0.05 × (1 + 20) ms ≈ 2 ms, against 20 ms with no cache.",
-          "A seller changes the price: update the database, then delete product:42, so the next read loads the new price. If the delete is lost, the TTL still caps staleness at 10 minutes.",
-          "Memory fills during a sale: LRU evicts products nobody has opened lately, and the popular ones stay."
+          "A product page gets 1,000 reads a second. A database query takes 20 ms and a Redis read 1 ms. Reads far outnumber writes and a few products get most of the views, so a cache fits.",
+          "The pattern: cache-aside. A read for product 42 looks up the key `product:42`. The first read misses, fetches from the database and stores the result with a 10-minute TTL. Later reads hit.",
+          "What does it buy? At a 95% hit rate the database sees 5% of 1,000, so 50 reads a second instead of 1,000. Average latency ≈ 0.95 × 1 ms + 0.05 × (1 + 20) ms = 0.95 + 1.05 = 2 ms, against 20 ms with no cache.",
+          "A seller changes the price: update the database, then delete `product:42`, so the next read loads the new price. If the delete is lost, the 10-minute TTL still caps how long the old price shows. That safety net is all the TTL has to be, which is why it can be minutes, not seconds.",
+          "Memory fills during a sale. With allkeys-lru, Redis evicts products nobody has opened lately, and the popular ones stay.",
+          "The sale's top product gets thousands of reads a second, so its expiry could cause a stampede. I let one request refill it while the rest wait, and add a minute or two of random jitter to the TTLs."
         ],
         "tasks": [
           {
@@ -2909,6 +3016,89 @@
             "title": "System Design School · 0003 Cache-Aside and Friends",
             "href": "../system-design-school/lessons/0003-cache-aside-and-friends.html"
           }
+        ],
+        "why": "\"The database is the bottleneck: what do you do?\" Almost every design answers it with a cache, and interviewers then ask the follow-ups: what do you cache, how does it stay fresh, what happens when it fills up, or when a hot key expires? Today you learn those answers, and the arithmetic that shows how much a cache buys you.",
+        "builds_on": "Day 11 · read-heavy estimates, and Day 6 · scaling out, where the single database became the next bottleneck",
+        "recall": {
+          "q": "From Day 11's order-history estimate: about 580 reads and 23 writes a second. What did that ratio point to? And from Day 6: which box is the weak spot behind the app servers?",
+          "a": "Reads outnumber writes 25 to 1, so the same data is read again and again, and a cache in front of the database pays off. The weak spot is the single database every server talks to. Today puts the cache between them."
+        },
+        "goals": [
+          "Explain cache-aside step by step for a read and for a write, and compare it with write-through and write-back.",
+          "Work out what a hit rate does to the database's load and to average latency.",
+          "Choose a TTL and an eviction policy, and explain a stampede and its fixes."
+        ],
+        "lesson": [
+          {
+            "lead": "The picture: a shelf behind the counter",
+            "text": "Back to Day 4's shop. Fetching from the storeroom takes a while, but a few items are asked for all day, so a smart shopkeeper keeps them on a shelf behind the counter. Only the rare item means a walk to the storeroom.\n\nA cache is that shelf: copies of often-read data kept in memory, so most reads skip the database. A read from Redis, a popular in-memory store, takes about a millisecond; a database query often takes several to tens. It works because reads are uneven: a few products, profiles or links get most of the traffic.\n\nThe cache is shared, one Redis that every app server talks to. Day 6's servers are stateless and any of them may get the next request, so a copy kept in one server's own memory would help only the requests that happen to land there.",
+            "check": {
+              "q": "Which gains more from a cache: a trending product page read 10,000 times an hour, or each user's yearly tax statement, downloaded once? Why?",
+              "a": "The product page. A cache only helps when the same data is read again. The statement is read once, so caching it is a miss plus wasted memory."
+            }
+          },
+          {
+            "lead": "Hit rate: the one number that sizes the win",
+            "text": "A hit is a read the cache answers; a miss goes on to the database. Hit rate = hits ÷ all reads, and the database sees only the misses: at a 90% hit rate, one read in ten.\n\nThe average read time mixes the two: hit rate × cache time + miss rate × (cache time + database time), since a miss looks in the cache first. With a 1 ms cache and a 20 ms database at 90%: 0.9 × 1 + 0.1 × 21 = 0.9 + 2.1 = 3 ms, against 20 ms with no cache.",
+            "check": {
+              "q": "1,000 reads a second at a 90% hit rate. How many reach the database? And at 99%?",
+              "a": "At 90%, 100 a second. At 99%, 10 a second. 90% to 99% looks like a small step, but it cuts the database's reads ten times."
+            }
+          },
+          {
+            "lead": "Cache-aside: the app fills the shelf when it misses",
+            "text": "This is the usual default. On a read: look in the cache, and if the value is there, return it. On a miss, read the database, store the result in the cache with a TTL (an expiry time, step 5), and return it. The cache fills itself with exactly what people read.\n\nOn a write: update the database, then delete the cached key, and the next read loads the fresh value. Why delete instead of writing the new value into the cache? If two writes race to set the cache, the older value can land last and stay there. With a delete, the next read fetches whatever the database now holds. And why the database first? Delete first, and a read in between could reload the old value before the database has changed.",
+            "check": {
+              "q": "In cache-aside, a write has just updated the database and deleted the key. What does the next read do?",
+              "a": "It misses, reads the new value from the database, stores it in the cache with a TTL and returns it."
+            }
+          },
+          {
+            "lead": "Write-through and write-back: two other ways to write",
+            "text": "Write-through: every write updates the cache and the database together. The cache is always fresh, but each write is slower (two stores to update), and you may cache data nobody reads.\n\nWrite-back, also called write-behind: write to the cache now and to the database later, in batches. Writes are very fast, but if the cache dies before it passes them on, they are lost. Picture a waiter who notes orders on a pad and enters them in the till at the end of the shift: quick, until the pad is lost.",
+            "check": {
+              "q": "Would you use write-back for a payments ledger? Why or why not?",
+              "a": "No. A cache crash before the database write would lose payments the user was told had gone through. Write-back suits data you can afford to lose a little of, such as view counts."
+            }
+          },
+          {
+            "lead": "TTL: a use-by date on every copy",
+            "text": "Milk carries a use-by date so nobody drinks it weeks later. A TTL (time to live) does the same for a cached entry: after the set time it expires, and the next read reloads it. That caps how stale a copy can get.\n\nHow long depends on whether anything removes the copy when the data changes. If nothing does, as for a stock count that moves with every sale (deleting on every sale would keep emptying the cache), the TTL is the only refresh: keep it to seconds. When every write deletes the key, as in cache-aside, the TTL is only the safety net for a lost delete, so minutes are fine. Shorter means fresher data but more misses, so a lower hit rate.",
+            "check": {
+              "q": "A product page is cached with a 10-minute TTL, and every price change deletes its key. One delete fails. How long can users see the old price?",
+              "a": "At most 10 minutes, until the entry expires and the next read loads the new price. The changes whose delete worked showed at once."
+            }
+          },
+          {
+            "lead": "Eviction: what goes when the shelf is full",
+            "text": "Memory is limited. When the cache is full and a new entry arrives, something must go: that is eviction. It is not the same as a TTL, which removes entries by age even when there is plenty of room.\n\nLRU (least recently used) drops the entry nobody has read for the longest time; LFU (least frequently used) drops the one read the fewest times. LRU is the usual choice. Compare simply dropping the oldest entry added: a hot key loaded an hour ago and read every second would go first, while LRU keeps it, because it was read a moment ago.\n\nIn Redis you choose the policy. The default, noeviction, refuses new writes once the memory limit is reached, so for a cache set allkeys-lru.",
+            "check": {
+              "q": "A cache has no TTLs, its memory is full, and it uses LRU. Which entry leaves when a new one arrives?",
+              "a": "The one that hasn't been read for the longest time. With no TTLs, eviction is the only thing that removes entries."
+            }
+          },
+          {
+            "lead": "Stampede: when a hot key expires",
+            "text": "A shop announces a sale, opens its doors, and everyone rushes the one till at once. A cache stampede is the same: a hot key expires, and every request that arrives before it is refilled misses and goes to the database at the same moment.\n\nThe fixes: let one request refill the key while the others wait a moment for it (or get the old value briefly); add a little randomness (jitter) to TTLs, so many keys don't expire together; and refresh the hottest keys just before they expire.",
+            "check": {
+              "q": "A key gets 1,000 reads a second, and reloading it from the database takes 100 ms. When it expires, roughly how many requests miss before the first refill lands?",
+              "a": "About 1,000 × 0.1 = 100, all querying the database for the same row at once. With one request refilling while the rest wait, it is 1 query."
+            }
+          }
+        ],
+        "mistakes": [
+          "Saying \"add a cache\" and stopping. Name what you cache, the pattern, the TTL, the eviction policy and the hit rate you expect.",
+          "In cache-aside, writing the new value into the cache on a write, or deleting the key before the database write. Update the database first, then delete the key.",
+          "Caching with no TTL. One lost delete then leaves stale data there for good; a TTL caps it.",
+          "Assuming Redis evicts by itself. Its default, noeviction, refuses writes when memory is full: set allkeys-lru."
+        ],
+        "next": [
+          "Day 20 · choosing a database: what sits behind the cache, and indexes that make each miss cheaper",
+          "Day 27 · replication: copies of the database, which can serve stale data just like a cache",
+          "Day 34 · a URL shortener: cache-aside for hot short codes, with a TTL no longer than the link's expiry",
+          "Day 45 · an LRU cache built by hand: get and put in O(1), evicting the key used longest ago",
+          "Day 48 · a rate limiter: Redis again, this time as a counter shared by every server",
+          "Day 74 · CDNs: the same caching idea on servers near the user, with TTLs and hit rates"
         ]
       }
     ],
@@ -3030,23 +3220,13 @@
         "track": "lld",
         "title": "SOLID 2: Liskov, interface segregation, dependency inversion",
         "minutes": 90,
-        "builds_on": "Day 9 · single responsibility and open/closed, and Day 7 · abstract base classes and composition",
-        "points": [
-          "Liskov substitution: an object of a subclass must work anywhere its parent is expected. It accepts what the parent accepts and keeps the parent's promises.",
-          "The classic break is Square(Rectangle). Setting a square's width also changes its height, so code that sets width 5 and height 4 and expects area 20 gets 16.",
-          "Smell: a subclass method that raises NotImplementedError or quietly does nothing, like Day 7's RubberDuck. The parent promised something the child can't do.",
-          "Interface segregation: several small interfaces beat one big one, so no class has to write methods it doesn't need.",
-          "In Python, a small interface is an abc.ABC with one or two abstract methods, or a typing.Protocol: any class with the right methods fits, with no inheritance needed.",
-          "Dependency inversion: high-level code (the business rule) depends on an abstraction, and the concrete class (a database, an email provider) is passed in from outside. Passing it in is called dependency injection.",
-          "The payoff: tests pass in a fake, such as an in-memory store or a mailer that records messages, and swapping the database never touches the business rule."
-        ],
         "say": "Subclasses must keep their parent's promises, interfaces stay small, and business code depends on abstractions that are passed in, which is what makes it testable and swappable.",
         "example": [
-          "A Storage ABC has read(), write() and delete(). ArchiveStorage is read-only, so its write() raises an error, and code that writes to \"any Storage\" crashes on an archive. That breaks Liskov.",
-          "Split the interface: Reader has read(); Writer has write() and delete(). ArchiveStorage implements only Reader, and DiskStorage implements both.",
-          "ReportService only reads, so it asks for a Reader in __init__ instead of creating DiskStorage itself. That is dependency inversion.",
-          "In production: ReportService(DiskStorage(\"/data\")). In a test: ReportService(FakeReader({\"q3.csv\": \"1,2,3\"})).",
-          "No subclass breaks a promise now, and the service can be tested without touching the disk."
+          "A Storage ABC has `read()`, `write()` and `delete()`. DiskStorage does all three. Now we add ArchiveStorage for old files, which are read-only, so its `write()` raises an error.",
+          "Is that a Liskov break? Yes: code that writes to \"any Storage\" crashes when it is handed an archive. The archive can't keep the parent's promise, so the promise is too big.",
+          "So I split the interface: Reader has `read()`; Writer has `write()` and `delete()`. ArchiveStorage implements only Reader, and DiskStorage implements both. No class fakes a method now.",
+          "ReportService only reads. So instead of creating DiskStorage itself, it asks for a Reader in `__init__`: dependency inversion. It no longer knows or cares whether files come from a disk or an archive.",
+          "In production: `ReportService(DiskStorage(\"/data\"))`. In a test: `ReportService(FakeReader({\"q3.csv\": \"1,2,3\"}))`, a Reader that serves files from a dict. No subclass breaks a promise, and the service is tested without touching the disk."
         ],
         "tasks": [
           {
@@ -3084,6 +3264,89 @@
             "kind": "article",
             "source": "Python docs"
           }
+        ],
+        "why": "Day 9's two rules said when to split a class and how to add a case. Today's three finish SOLID and answer the follow-ups interviewers love: \"is a square a rectangle?\", \"why is this interface so big?\" and \"how would you test this without sending real email?\" The last one, passing parts in from outside, is the habit that makes every later design testable.",
+        "builds_on": "Day 9 · single responsibility and open/closed, and Day 7 · abstract base classes, the is-a test and composition",
+        "recall": {
+          "q": "From Day 9: what does open/closed say, and how did you add a festival discount without editing working code? And from Day 7: what is the is-a test?",
+          "a": "Open/closed: add new behaviour by adding code, not by editing tested code. FestivalDiscount was one new class behind the Discount ABC plus one dict entry. The is-a test: the child can be used anywhere the parent is used, with no surprises. Today that test gets its formal name, Liskov."
+        },
+        "goals": [
+          "Explain Liskov substitution with the square and the rectangle, and spot a subclass that breaks its parent's promise.",
+          "Split a fat interface into small ones, written as ABCs or Protocols.",
+          "Pass a class's dependencies in from outside, and test it with a fake."
+        ],
+        "lesson": [
+          {
+            "lead": "Liskov: a stand-in must keep every promise",
+            "text": "A spare tyre only helps if it fits the same car and you can drive on it. One that fits but bursts above 40 km/h isn't a real stand-in, and you find out at the worst moment.\n\nThe Liskov substitution principle says the same of subclasses: an object of a subclass must work anywhere its parent is expected. It accepts whatever the parent accepts and keeps every promise the parent makes, so code written for the parent never needs to check which child it got. It is Day 7's is-a test, with a name.",
+            "check": {
+              "q": "Code written for a parent class starts needing `if isinstance(x, SomeChild):` to avoid a crash. What does that tell you?",
+              "a": "SomeChild breaks Liskov: it can't stand in for its parent without the caller knowing, so it isn't really a kind of its parent."
+            }
+          },
+          {
+            "lead": "The classic break: a square is not a rectangle",
+            "text": "In maths a square is a rectangle, so `class Square(Rectangle)` looks right. But a Rectangle with `set_width` and `set_height` makes a promise: width and height change independently. A Square must keep its sides equal, so its `set_width` changes the height too.\n\nNow run code written for rectangles: `r.set_width(5)`, `r.set_height(4)`, and expect an area of 20. On a square, set_width(5) makes both sides 5, then set_height(4) makes both 4, and the area is 16. Behaviour, not the real-world category, decides whether inheritance is safe. The fix drops the promise that broke: make both shapes immutable, each with its own `area()` and no setters.",
+            "check": {
+              "q": "Why does Square pass the everyday is-a test but fail Liskov?",
+              "a": "In the real world a square is a rectangle, but this Rectangle promises that width and height can be set separately, and a Square can't keep that promise. Liskov is about behaviour, not categories."
+            }
+          },
+          {
+            "lead": "The smell: a method that refuses, or does nothing",
+            "text": "One of Day 7's mistakes was a subclass that overrides an inherited method to raise an error. That is the commonest Liskov break: `class Penguin(Bird)` whose `fly()` raises NotImplementedError, or quietly does nothing. The parent promised something the child can't do.\n\nCode that loops over birds calling `fly()` now crashes on a penguin, or silently does the wrong thing. The fix isn't a cleverer penguin. It is a smaller promise: flying shouldn't be on Bird at all, which is the next rule.",
+            "check": {
+              "q": "A ReadOnlyList(list) overrides append to raise an error. Where does the bug show up?",
+              "a": "In code that was handed \"a list\" and calls append, often far from where the ReadOnlyList was made. The parent promised append works, and the child broke that promise."
+            }
+          },
+          {
+            "lead": "Interface segregation: small interfaces beat one big one",
+            "text": "Picture a job advert for \"cook, driver and accountant\". A great cook who can't drive can't apply, or has to pretend. A fat interface does the same to classes: every class that implements it must write every method, even the ones it can't do, and that is where methods that raise come from.\n\nInterface segregation says: split it into several small interfaces, one job each, so no class has to write methods it doesn't need. A class that really does several jobs simply implements several small interfaces.",
+            "check": {
+              "q": "A Device ABC has print(), scan() and fax(). A cheap printer only prints. What do you change?",
+              "a": "Split Device into Printer, Scanner and Fax, one method each. The cheap printer implements only Printer; an all-in-one machine implements all three. No class has to fake a method."
+            }
+          },
+          {
+            "lead": "Small interfaces in Python: ABC or Protocol",
+            "text": "There are two ways to write a small interface. An abc.ABC with one or two abstract methods (Day 7): classes inherit from it, and Python refuses to create one that misses a method.\n\nOr a `typing.Protocol`: `class Sender(Protocol):` with `def send(self, to: str, text: str) -> None: ...`. Any class with a matching `send` fits, with no inheritance at all. Python doesn't check this while the program runs; a type checker such as mypy checks it before. A Protocol is handy for fakes in tests and for classes from libraries you can't change.",
+            "check": {
+              "q": "A FakeSender class inherits from nothing but has a send(to, text) method. Does it fit the Sender Protocol?",
+              "a": "Yes. A Protocol asks only for the right methods, not for inheritance. That is why fakes fit so easily."
+            }
+          },
+          {
+            "lead": "Dependency inversion: depend on the socket, not the power station",
+            "text": "A lamp plugs into a standard wall socket. It doesn't care which power station is behind it, and it works in any room. Dependency inversion asks the same of your code: the high-level code, your business rule, depends on an abstraction (the socket). The concrete class, such as a database or an SMS provider (the power station), is chosen outside and passed in.\n\nBefore: `class SignupService:` whose `__init__` does `self.sms = SmsGatewayClient()`, so the service is welded to one provider. After: `def __init__(self, sms: Sender): self.sms = sms`. Passing it in like this is called dependency injection, and in Python it is just an `__init__` argument. The real client is created once, at start-up, usually in `main()`.",
+            "check": {
+              "q": "After the change, how do you switch SignupService to a different SMS provider?",
+              "a": "Write a new class with the same send method and pass it in from main(). SignupService itself doesn't change: Day 9's open/closed again."
+            }
+          },
+          {
+            "lead": "The payoff: tests with fakes",
+            "text": "The service no longer builds its own parts, so a test can pass in a fake: `class FakeSender:` whose `__init__` sets `self.sent = []` and whose `send(self, to, text)` appends `(to, text)`. The test runs `SignupService(fake).signup(\"9800000001\")` and then checks `fake.sent`. No real SMS goes out, the test runs in milliseconds, and it fails only when the business rule is wrong.\n\nThe three rules work together: Liskov keeps every stand-in honest, small interfaces keep stand-ins easy to write, and passing them in lets you choose the stand-in, real or fake, from outside.",
+            "check": {
+              "q": "Name two things a fake sender gives you in a test, compared with the real SMS client.",
+              "a": "No real messages go out, so no cost and no spam, and the test is fast and gives the same result every run. You can also check exactly what would have been sent by reading fake.sent."
+            }
+          }
+        ],
+        "mistakes": [
+          "Inheriting because it is true in the real world (a square is a rectangle) without checking behaviour. Ask whether the child keeps every promise of the parent.",
+          "Overriding a method to raise NotImplementedError or do nothing. Shrink the interface so the child never has to make that promise.",
+          "One fat interface for everything. Split it by job; a class can implement several small ones.",
+          "Creating dependencies inside `__init__` (`self.repo = MySqlRepo()`). Take them as arguments, and create the real ones once, in main()."
+        ],
+        "next": [
+          "Day 16 · the Strategy pattern: a behaviour behind a small interface, passed in and swapped while the program runs",
+          "Day 21 · the machine-coding playbook: rules kept in services and input and output in the driver, so the rules can be tested",
+          "Day 23 · the Factory pattern: one place builds the concrete class, so callers depend only on the interface",
+          "Day 44 · Singleton: why passing one shared object in beats a global way to reach it",
+          "Day 49 · a logging framework: handlers behind one small interface, and an in-memory handler passed in for tests",
+          "Day 51 · Decorator: a wrapper with the same interface as the object it holds, safe because it keeps every promise"
         ]
       },
       {
@@ -3378,23 +3641,13 @@
         "track": "lld",
         "title": "Strategy pattern: swap behaviour without if-else chains",
         "minutes": 45,
-        "builds_on": "Day 9 · open/closed (one class per case behind an abstract method, plus a dict), and Day 14 · passing dependencies in",
-        "points": [
-          "Strategy: put each interchangeable way of doing one job (an algorithm) behind one small interface. The object that needs the job (the context) holds one strategy and calls it.",
-          "Three parts: a Strategy interface (an ABC with one method), concrete strategies (one class per way), and the context, which receives a strategy and passes the work to it.",
-          "It is Day 9's open/closed fix with a name. A new way is a new class, and the context never changes.",
-          "The strategy is passed in (Day 14's dependency inversion), so it can be swapped while the program runs: through the constructor, a setter, or an argument per call.",
-          "In Python, functions are objects, so a strategy can be a plain function, or a dict from name to function. Use classes when a strategy needs its own settings or state.",
-          "Choosing which strategy (from config, user input or a request) happens in one place, often a dict lookup, never in an if/elif inside the context.",
-          "Don't reach for it for two cases that will never grow; a plain if is clearer. Use it when the cases grow, or must be swapped and tested separately."
-        ],
         "say": "Strategy puts each interchangeable algorithm behind one small interface and passes it into the object that uses it, so adding or swapping a behaviour is a new class or function, never a new elif.",
         "example": [
-          "A ride app prices trips with if mode == \"normal\": km × 12, elif \"surge\": km × 12 × 1.5, elif \"pool\": km × 8. Every new mode edits this tested method.",
-          "Strategy interface: class FareStrategy(ABC) with an abstract fare(km). NormalFare, SurgeFare(multiplier) and PoolFare implement it.",
-          "Context: Trip(km, pricing) stores a FareStrategy, and trip.price() returns self.pricing.fare(self.km). Trip never looks at the mode.",
-          "Swap while running: at 6 pm the app hands new trips SurgeFare(1.5), and at 8 pm NormalFare(). A late-night mode is one new class.",
-          "Function version: PRICING = {\"normal\": lambda km: km * 12, \"pool\": lambda km: km * 8}, and Trip takes any callable. Fine while a strategy needs no settings of its own."
+          "The job: Day 6's load balancer, written the quick way. Its `pick()` reads `if self.rule == \"round_robin\": ... elif self.rule == \"least_conn\": ... elif self.rule == \"random\": ...`, and the team wants to try a fourth rule. One more elif in tested code: that's the smell.",
+          "What is the one job with several ways? Choosing a server. So the interface is `class PickRule(ABC)` with one abstract method, `pick(self, servers)`, which returns one server.",
+          "Now the concrete strategies. RoundRobin must remember whose turn it is, so it is a class with `self.turn = 0`; `pick` returns `servers[self.turn % len(servers)]` and adds 1 to `self.turn`. LeastConnections returns `min(servers, key=lambda s: s.open)`. RandomPick returns `random.choice(servers)`.",
+          "The context: `LoadBalancer(servers, rule)` stores the rule, and `route(request)` calls `self.rule.pick(self.servers)`. It never asks which rule it holds. When long requests start piling up on one server, `lb.set_rule(LeastConnections())` swaps the rule on the running balancer.",
+          "Could these be functions? LeastConnections and RandomPick could, because they keep nothing between calls. RoundRobin keeps a counter, which is state, so it wants a class. I keep all three as classes for one shape, say the function option out loud, and test each rule alone on a short list of fake servers."
         ],
         "tasks": [
           {
@@ -3407,7 +3660,7 @@
           }
         ],
         "primary": {
-          "title": "Strategy",
+          "title": "Strategy: read Problem, Solution, Structure and Applicability",
           "url": "https://refactoring.guru/design-patterns/strategy",
           "kind": "article",
           "source": "Refactoring.Guru"
@@ -3426,6 +3679,79 @@
             "source": "ArjanCodes",
             "views": 137858
           }
+        ],
+        "why": "Day 0's LLD 3 asked what the Strategy pattern is. It is one of the most asked patterns, because it turns up in nearly every machine-coding round: pricing, fees, sort orders, splitting a bill. You built most of it on Day 9; today it gets its name, its three parts, a swap while the program runs, and the Python shortcut.",
+        "builds_on": "Day 7 · composition: an object holds a swappable part, Day 9 · open/closed: one class per case behind an abstract method, plus a dict, and Day 14 · dependency inversion: the part is passed in from outside",
+        "recall": {
+          "q": "From Day 14: SignupService used to create its own SMS client inside `__init__`. What changed, and what did that buy you in tests?",
+          "a": "It takes a Sender in `__init__` instead, and main() creates the real client and passes it in: dependency inversion. A test passes a FakeSender that records what it was asked to send, so no SMS goes out. Today the part passed in is a behaviour you can swap: a strategy."
+        },
+        "goals": [
+          "Name Strategy's three parts (the interface, the concrete strategies and the context) and point to each in code.",
+          "Turn an if/elif chain on a mode into strategies, pass one in, and swap it while the program runs.",
+          "Choose between a class and a plain function for a strategy, and say when the pattern isn't worth it."
+        ],
+        "lesson": [
+          {
+            "lead": "The picture: one trip, several ways to get there",
+            "text": "Open a maps app and ask for a route home. It gives you the same job, \"get me from here to there\", done several ways: by car, by bike, on foot. You pick one, and the app plans with it. The app's screen doesn't change; only the way of planning does.\n\nThat is the Strategy pattern: each interchangeable way of doing one job (an algorithm) sits in its own class behind one small interface. The object that needs the job holds one of them and calls it. Day 7's `Notifier(channel, formatter)` was already this: the channel was a swappable way of sending.",
+            "check": {
+              "q": "In a food app, which is a good Strategy candidate: how the delivery fee is worked out, or the restaurant's name?",
+              "a": "The delivery fee: it is one job with several interchangeable ways (a flat fee, a fee by distance, free above ₹500). A name is plain data, not behaviour."
+            }
+          },
+          {
+            "lead": "You built most of it on Day 9",
+            "text": "Day 9 turned an if/elif on export formats into one class per format behind abstract methods, plus a dict to find one by name. That is the heart of Strategy. Today adds only what Day 9 left out: a named object that holds the strategy (the context), swapping the strategy while the program runs, and plain functions as strategies.\n\nToday's running example is a ride app's fares: `if mode == \"normal\": km * 12`, `elif mode == \"surge\": km * 12 * 1.5`, `elif mode == \"pool\": km * 8`. Day 9's smell again, so each mode becomes its own class.",
+            "check": {
+              "q": "Day 9's exporters were looked up by name and called once. What does Strategy add?",
+              "a": "A context: an object that holds one strategy, calls it without asking which it is, and can swap it while the program runs. And the option of plain functions as strategies."
+            }
+          },
+          {
+            "lead": "The three parts",
+            "text": "One: the Strategy interface, an abstract base class with one method, as on Day 9. `class FareStrategy(ABC):` with `@abstractmethod def fare(self, km)`.\n\nTwo: the concrete strategies, one class per way. `NormalFare`, `SurgeFare` and `PoolFare` each write their own `fare(km)`.\n\nThree, the new part: the context, the object that needs the job. `Trip(km, pricing)` stores the strategy, and `trip.price()` simply returns `self.pricing.fare(self.km)`. Trip never looks at the mode. It only knows it holds something with a `fare` method.",
+            "check": {
+              "q": "In that code, which class is the context, and what does it know about surge pricing?",
+              "a": "Trip is the context. It knows nothing about surge pricing: it only calls `fare(km)` on whatever strategy it was given."
+            }
+          },
+          {
+            "lead": "Pass it in, and swap it while the program runs",
+            "text": "The strategy comes from outside: Day 14's dependency inversion. Three usual ways in: through `__init__` (fixed for the object's life), a setter such as `trip.set_pricing(SurgeFare(1.5))` (swap it on the same object, say at 6 pm), or an argument on each call.\n\nA strategy can carry its own settings: `SurgeFare(1.5)` keeps its multiplier inside. And since it is passed in, a test can hand Trip any strategy and check each one alone.",
+            "check": {
+              "q": "Each city needs a different surge multiplier. Where does the multiplier live, and does Trip change?",
+              "a": "Inside the strategy object, as its own setting: SurgeFare(1.5) for one city, SurgeFare(2.0) for another. Trip doesn't change at all."
+            }
+          },
+          {
+            "lead": "Choose the strategy in one place",
+            "text": "Somebody still has to turn the word \"surge\" from the config or the request into an object. Do it once, with Day 9's dict: `PRICING = {\"normal\": NormalFare(), \"pool\": PoolFare(), \"surge\": SurgeFare(1.5)}`, then `Trip(km, PRICING[mode])`.\n\nA late-night mode is now one new class and one dict entry. Trip, the other modes and their tests are never opened.",
+            "check": {
+              "q": "Trip has no if/elif any more. Where did the choice of mode go?",
+              "a": "Into a single dict lookup, `PRICING[mode]`, in one place. A new mode is a new class plus one entry in that dict."
+            }
+          },
+          {
+            "lead": "The Python shortcut: a strategy can be a function",
+            "text": "In Python a function is an object: you can store it in a dict, pass it in and call it later. So a strategy with no settings can be a plain function: `PRICING = {\"normal\": lambda km: km * 12, \"pool\": lambda km: km * 8}`, and Trip calls `self.pricing(self.km)`. You have used this since Day 1: the `key` you pass to `sorted` is a strategy for what to sort by.\n\nUse a class instead when the strategy needs its own settings or state, such as a surge multiplier, or when it has more than one method.",
+            "check": {
+              "q": "In `sorted(products, key=lambda p: p.price)`, which part is the strategy and which is the context?",
+              "a": "The key function is the strategy: it decides what to sort by. `sorted` is the context: it uses whatever key it is given without knowing what it does."
+            }
+          }
+        ],
+        "mistakes": [
+          "Asking which strategy you hold inside the context (`if isinstance(self.pricing, SurgeFare)`). The context should only call the strategy; the moment it checks the type, the if/elif is back.",
+          "Choosing the strategy with if/elif chains scattered around the code. Choose it once, in one place, usually a dict from name to strategy.",
+          "Using Strategy for two cases that will never grow. A plain if is clearer; move to Strategy when a third case, a swap at run time or a separate test shows up."
+        ],
+        "next": [
+          "Day 21 · the machine-coding playbook: a bot player plugs into tic-tac-toe as a strategy",
+          "Day 23 · the Factory pattern: the one place that reads the config and builds the right object",
+          "Day 35 · a parking lot: choosing a spot and charging a fee as two strategies",
+          "Day 37 · the State pattern: the same shape, but the states choose the next state themselves",
+          "Day 77 · Splitwise: equal, exact and percentage splits as strategies"
         ]
       }
     ],
@@ -3447,8 +3773,8 @@
         "a": "Keep a dict of sets, seen[slot] = students already booked in it (or one set of (student, slot) tuples). For each pair, if the student is already in that slot's set, it's a clash; otherwise add them. O(n)."
       },
       {
-        "q": "A NotificationService.send() has if channel == \"sms\" / \"email\" / \"push\", and WhatsApp is coming next week. How do you refactor it?",
-        "a": "Make a Channel interface with send(user, text) and one class per channel. NotificationService is given a channel (or looks one up in a dict by name) and calls it. WhatsApp becomes one new class and one dict entry; send() never changes."
+        "q": "A PhotoApp.apply(photo, name) has if name == \"grayscale\" / \"sepia\" / \"blur\", and a \"vintage\" filter is coming next week. How do you refactor it?",
+        "a": "Make a Filter interface with apply(photo), one class per filter (or a plain function if it keeps no settings), and a dict from name to filter. PhotoApp looks the filter up once and calls it. Vintage is one new class and one dict entry; apply never grows an elif."
       }
     ],
     "agent": {
@@ -3648,24 +3974,12 @@
         "track": "hld",
         "title": "API design: REST, pagination, idempotency",
         "minutes": 45,
-        "builds_on": "Day 4 · HTTP methods and status codes, and Day 6 · stateless servers, where any server may answer any request",
-        "points": [
-          "REST models an API as resources (nouns) at URLs, acted on with HTTP methods: GET /orders/42 reads, POST /orders creates, PUT /orders/42 replaces it whole, PATCH /orders/42 changes some fields, DELETE /orders/42 removes.",
-          "Use plural nouns and nest for ownership (GET /users/7/orders). Use status codes that mean what they say: 201 created, 400 bad input, 401 not logged in, 403 not allowed, 404 missing, 409 conflict, 429 too many requests.",
-          "Put a version in the path (/v1/…) so old app versions keep working when a response changes.",
-          "Paginate every list that can grow. Offset paging (?limit=20&offset=40) is simple, but the database still walks past the skipped rows, and an insert meanwhile shifts every page, so items repeat or go missing.",
-          "Cursor paging: each response carries a next_cursor, say the last id seen, and the next request asks for items after it (WHERE id < cursor ORDER BY id DESC LIMIT 20). It stays stable under inserts and fast at any depth; the cost is no jumping to page 7.",
-          "Idempotent means doing it twice has the same effect as doing it once. GET, PUT and DELETE are idempotent by definition. POST is not, so a retried POST /payments could charge twice.",
-          "The fix: the client sends an Idempotency-Key header, a random id for each user action. The server saves key → result, and a repeat with the same key gets the saved result instead of a second charge. Keys expire after, say, 24 hours.",
-          "Retries are normal: a phone loses signal, a client times out and tries again, a proxy retries a failed request. Anything that creates things or moves money must be safe to retry."
-        ],
         "say": "I model resources as nouns with HTTP verbs and honest status codes, page lists with a cursor so they stay stable and fast, and make create-or-pay endpoints safe to retry with an idempotency key the server remembers.",
         "example": [
-          "Day 11's food-delivery app: POST /v1/orders places an order, GET /v1/orders/{id} reads one, and GET /v1/users/{id}/orders lists a user's orders.",
-          "Placing an order returns 201 Created with the order. Unknown items give 400; a restaurant that has just closed gives 409.",
-          "The list: GET /v1/users/7/orders?limit=20 returns 20 orders, newest first, plus next_cursor = the id of the 20th. The app then asks ?limit=20&cursor=<that id>.",
-          "A new order arrives while he scrolls. With offsets, every page shifts by one and an order shows twice; the cursor still starts right after the last order he saw.",
-          "He taps Pay, the network drops, and the app retries. Both requests carry Idempotency-Key: 9f1c…, so the server finds the key on the second one and returns the first result instead of charging again."
+          "The job: Day 11's food-delivery app. Nouns first: users, restaurants, orders. So POST /v1/orders places an order, GET /v1/orders/{id} reads one, and GET /v1/users/{id}/orders lists a user's orders.",
+          "Placing an order: success is 201 Created, with the new order in the body. An item id that doesn't exist is the client's mistake: 400. The restaurant closed a minute ago: the request was fine but clashes with the current state, so 409.",
+          "The list can hold years of orders, so I page it with a cursor: GET /v1/users/7/orders?limit=20 returns the 20 newest and next_cursor = the id of the 20th, and the next call adds &cursor=<that id>. A new order arriving mid-scroll would make offsets repeat one, but the cursor still starts right after the last order seen.",
+          "Paying: the user taps Pay, the network drops and the app retries. Both requests carry Idempotency-Key: 9f1c…, so the server finds the key on the second one and returns the first result instead of charging again."
         ],
         "tasks": [
           {
@@ -3678,7 +3992,7 @@
           }
         ],
         "primary": {
-          "title": "API Design for System Design Interviews: read REST, Pagination, Idempotency Keys, Consistent Error Responses and Versioning Strategies",
+          "title": "API Design for System Design Interviews: read Pagination, Idempotency Keys, Consistent Error Responses and Versioning Strategies",
           "url": "https://www.hellointerview.com/learn/system-design/core-concepts/api-design",
           "kind": "article",
           "source": "Hello Interview"
@@ -3704,6 +4018,80 @@
             "kind": "article",
             "source": "Stripe API docs"
           }
+        ],
+        "why": "Every design interview has a step where you write the API: the few requests the client sends and what comes back. Three follow-ups come up again and again: are your endpoints clean, how do you return a list of a million items, and what happens when the client retries a payment? Today answers all three.",
+        "builds_on": "Day 4 · an HTTP request's method, path and status code, and Day 6 · stateless servers, where any server may answer any request",
+        "recall": {
+          "q": "From Day 4: what are the parts of an HTTP request, and what does the first digit of a status code tell you?",
+          "a": "A method (GET to read, POST to send data), a path such as /products/42, headers, and sometimes a body. 2xx: it worked. 4xx: the request was wrong. 5xx: the server failed. Today you choose those methods, paths and codes yourself."
+        },
+        "goals": [
+          "Write a small REST API: nouns in the paths, the right HTTP method, and an honest status code for each outcome.",
+          "Explain offset and cursor pagination, and why a cursor stays correct when new items arrive.",
+          "Say what idempotent means and which methods are, and make a POST safe to retry with an idempotency key."
+        ],
+        "lesson": [
+          {
+            "lead": "Resources are nouns, methods are verbs",
+            "text": "In a library every book has a shelf address, and you only ever do a few things with books: look, add, replace, change, remove. REST designs an API the same way: each thing is a resource at a URL named with a plural noun: /orders, /orders/42, and /users/7/orders for a user's orders.\n\nThe HTTP method says what to do. GET /orders/42 reads it. POST /orders creates one, and the server picks its id. PUT /orders/42 replaces it whole; PATCH /orders/42 changes some fields; DELETE /orders/42 removes it. So no verbs in paths, such as /getOrder. Put a version first, /v1/orders, so old apps keep working when a response changes.",
+            "check": {
+              "q": "Give the method and path to list user 7's orders, and to change only the delivery address of order 42.",
+              "a": "GET /v1/users/7/orders. PATCH /v1/orders/42 with the new address in the body: PATCH because only one field changes, while PUT would replace the whole order."
+            }
+          },
+          {
+            "lead": "Status codes that tell the truth",
+            "text": "Day 4 gave you the first digit; these are the codes you will use. 200 OK, 201 Created (a POST made something), 204 No Content (it worked, nothing to return, common after a DELETE). 3xx sends the client elsewhere: the Location header holds the new URL, and the browser follows it (Day 34 picks between 301 and 302). 400 bad input, 401 not logged in, 403 logged in but not allowed, 404 not found, 409 conflict with the current state (a username already taken), 429 too many requests. 500: the server broke.\n\nHonest codes matter because the client acts on them: retry a 500 or 429 later, show the login screen on a 401, never resend a 400 unchanged.",
+            "check": {
+              "q": "A logged-in user asks for someone else's order: 401 or 403? And a sign-up with a username that is already taken?",
+              "a": "403: the server knows who they are, but they aren't allowed. The taken username is 409 Conflict: the request is well formed, but it clashes with what is already stored."
+            }
+          },
+          {
+            "lead": "Pagination: never send the whole list",
+            "text": "A user with five years of orders opens their history, and the phone shows 20 at a time. The simple way to page is by offset: ?limit=20&offset=40 means \"skip 40, give me the next 20\", and you can jump straight to page 7.\n\nTwo costs. The database still walks past every skipped row, so offset 100,000 reads 100,020 rows to return 20. And if a new order arrives at the top while the user scrolls, everything shifts down one place, so the next page starts one item early and an order shows twice (a deletion skips one instead).",
+            "check": {
+              "q": "Newest first, you've seen items 1 to 20 with offset paging. A new order arrives. What is the first item of ?offset=20?",
+              "a": "Your old item 20 again: the new order pushed it down to 21st, the first of the next page."
+            }
+          },
+          {
+            "lead": "Cursor paging: carry a bookmark",
+            "text": "A bookmark keeps your place however many pages are added at the front of the book. Cursor paging does the same. Each response carries a next_cursor, the id of the last item on the page, and the next request asks for the items after it: \"the 20 newest orders with an id below 1,234\". Ids grow over time, so newest first means highest id first. On the last page next_cursor is empty.\n\nIt stays correct when items are added above, and it is fast at any depth, because the database jumps straight to the cursor (Day 20's indexes show how). The cost: no jumping to page 7, only \"next\". That suits feeds and endless scrolling; offset is fine for a small admin table.",
+            "check": {
+              "q": "Why doesn't a new order break cursor paging?",
+              "a": "The next page asks for ids below the last one you saw. The new order has a higher id, so it sits above the cursor and doesn't move where the next page starts."
+            }
+          },
+          {
+            "lead": "Idempotent: twice is the same as once",
+            "text": "Press a lift's button for floor 3 five times and you still go to floor 3 once; press \"add to cart\" twice and you get two items. The lift button is idempotent: doing it twice has the same effect as doing it once.\n\nGET, PUT and DELETE are idempotent by definition. GET changes nothing; PUT sets the whole resource to the same value again; a second DELETE finds it already gone, so the state is the same (it may reply 404). POST is not: each POST /orders creates another order. PATCH isn't promised to be: \"set the address\" is, \"add 1 to the quantity\" isn't.",
+            "check": {
+              "q": "Which are idempotent: PUT a user's name to \"Asha\"; POST /payments; DELETE /cart/items/3; a PATCH that adds 1 to a counter?",
+              "a": "The PUT and the DELETE: repeating them leaves the same state. The POST makes a new payment each time, and the PATCH adds 1 again, so neither is."
+            }
+          },
+          {
+            "lead": "Retries happen, so make POST safe: the idempotency key",
+            "text": "A phone loses signal after the server has charged the card but before the reply arrives, so the app times out and tries again. For POST /payments, that is a second charge.\n\nThe fix: the app makes one random key per user action (one tap of Pay) and sends it as an Idempotency-Key header with every retry of that action. If the key is new, the server does the work and saves key → result; if it has seen the key, it returns the saved result and charges nothing. Keep the keys in a shared store, scoped to the user, because the retry may land on another server (Day 6), and expire them after about 24 hours.",
+            "check": {
+              "q": "Why must the app make the key once per tap, not once per request it sends?",
+              "a": "Every retry of one tap must carry the same key, or the server sees each retry as a new payment and charges again. A new tap is a genuinely new payment, so it gets a new key."
+            }
+          }
+        ],
+        "mistakes": [
+          "Verbs in paths, such as /getOrders. The method is the verb; the path names the thing.",
+          "Returning 200 for everything with the error in the body. Clients decide whether to retry, log in or give up from the status code.",
+          "Offset paging on a list that keeps growing: items repeat or go missing, and deep pages get slow. Use a cursor.",
+          "A POST that creates something or moves money with no idempotency key, or keys kept in one server's memory when any server may get the retry."
+        ],
+        "next": [
+          "Day 20 · choosing a database: an index on (user_id, id) lets the cursor jump straight to its place",
+          "Day 34 · the URL shortener: which redirect code, and 409 for a taken alias",
+          "Day 39 · message queues: a message delivered twice, made safe with the same idempotency idea",
+          "Day 48 · a rate limiter: who sends 429, and how it counts",
+          "Day 69 · a news feed paged with a cursor"
         ]
       }
     ],
@@ -3948,25 +4336,14 @@
         "track": "hld",
         "title": "Choosing a database: ACID, indexes, SQL vs NoSQL",
         "minutes": 150,
-        "builds_on": "Day 6 · the single database as the next bottleneck, Day 11 · read and write estimates, and Day 13 · a cache in front of the database",
-        "points": [
-          "A relational (SQL) database stores rows in tables with a fixed schema, links tables by keys and joins them in queries. PostgreSQL and MySQL are the usual picks.",
-          "A transaction groups writes so they act as one. ACID: Atomic (all or nothing), Consistent (rules such as \"balance ≥ 0\" always hold), Isolated (transactions running at once don't see each other's half-done work), Durable (once committed, it survives a crash).",
-          "An index is a sorted structure, usually a B-tree, from a column's values to the rows. A lookup takes O(log n) steps instead of scanning every row.",
-          "Indexes aren't free: every insert or update must also update each index, and they take disk space. Index the columns your hot queries filter and sort by, not every column.",
-          "A composite index on (user_id, created_at) serves \"this user's orders, newest first\" and queries on user_id alone, but not queries on created_at alone: it is sorted by its first column first.",
-          "NoSQL families: key-value (Redis, DynamoDB) for lookups by key; document (MongoDB) for nested records; wide-column (Cassandra) for huge write volumes read by a known key; graph (Neo4j) for relationships.",
-          "Most NoSQL stores scale out more easily but give up some of: joins, flexible queries, multi-row transactions. You shape the data around the queries you know you'll run.",
-          "To choose, start from the data's shape, the access patterns, the consistency it needs and the scale (Day 11). Default to PostgreSQL unless a clear need, such as a huge write volume or key-only access, points elsewhere, and say why."
-        ],
         "say": "I default to a relational database for transactions and flexible queries, add indexes for the hot queries knowing they slow writes, and pick a NoSQL store only when the access pattern or write volume clearly calls for it.",
         "example": [
-          "Day 11's food-delivery app: users, restaurants, orders and payments, with about 23 order writes and 580 history reads a second on average.",
-          "Recording the payment and marking the order paid must happen together, so a crash between them can't leave the two disagreeing. That needs an ACID transaction: PostgreSQL. (The card charge itself is a call to the payment gateway, made safe to retry with Day 18's idempotency key.)",
-          "Hot query: a user's orders, newest first. An index on orders(user_id, created_at) turns a scan of millions of rows into a few B-tree steps.",
-          "Menus are nested (categories → items → options) and read far more than written. A document store would fit, but PostgreSQL tables with Day 13's cache in front fit too, so keep one database.",
-          "Delivery partners send a GPS ping every few seconds, millions of writes an hour, read only by partner and time. That pattern suits a wide-column store such as Cassandra.",
-          "Verdict: PostgreSQL for orders and payments, Redis as the cache, and a separate store only for the GPS stream, each with a one-line reason."
+          "The job: Day 11's food-delivery app. Users, restaurants, orders and payments, with about 23 order writes and 580 history reads a second on average. What does each part need?",
+          "Recording the payment and marking the order paid must happen together, so a crash between them can't leave the two disagreeing. That needs an ACID transaction, so PostgreSQL. (The card charge itself is a call to the payment gateway, made safe to retry with Day 18's idempotency key.)",
+          "The hot query is a user's orders, newest first. An index on orders(user_id, created_at) turns a scan of millions of rows into a few B-tree steps, and the rows come out already sorted. Day 18's cursor compares ids, not times (\"ids below 1,234\"), so paging that way wants the index on (user_id, id) instead: user first, then the column the cursor compares. Ids grow with time, so it gives the same newest-first order.",
+          "Menus are nested (categories, items, options) and read far more than written. A document store would fit, but so do PostgreSQL tables with Day 13's cache in front, so I keep one database rather than run two.",
+          "Delivery partners send a GPS ping every few seconds: millions of writes an hour, read only by partner and time. That pattern suits a wide-column store such as Cassandra.",
+          "Verdict, one reason each: PostgreSQL for orders and payments (transactions), Redis as the cache (fast reads), and Cassandra only for the GPS stream (write volume by a known key)."
         ],
         "tasks": [
           {
@@ -4027,6 +4404,85 @@
             "kind": "article",
             "source": "Python docs"
           }
+        ],
+        "why": "\"Which database would you use, and why?\" comes up in every design interview, and Day 0 asked when you'd pick SQL or NoSQL. A weak answer names a product. A strong one starts from the data and the queries, and says what each choice costs. Today: what a relational database promises, how an index makes a query fast and what it costs, and how to choose SQL or a NoSQL family with a one-line reason.",
+        "builds_on": "Day 5 · binary search on sorted data in O(log n), Day 11 · read and write estimates, Day 13 · a cache in front of the database, and Day 18 · cursor paging, which asks for the items after the last one seen",
+        "recall": {
+          "q": "From Day 18: a user's order history is paged newest first with a cursor. What does the next request ask for, and why doesn't a new order break it?",
+          "a": "The 20 orders with an id below next_cursor, the last id on the page. A new order has a higher id, so it sits above the cursor and doesn't move the next page's start. Day 18 said the database jumps straight to the cursor; today shows how."
+        },
+        "goals": [
+          "Explain ACID with an everyday example, and show atomicity with a transaction in Python's sqlite3.",
+          "Say what an index is, why it turns a scan into O(log n), what it costs on every write, and which queries a composite index serves.",
+          "Pick a database for each part of a system from its data, queries, consistency needs and scale, and say what the choice gives up."
+        ],
+        "lesson": [
+          {
+            "lead": "Tables, rows and keys: a well-kept register",
+            "text": "Picture a school register: a sheet per class, a row per student, the same columns on every row, and a roll number no other student has. A relational (SQL) database works the same way: tables with a fixed schema (named columns with types), one row per item. The primary key is the column whose value is unique on every row, such as orders.id; a UNIQUE column, such as a user's email, refuses a second row with the same value.\n\nTables point at each other by storing keys: orders.user_id holds the id of a row in users (a foreign key), and a query can join the two. You ask in SQL: `SELECT * FROM orders WHERE user_id = 7 ORDER BY created_at DESC LIMIT 20` means \"user 7's orders, newest first, 20 of them\". PostgreSQL and MySQL are the usual servers; SQLite is a small one built into Python (`import sqlite3`), and today's tasks use it.\n\nIn Python: `conn = sqlite3.connect(\":memory:\")` opens a fresh database in memory, so the script starts clean every run (a file name such as \"orders.db\" keeps it, but then a second run fails on CREATE TABLE: the table already exists). `conn.execute(\"CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id, created_at, total)\")` makes a table. `conn.executemany(\"INSERT INTO orders (user_id, created_at, total) VALUES (?, ?, ?)\", rows)` inserts a list of tuples, filling each `?` from one tuple; never paste values into the SQL string yourself. `conn.execute(\"SELECT * FROM orders WHERE user_id = ?\", (7,)).fetchall()` returns the matching rows as a list of tuples. Writes are kept only once committed, which step 2's `with conn:` does.",
+            "check": {
+              "q": "Why can't user_id be the primary key of the orders table?",
+              "a": "A user has many orders, so user_id repeats, and a primary key must be unique on every row. The order's own id is the primary key; user_id is a foreign key pointing at the users table."
+            }
+          },
+          {
+            "lead": "Transactions and ACID: all of it or none of it",
+            "text": "Moving ₹200 from Asha to Ravi is two writes: take ₹200 from Asha, add ₹200 to Ravi. If the server crashes between them, money vanishes. A transaction groups writes so they act as one, and a relational database promises four things about it, ACID.\n\nAtomic: all of its writes happen or none do; a crash halfway undoes the writes already made. Consistent: the database's rules (balance ≥ 0, unique emails) hold before and after; a transaction that would break one is refused. Isolated: transactions running at the same time don't see each other's half-done work, so nobody sees Asha debited and Ravi not yet credited. Durable: once committed, it is on disk and survives a crash.\n\nIn Python, put the writes inside `with conn:`, such as `conn.execute(\"UPDATE accounts SET balance = balance - ? WHERE id = ?\", (200, 1))` and the matching credit. The block commits if it finishes and rolls back if an exception escapes it.",
+            "check": {
+              "q": "Inside `with conn:`, the code credits Ravi first, then finds Asha's balance too low and raises. What does the database hold afterwards?",
+              "a": "Exactly what it held before. The exception rolls the whole transaction back, so Ravi's credit is undone too. That is atomicity."
+            }
+          },
+          {
+            "lead": "An index: the one at the back of a book",
+            "text": "To find \"replication\" in a 600-page book you don't read every page. You turn to the index at the back, which is sorted, and it gives you the page numbers. A database index is the same idea: a separate sorted structure from a column's values to the rows that hold them, usually a B-tree (a wide, shallow sorted tree).\n\nWithout one, `WHERE user_id = 7` reads every row: a full scan, O(n). With one, the database searches the sorted index the way Day 5's binary search does, in O(log n) steps, then reads only the matching rows. Each B-tree node holds hundreds of keys, so even millions of rows are only three or four levels deep. The primary key always gets an index.\n\nTo see which way SQLite went, run the query with `EXPLAIN QUERY PLAN` in front and `fetchall()` the result: SCAN orders means a full scan, SEARCH orders USING INDEX means it used one.",
+            "check": {
+              "q": "A table has 1,000,000 orders and no index on user_id. How many rows does `WHERE user_id = 7` read? And with an index?",
+              "a": "Without one, all 1,000,000: a full scan. With one, three or four B-tree levels (about 20 comparisons, log₂ of a million), then only user 7's rows."
+            }
+          },
+          {
+            "lead": "What an index costs",
+            "text": "Add a chapter to the book and someone must also update the index at the back. Databases pay the same price: every insert, every delete, and every update to an indexed column must also change each index on that table, and each index takes disk space and memory. A table with five indexes does six writes for one insert.\n\nSo index the columns your hot queries filter and sort by, not every column. A read-heavy table, like the 580-reads-to-23-writes order history, earns its indexes easily; a table that takes a flood of writes wants as few as possible.",
+            "check": {
+              "q": "Why not index every column, just in case?",
+              "a": "Every write would have to update every index, so inserts and updates get slower, and each index takes space. Index what the hot queries filter and sort by."
+            }
+          },
+          {
+            "lead": "Composite indexes: sorted by the first column first",
+            "text": "A phone book is sorted by surname, then by first name. Finding every Sharma is easy, and Sharma, Priya is quicker still. But finding everyone called Priya means reading the whole book: the Priyas are scattered under every surname.\n\nA composite index on (user_id, created_at) is that phone book. It is sorted by user_id, then by created_at within each user. So it serves `WHERE user_id = 7`, and `WHERE user_id = 7 ORDER BY created_at DESC` comes out already in order with no sorting. It usually can't serve `WHERE created_at > X` on its own: those rows are spread across every user, so the database usually scans.",
+            "check": {
+              "q": "Reviews have an index on (restaurant_id, rating). Can it serve \"restaurant 5's reviews, best first\"? And \"every review with rating 5\"?",
+              "a": "The first, yes: restaurant 5's entries sit together, already in rating order. The second, no: rating-5 reviews are scattered across every restaurant, so the database usually scans."
+            }
+          },
+          {
+            "lead": "NoSQL: four families, each built for one kind of access",
+            "text": "A cloakroom gives you a token and hands your coat back for it; nothing else. A filing cabinet keeps one folder per customer with everything inside. A logbook takes entries all day, every day. A map of who knows whom is all about the links. Those are the four NoSQL families.\n\nKey-value (Redis, DynamoDB): get and put by key, very fast. Document (MongoDB): a whole nested record per key, with flexible fields. Wide-column (Cassandra): huge write volumes, read by a known key, such as one delivery partner's pings in the last hour. Graph (Neo4j): people and the links between them.\n\nMost NoSQL stores spread across many machines more easily, and in return give up some of: joins, flexible queries, transactions across many rows. You shape the data around the queries you already know you'll run.",
+            "check": {
+              "q": "Which family fits each: looking up a login session by its token, and finding friends of my friends who live in Pune?",
+              "a": "The session: key-value, one key to one value, very fast. Friends of friends: graph, because the query is all about following links, which a graph database stores directly."
+            }
+          },
+          {
+            "lead": "How to choose, and how to say it",
+            "text": "Ask four questions. What shape is the data: related tables, nested records, or a stream of events? What are the access patterns: which queries, by which key? How much consistency does it need: money needs ACID transactions, a like count doesn't. How big is it: Day 11's writes a second and total size.\n\nDefault to PostgreSQL: transactions, flexible queries, joins and indexes, and one well-indexed server comfortably handles numbers like Day 11's. Move away only for a clear need, such as a huge write volume, access only by key, or a graph; different parts of one system can use different stores. Always give the one-line reason and say what you give up."
+          }
+        ],
+        "mistakes": [
+          "Naming a product with no reason (\"MongoDB, because it scales\"). Start from the data, the queries and the consistency needed, and say what the choice gives up.",
+          "Putting data that needs transactions, like payments, in a store without them, then rebuilding all-or-nothing by hand. Money wants ACID.",
+          "Indexing every column. Each index slows every write and takes space; index the hot queries' filter and sort columns.",
+          "Expecting a composite index on (a, b) to serve a query on b alone. It is sorted by a first, so b's values are scattered."
+        ],
+        "next": [
+          "Day 25 · unique IDs: why random ids scatter inserts across a B-tree index",
+          "Day 27 · replication: copies of the database, and the lag they bring",
+          "Day 41 · sharding: splitting the data when one database can't hold it or take the writes",
+          "Day 46 · distributed transactions: all or nothing when two services each have their own database",
+          "Day 53 · storage engines: B-trees against LSM trees, and what each write costs",
+          "Day 82 · isolation levels: which anomalies each level stops when transactions run at once"
         ]
       }
     ],
@@ -4041,7 +4497,7 @@
       },
       {
         "q": "With an index on (user_id, created_at), which of these use it: WHERE user_id = 7; WHERE created_at > X; WHERE user_id = 7 ORDER BY created_at?",
-        "a": "The first and the third. The index is sorted by user_id first, so created_at alone can't use it and the database scans."
+        "a": "The first and the third. The index is sorted by user_id first, so created_at alone usually can't use it and the database usually scans the table."
       },
       {
         "q": "Why must the first missing positive of a list of n numbers lie between 1 and n + 1?",
@@ -4138,22 +4594,11 @@
         "track": "lld",
         "title": "Machine-coding playbook (entities, services, a driver) + build tic-tac-toe",
         "minutes": 90,
-        "builds_on": "Day 2 · classes and dataclasses, Day 9 · one job per class, and Day 16 · Strategy, which is how a bot player plugs in",
-        "points": [
-          "A machine-coding round gives 60 to 90 minutes to build a small system that runs. It is scored on working code, clean classes and how easily it extends, not on clever algorithms.",
-          "First 10 minutes, requirements: ask what is in and out of scope (board size? two humans or a bot? undo?), write the answers as a short list, and agree it before you code.",
-          "Entities are the nouns, with their data (Board, Player, Move). Services are the verbs that hold the rules (Game decides turns, checks moves and finds the winner).",
-          "A driver, main(), wires them together and does all input and output. Keep print and input out of the classes, so the rules can be tested without a keyboard.",
-          "Use an enum for a fixed set of values: `from enum import Enum`, then `class Status(Enum):` with one line per value (`IN_PROGRESS = 1`, `DRAW = 2`, …), used as `Status.DRAW`. Raise a clear exception for an illegal action such as a move on a taken cell.",
-          "Build in thin slices that each run: the board, then moves, then the win check, then the game loop. Run it after every slice.",
-          "Keep the last 10 to 15 minutes to play a scripted game, show the edge cases (a taken cell, a draw) and say how you would extend it.",
-          "Common extensions: an n × n board, k in a row, a bot player (Day 16: HumanPlayer and RandomBot behind one choose_move), and a faster win check that keeps a count per row, column and diagonal, so each move is checked in O(1)."
-        ],
-        "say": "In machine coding I agree the requirements first, put the nouns in entities and the rules in a service, keep all input and output in a thin driver, build in slices that run, and leave time to demo and discuss extensions.",
+        "say": "In machine coding I agree the requirements first, put the nouns in entities and the rules in a service, keep input and output in a thin driver, out of the rules, build in slices that run, and leave time to demo and discuss extensions.",
         "example": [
-          "A smaller system through the same playbook: best-of-three rock-paper-scissors. Requirements: two players, the first to win two rounds wins the match, and a tied round is replayed.",
-          "Entities: Move, an Enum of ROCK, PAPER and SCISSORS; Player(name, chooser). Service: Match, with play_round(move_a, move_b) and a status of IN_PROGRESS or WON.",
-          "The rule lives in one place: BEATS = {ROCK: SCISSORS, PAPER: ROCK, SCISSORS: PAPER}, and a beats b when BEATS[a] is b.",
+          "A smaller system through the same playbook: best-of-three rock-paper-scissors. Requirements first: two players, the first to win two rounds wins the match, and a tied round is replayed.",
+          "Nouns and verbs. Entities: Move, an Enum of ROCK, PAPER and SCISSORS, and Player(name, chooser). Service: Match, with play_round(move_a, move_b) and a status of IN_PROGRESS or WON.",
+          "Where does the rule live? In one place: BEATS = {ROCK: SCISSORS, PAPER: ROCK, SCISSORS: PAPER}, and a beats b when BEATS[a] is b. No if-chains comparing moves.",
           "Driver: main() asks each player's chooser for a move, calls match.play_round, prints the result and stops once the status is WON. Match never calls print or input.",
           "Test with a script: (ROCK, SCISSORS), (PAPER, PAPER), (PAPER, ROCK) gives player A the match 2–0, with the tie replayed. A RandomChooser bot is just another chooser: Day 16's Strategy."
         ],
@@ -4168,7 +4613,7 @@
           },
           {
             "id": "d21-lld-3",
-            "text": "About 15 minutes: write tests that play a scripted game to an X win and another to a draw, and assert the status. Then add a RandomBot with the same choose_move as the human player, and play human vs bot."
+            "text": "About 15 minutes: write tests that play a scripted game to an X win and another to a draw, and assert the status. Then move the input into a HumanPlayer(symbol) with choose_move(board), and add a RandomBot(symbol) with the same choose_move; if time is left, play human vs bot."
           }
         ],
         "primary": {
@@ -4185,6 +4630,80 @@
             "source": "Gaurav Sen",
             "views": 358130
           }
+        ],
+        "why": "Many Indian product companies, Flipkart and Swiggy among them, run a machine-coding round: 60 to 90 minutes to build a small system that runs, such as a parking lot or Splitwise. It is scored on working code, clean classes and how easily it extends, far more than on clever algorithms. A plan for those minutes is half the score, so today you learn the plan and use it once, on tic-tac-toe.",
+        "builds_on": "Day 2 · classes and dataclasses, Day 9 · single responsibility: one job per class, and Day 16 · Strategy, the shape a bot player plugs into",
+        "recall": {
+          "q": "From Day 9: one Invoice class works out the total, renders a PDF and emails it. What is wrong, and what is the fix?",
+          "a": "It has three reasons to change (tax rules, the PDF layout, the mail provider), so every edit risks the others. Split it into a calculator, a renderer and a mailer, with a coordinator that uses them. Today the same split shapes a whole program: entities, a service and a driver."
+        },
+        "goals": [
+          "Run a machine-coding round to a plan: requirements, entities and a service, a driver, slices that run, and a demo.",
+          "Split a small system into entities that hold the data, a service that holds the rules and a driver that does the input and output.",
+          "Build and test a working tic-tac-toe in Python, and plug in a bot player without changing the game."
+        ],
+        "lesson": [
+          {
+            "lead": "What the round is, and how it's scored",
+            "text": "You get a short brief and 60 to 90 minutes to build a small system that really runs. The interviewer looks for four things: it runs and handles the edge cases; the classes are clean, each with one job; a new rule is easy to add; and you can explain your choices.\n\nA rough clock for 90 minutes: about 10 for requirements and the class list, about 60 to build, and the last 10 to 15 to demo and talk about extensions.",
+            "check": {
+              "q": "Your code is clever but sits in one 300-line class, and time ran out before it ran end to end. What did that cost you?",
+              "a": "Most of the score: it doesn't run, one class does every job, and nothing is easy to extend. Clever algorithms earn little in this round."
+            }
+          },
+          {
+            "lead": "First 10 minutes: agree the requirements",
+            "text": "A tailor measures before cutting the cloth, because a wrong cut can't be undone. Do the same: before any code, ask what is in and what is out. For a game: what board size? Two humans, or a bot? Undo? Write the answers as a short list and agree it with the interviewer. Anything marked out of scope is something you are not expected to build.",
+            "check": {
+              "q": "Name three questions to ask before coding tic-tac-toe.",
+              "a": "Is the board always 3 × 3, or n × n? Two humans, or a bot? What is out of scope, such as undo or saving a game? Asking how a draw is decided and what happens on an illegal move is good too."
+            }
+          },
+          {
+            "lead": "Nouns become entities, verbs become a service",
+            "text": "Read the requirements and underline the nouns and the verbs. The nouns become entities, small classes that hold data: Board, Player, Move (often dataclasses, Day 2). The verbs become a service that holds the rules: Game decides whose turn it is, checks a move and finds the winner. That is Day 9's single responsibility for a whole program.\n\nFor a fixed set of values, such as a game's status, use an enum: `from enum import Enum`, then `class Status(Enum):` with one line per value (`IN_PROGRESS = 1`, `X_WON = 2`, `O_WON = 3`, `DRAW = 4`), used as `Status.DRAW`. A typo such as `Status.DRWA` fails at once with an error, while a typo in a plain string, \"drwa\", just never matches.",
+            "check": {
+              "q": "Why write `Status.DRAW` instead of the string \"draw\"?",
+              "a": "A misspelt enum member raises an error straight away, while a misspelt string silently never matches. The enum also lists every allowed value in one place."
+            }
+          },
+          {
+            "lead": "Illegal moves raise; input and output live in the driver",
+            "text": "When a player picks a taken cell, the rule-keeper says no loudly: `raise ValueError(\"cell (1, 1) is taken\")`, or your own `class InvalidMove(Exception)`. The caller decides what to do about it.\n\nThat caller is the driver: a `main()` that creates the objects, reads the moves, calls the game and prints the board. Input and print live out here, never in Game or Board. Then the rules can be tested with scripted moves and no keyboard, and the same Game could sit behind a bot or a web page.",
+            "check": {
+              "q": "Why does `Game.make_move` raise instead of printing \"invalid move\"?",
+              "a": "A print can't be caught or tested, and it ties Game to a console. Raising lets the driver choose what to show, and lets a test check that the illegal move was refused."
+            }
+          },
+          {
+            "lead": "Build in thin slices that each run",
+            "text": "Don't write all 200 lines and run them once at the end: when it fails, you can't tell where. Build a thin slice, run it, then add the next. For tic-tac-toe: the board and printing it, then moves, then the win check, then the game loop. A bug then sits in the few lines just written, and if time runs short, something already works.\n\nStop building 10 to 15 minutes before the end: play a scripted game, show the edge cases (a taken cell, a draw), and say how you would extend it.",
+            "check": {
+              "q": "Why run after every slice instead of once at the end?",
+              "a": "A bug is then in the few lines just written, so it is quick to find. And if time runs out, there is a working part to demo."
+            }
+          },
+          {
+            "lead": "Extensions: name them, and build one if there's time",
+            "text": "The round often ends with \"what if…\". For tic-tac-toe: an n × n board with k in a row (pass n and k into Game instead of writing 3 everywhere); a bot player, which is Day 16's Strategy (HumanPlayer and RandomBot both have `choose_move(board)`, and Game never asks which it holds); and a faster win check.\n\nHumanPlayer is the one part besides main() that calls input(). It is a part the driver plugs in: main() asks the current player for a move and hands it to Game, so Game still never sees the keyboard.\n\nThe faster check keeps a count per row, per column and for the two diagonals: +1 for an X, −1 for an O. A move updates only its row, its column and at most two diagonals, and a count reaching n or −n is a win: O(1) per move instead of scanning the board (for k = n; with k < n, scan out from the last move instead).",
+            "check": {
+              "q": "On an n × n board, why is the counter win check O(1) per move?",
+              "a": "A move touches only its row, its column and at most two diagonals, so it updates at most four counts and checks whether one reached n or −n. Nothing else on the board is read."
+            }
+          }
+        ],
+        "mistakes": [
+          "Coding before the requirements are agreed, then building the wrong thing. Spend the first 10 minutes on a short list the interviewer has agreed.",
+          "One big class that holds the board, the rules and the input loop. Split it into entities, a service and a driver.",
+          "print and input inside Game. The rules can then only be tested at a keyboard; keep input and output in main() and in the parts it plugs in, such as a HumanPlayer.",
+          "Running out of time with nothing that runs. Build thin slices, run each one, and stop building 10 to 15 minutes before the end to demo."
+        ],
+        "next": [
+          "Day 23 · the Factory pattern: one place that builds the right object from a name, such as `make_player(\"bot\", \"O\")`",
+          "Day 35 · the playbook again, on a parking lot with Strategy, Factory and Observer together",
+          "Day 37 · the State pattern: when an enum status grows into one class per state",
+          "Day 42 · a vending machine built with the same playbook and the State pattern",
+          "Day 79 · whiteboard LLD: the same thinking in 20 minutes, with no code"
         ]
       },
       {
@@ -4499,23 +5018,13 @@
         "track": "lld",
         "title": "Factory pattern: one place that creates objects",
         "minutes": 45,
-        "builds_on": "Day 7 · abstraction and abstract base classes, Day 16 · Strategy and choosing it in one place, Day 9 · open/closed, and Day 14 · depending on an interface",
-        "points": [
-          "A factory is one place that decides which class to create, and creates it. Callers ask for \"a payment for 'upi'\" and get an object behind an interface; they never name the concrete class.",
-          "A simple factory in Python is a dict from name to class plus a function: `PAYMENTS = {\"upi\": UpiPayment, \"card\": CardPayment}`, and `make_payment(kind, **details)` looks the class up and calls it. Raise a clear ValueError for an unknown kind.",
-          "Why: the if/elif on a type lives in one place (Day 9's open/closed). A new kind is one new class and one dict entry, and the callers depend only on the interface (Day 14).",
-          "In Python a class is an object, so a dict of classes is often the whole factory. Don't build a factory class hierarchy for two kinds that will never grow. Day 9's DISCOUNTS dict held ready-made objects to reuse; a factory's dict holds classes, so each call builds a new object with its own details, such as a UPI id or a card token.",
-          "Factory Method, the book version: a base class's method calls an abstract `create_…()` method that each subclass overrides, so the subclass decides which object the base class's own code works with.",
-          "Abstract Factory, for recognition only: one object creates a family of parts that must match, such as a dark theme's button and its checkbox.",
-          "Strategy (Day 16) decides which behaviour an object uses; a factory creates the right object. They often meet: a factory reads the config and builds the strategy."
-        ],
         "say": "A factory keeps the decision of which class to create in one place, in Python usually a dict from name to class, so callers depend only on the interface and a new kind is one new class plus one entry.",
         "example": [
-          "Checkout creates payments with `if method == \"upi\": UpiPayment(vpa) elif method == \"card\": CardPayment(token) …`, and the refunds code has a copy of the same chain.",
-          "Simple factory: `PAYMENTS = {\"upi\": UpiPayment, \"card\": CardPayment}`, and `make_payment(method, **details)` does `cls = PAYMENTS.get(method)`, raises ValueError if cls is None, and returns `cls(**details)`.",
-          "Checkout now calls `make_payment(req.method, **req.details).pay(amount)` and knows only the Payment ABC and its pay(amount), the abstraction from Day 7. Refunds call the same function.",
-          "Adding net banking is one NetBankingPayment class and one dict entry. Checkout and refunds don't change (Day 9).",
-          "With Strategy (Day 16): `make_fare(config[\"mode\"])` returns `SurgeFare(1.5)` or `NormalFare()`, so Trip still just receives a FareStrategy."
+          "The code: checkout creates payments with `if method == \"upi\": UpiPayment(vpa) elif method == \"card\": CardPayment(token)`, and refunds has a copy of the same chain. Net banking is next. Two copies means two edits, so first I want one place that creates payments.",
+          "What do the branches share? Each builds an object with `pay(amount)`, so callers only need Day 7's PaymentMethod ABC. The one thing that differs between branches is the class, and a dict can hold classes.",
+          "So: `PAYMENTS = {\"upi\": UpiPayment, \"card\": CardPayment}`, and `make_payment(method, **details)` does `cls = PAYMENTS.get(method)`, raises ValueError if `cls` is None, and returns `cls(**details)`.",
+          "Checkout now calls `make_payment(req.method, **req.details).pay(amount)` and knows only the PaymentMethod ABC. Refunds call the same function, and both if/elif chains are deleted.",
+          "Net banking is one NetBankingPayment class and one dict entry; checkout and refunds don't change (Day 9). And a request with the typo \"upii\" fails at once with \"unknown payment kind: upii\", not somewhere deeper."
         ],
         "tasks": [
           {
@@ -4550,6 +5059,78 @@
             "kind": "article",
             "source": "refactoring.guru"
           }
+        ],
+        "why": "Machine-coding rounds keep turning a word into an object: \"upi\" into a UPI payment, \"hourly\" into a fee rule, \".csv\" into a parser. If that choice is an if/elif copied into every place that creates objects, each new kind means hunting down every copy. A factory keeps the choice in one place, and interviewers like to ask how it differs from Strategy.",
+        "builds_on": "Day 7 · abstract base classes, Day 9 · open/closed with a dict from name to object, Day 14 · depending on an interface, Day 16 · Strategy, chosen in one place, and Day 21 · tic-tac-toe's human and bot players",
+        "recall": {
+          "q": "From Day 16: once Trip had no if/elif on the mode, where did the choice of strategy go, and what does a late-night mode cost?",
+          "a": "Into one dict lookup in one place, `PRICING[mode]`, whose result is handed to Trip. A late-night mode is one new class and one dict entry. Today that one place gets a name, a factory, and its dict holds classes rather than ready-made objects."
+        },
+        "goals": [
+          "Spot an if/elif that creates objects and has been copied, and replace it with a simple factory: a dict from name to class plus a function.",
+          "Say how a factory differs from Strategy, and why its dict holds classes rather than ready-made objects.",
+          "Recognise Factory Method and Abstract Factory by name, and say when Python doesn't need them."
+        ],
+        "lesson": [
+          {
+            "lead": "The problem: the same if/elif wherever objects are made",
+            "text": "Picture a restaurant where every waiter walks into the kitchen and cooks your dish themselves. Each one has to know every recipe, and when a new dish joins the menu, every waiter must learn it. Real restaurants have a kitchen instead: the waiter hands in the name of the dish, and the kitchen hands back the plate.\n\nCode drifts into the first picture. Checkout creates a payment with `if method == \"upi\": UpiPayment(vpa) elif method == \"card\": CardPayment(token)`, and the refunds code has its own copy of the chain. Net banking arrives and both copies need editing. Miss one, and refunds fail for net banking only, which a quick test may never touch.",
+            "check": {
+              "q": "Three places create payments with the same if/elif chain, and net banking is added. What has to change, and what is the risk?",
+              "a": "All three chains. Forget one and that one path fails for net banking while the others work, so the bug hides until someone uses that path."
+            }
+          },
+          {
+            "lead": "A factory: one place that turns a name into an object",
+            "text": "A factory is that kitchen in code: one place that decides which class to create, and creates it. Callers ask for \"a payment for 'upi'\" and get back an object behind Day 7's PaymentMethod interface, the abstract base class with `pay(amount)`. They never name UpiPayment or CardPayment.\n\nTwo earlier rules say why this helps. The if/elif on a type now lives in one place, so a new kind is new code, not an edit to code that already works (Day 9's open/closed). And callers depend only on the interface, not on the concrete classes (Day 14).",
+            "check": {
+              "q": "Once the factory exists, what does checkout need to know about UPI?",
+              "a": "Nothing. It passes on the word \"upi\" from the request and calls `pay(amount)` on whatever comes back. Only the factory knows UpiPayment exists."
+            }
+          },
+          {
+            "lead": "In Python, a dict of classes is the whole factory",
+            "text": "In Python a class is an object like any other: you can put it in a dict and call it later to make an instance. So the simplest factory is a dict from name to class, plus a function. `PAYMENTS = {\"upi\": UpiPayment, \"card\": CardPayment}`, and `make_payment(kind, **details)` looks up `cls = PAYMENTS.get(kind)`, raises `ValueError(f\"unknown payment kind: {kind}\")` if `cls` is None, and returns `cls(**details)`. The `**details` collects the keyword arguments and hands them to the class unchanged.\n\nRaise that clear error at the door. A bare KeyError, or a None that crashes three calls later, leaves whoever reads the log hunting for the cause.",
+            "check": {
+              "q": "Walk through `make_payment(\"upi\", vpa=\"asha@okhdfc\")` step by step.",
+              "a": "The dict gives the class UpiPayment. The function calls `UpiPayment(vpa=\"asha@okhdfc\")` and returns that new object. Checkout then calls `pay(amount)` on it."
+            }
+          },
+          {
+            "lead": "Classes in the dict, not ready-made objects",
+            "text": "Day 9's DISCOUNTS dict and Day 16's PRICING looked similar, but they held ready-made objects: `{\"student\": StudentDiscount(), …}`. That works because those objects hold nothing that differs from one customer to the next, so one object can serve everyone.\n\nA payment is different: each one carries its own UPI id or card token. So the factory's dict holds the classes, and each call builds a fresh object with that customer's details. Day 21's players are the same: each carries its own symbol, so `PLAYERS = {\"human\": HumanPlayer, \"bot\": RandomBot}`, and `make_player(\"bot\", \"O\")` returns `PLAYERS[\"bot\"](\"O\")`, a new bot of its own.",
+            "check": {
+              "q": "Why would `PAYMENTS = {\"upi\": UpiPayment(vpa=\"asha@okhdfc\")}` be a bug?",
+              "a": "Every UPI payment would reuse that one object, with Asha's UPI id. Each payment needs its own details, so store the class and build a new object on each call."
+            }
+          },
+          {
+            "lead": "Factory and Strategy: making an object versus using it",
+            "text": "The two get mixed up because they often appear together. Strategy (Day 16) is about which behaviour an object uses: Trip holds a FareStrategy and calls `fare(km)` without caring which one it has. A factory is about creating the right object, in one place.\n\nThey meet when the choice comes from config. At 6 pm the config says `\"mode\": \"surge\"`, `make_fare(config[\"mode\"])` returns `SurgeFare(1.5)`, and Trip receives it and prices trips as before. The factory makes the strategy; the strategy does the work. Day 16's rule, \"choose the strategy in one place\", now has a name.",
+            "check": {
+              "q": "In that ride app, which part is the factory's job and which is the strategy's?",
+              "a": "Turning the word \"surge\" into a SurgeFare object, `make_fare(\"surge\")`, is the factory. Working out the price when Trip calls `fare(km)` is the strategy."
+            }
+          },
+          {
+            "lead": "The book versions, and when to stop",
+            "text": "Two names you will meet in books and in today's reading. Factory Method: a base class's own code calls an abstract `create_…()` method, and each subclass overrides it, so the subclass decides which object the base class works with. A Report base class's `export()` might call `self.create_writer()`, and PdfReport's version returns a PdfWriter. Abstract Factory, for recognition only: one object creates a family of parts that must match, such as a dark theme's button and its checkbox.\n\nIn Python, a dict and a function cover most cases. Don't build a factory class hierarchy for two kinds that will never grow: a plain if in one place is fine until the kinds grow or the creating code gets copied.",
+            "check": {
+              "q": "In Factory Method, what does each subclass override, and what does that let it decide?",
+              "a": "The abstract `create_…()` method. The base class's shared code calls it, so each subclass decides which concrete object that shared code works with."
+            }
+          }
+        ],
+        "mistakes": [
+          "Building a factory class hierarchy, a PaymentFactory ABC with a subclass per kind, for two kinds that will never grow. In Python a dict of classes and one function is the whole factory.",
+          "Putting ready-made objects in the dict when each call needs its own details. Store the class, and call it each time.",
+          "Letting an unknown name slip through as a KeyError or a None. Raise a ValueError that names the bad kind.",
+          "Mixing up Factory and Strategy. Strategy is the behaviour an object uses; the factory only creates the right object, which is often a strategy."
+        ],
+        "next": [
+          "Day 35 · the parking lot: `make_fee_policy(name)` turns the config into a fee strategy, with Strategy and Observer in the same build",
+          "Day 44 · Singleton: when only one object should exist, create it once at start-up and pass it in",
+          "Day 58 · Builder: when one object needs many steps to put together, rather than a choice of class"
         ]
       }
     ],
@@ -4766,37 +5347,22 @@
         "track": "hld",
         "title": "Unique IDs: UUID, Snowflake, base62 short codes",
         "minutes": 45,
-        "builds_on": "Day 20 · primary keys and B-tree indexes, Day 6 · many servers behind a load balancer, and Day 11 · estimates",
-        "points": [
-          "One database's auto-increment id works until many servers or databases create rows at once. Then a single counter becomes a bottleneck and a single point of failure.",
-          "UUID v4: 122 random bits, made anywhere with no coordination; a clash is practically impossible. The costs: 16 bytes (36 characters as text), and random order scatters inserts across a B-tree index (Day 20), which slows writes.",
-          "UUID v7 puts a millisecond timestamp first and random bits after, so new ids land at the end of the index. Same size, much kinder to the index.",
-          "Snowflake (Twitter): a 64-bit number made of 1 unused sign bit, 41 bits of milliseconds since a chosen start date, 10 bits of machine id and 12 bits of sequence. Each machine can make 4,096 ids per millisecond, and the ids sort by time and fit in a BIGINT.",
-          "Snowflake's catches: every machine needs its own id (from config or a coordinator), and a clock that jumps backwards could repeat ids, so the generator must wait or refuse. 41 bits of milliseconds last about 69 years.",
-          "Base62 writes a number with 0–9, a–z and A–Z: 62 symbols, all safe in a URL. Seven characters cover 62⁷ ≈ 3.5 trillion codes.",
-          "Short codes come from a counter turned into base62 (each server takes a block of numbers at a time, so it doesn't ask for every one), or from a hash of the long URL cut short, which can clash and needs a uniqueness check. Counter codes are guessable; add randomness if that matters.",
-          "To choose: no coordination and size doesn't matter, UUID (v7 for the index); compact, time-sorted and fast, Snowflake; short codes people see, base62 of a counter."
-        ],
         "say": "I pick ids by need: UUIDs when any machine must make them without coordination, Snowflake-style 64-bit ids when I want them compact and sorted by time, and base62 of a counter for short codes people see.",
         "example": [
-          "Base62 digits: 0–9 are 0 to 9, a–z are 10 to 35, and A–Z are 36 to 61.",
-          "Encode 11,157: 11,157 = 179 × 62 + 59, and 179 = 2 × 62 + 55, and 2 = 0 × 62 + 2. Reading the remainders last to first gives 2, 55, 59, which is \"2TX\".",
-          "Decode: (2 × 62 + 55) × 62 + 59 = 11,157. One more character multiplies the space by 62.",
-          "Snowflake: 1,000,000 ms after the start date, machine 5, sequence 3. `x << 22` means x × 2²², and `|` joins bit fields that don't overlap: `(1_000_000 << 22) | (5 << 12) | 3` = 4,194,304,020,483.",
-          "The sequence takes the low 12 bits and the machine the next 10, so the timestamp starts at bit 22. A later millisecond always gives a bigger id, which is why Snowflake ids sort by time."
+          "Encode 11,157 in base62: divide by 62 and keep the remainders, as with ÷ 10 in decimal. 11,157 = 179 × 62 + 59, then 179 = 2 × 62 + 55, then 2 = 0 × 62 + 2.",
+          "Read the remainders last to first: 2, 55, 59 are \"2\", \"T\" (A is 36) and \"X\", so \"2TX\". Decode to check: (2 × 62 + 55) × 62 + 59 = 11,157.",
+          "A Snowflake id: millisecond 1,000,000 after the start date, machine 5, sequence 3. The sequence takes the low 12 bits and the machine the next 10, so time starts at bit 22: `(1_000_000 << 22) | (5 << 12) | 3` = 4,194,304,000,000 + 20,480 + 3 = 4,194,304,020,483.",
+          "Take it apart: `id >> 22` gives 1,000,000, `(id >> 12) & 1023` gives 5 and `id & 4095` gives 3. One more millisecond adds 2²² = 4,194,304, more than machine and sequence can ever add (4,194,303 at most), so the ids sort by time.",
+          "Sizing: 1 million links a day for 5 years is about 1.8 billion codes. 62⁵ ≈ 916 million is too few and 62⁶ ≈ 56.8 billion plenty, so 6 characters, or 7 for room to grow."
         ],
         "tasks": [
-          {
-            "id": "d25-hld-1",
-            "text": "Read the primary's deep dive, then the Format section of Wikipedia's Snowflake ID in Extra. Write one line each for UUID, Snowflake and a counter with base62: what it is good at, and what it costs."
-          },
           {
             "id": "d25-hld-2",
             "text": "In d25.py, write `encode62(n)` and `decode62(s)` with the alphabet `0-9a-zA-Z`. Assert round trips for 0, 61, 62 and 10**9, and that `encode62(11157) == \"2TX\"`."
           },
           {
             "id": "d25-hld-3",
-            "text": "Write `class Snowflake` with `__init__(self, machine_id)` and `next_id(self, now_ms)`, taking the time as an argument so tests control the clock. Within one millisecond the sequence counts up and raises past 4,095; a new millisecond resets it to 0; a time earlier than the last one raises."
+            "text": "Write `class Snowflake` with `__init__(self, machine_id)` and `next_id(self, now_ms)`. Treat `now_ms` as milliseconds since the start date, passed in so tests control the clock. Within one millisecond the sequence counts up and raises past 4,095; a new millisecond resets it to 0; a time earlier than the last one raises."
           },
           {
             "id": "d25-hld-4",
@@ -4826,6 +5392,78 @@
             "kind": "article",
             "source": "Wikipedia"
           }
+        ],
+        "why": "Every system needs ids: an order, a post, a short link. One database's auto-increment counter works until many servers create rows at once; then ids must stay unique without everyone asking one counter. Nearly every design interview raises it, and the URL shortener in Day 28's checkpoint turns on it.",
+        "builds_on": "Day 20 · indexes: sorted B-trees that every insert must update, Day 6 · many servers behind a load balancer, Day 18 · cursor paging, which relies on ids growing over time, and Day 11 · estimates",
+        "recall": {
+          "q": "From Day 20: what is an index, and what does it cost every time you insert a row?",
+          "a": "A sorted structure, usually a B-tree, from a column's values to the rows, so a lookup takes O(log n) steps instead of a scan. Every insert must also put the new value in its sorted place in each index. Today, where a new id lands in that sorted order turns out to matter."
+        },
+        "goals": [
+          "Say why one auto-increment counter stops working once many servers create rows, and choose between UUID, Snowflake and base62 of a counter, with a reason.",
+          "Build a Snowflake id from its bit fields and take it apart again.",
+          "Convert a number to base62 and back, and size a short code from an estimate."
+        ],
+        "lesson": [
+          {
+            "lead": "One counter: the ticket machine at the bank",
+            "text": "A bank branch has one ticket machine. Tickets come out 1, 2, 3 and never repeat, because there is one machine. A database's auto-increment id works the same way.\n\nNow 50 branches need tickets that never clash. If each phones the one machine for every ticket, customers wait on the call, the machine caps the whole bank's rate, and if it breaks nobody gets a ticket. With many servers (Day 6) creating rows, one counter is a bottleneck and a single point of failure.",
+            "check": {
+              "q": "Why not let every app server ask one database for the next id?",
+              "a": "Every create waits on that one machine, it caps how many ids a second the whole system can make, and if it is down nothing can be created."
+            }
+          },
+          {
+            "lead": "UUID: make it up at random",
+            "text": "The first way out: each server makes up a long random number. A UUID v4 is 128 bits, 122 of them random, made anywhere with no coordination; a clash is so unlikely you can ignore it.\n\nThe costs: 16 bytes, and no order. Day 20's B-tree keeps keys sorted in fixed-size disk blocks called pages, so random ids land in random pages all over the index, which slows inserts. Day 18's cursor, which relies on newer ids being bigger, breaks too. UUID v7 puts a millisecond timestamp first, so new ids sort by time and land at the end of the index.",
+            "check": {
+              "q": "Two ids are made one second apart. Where do they land in a B-tree index with UUID v4, and with UUID v7?",
+              "a": "v4: at two unrelated random places. v7: side by side near the end, because the time comes first."
+            }
+          },
+          {
+            "lead": "Snowflake: time, machine and a counter in 64 bits",
+            "text": "Back to the bank: print each ticket as \"10:42:07.123, branch 5, ticket 3 in this millisecond\". No two tickets can match, and nobody phones anyone.\n\nThat is Twitter's Snowflake id, in one 64-bit number: 1 unused sign bit (so it stays positive), 41 bits of milliseconds since a chosen start date, 10 bits of machine id (1,024 machines) and 12 bits of sequence (4,096 ids per machine per millisecond). It is half a UUID's size, and time sits in the top bits, so a later millisecond always gives a bigger id: the ids sort by time. 41 bits of milliseconds last about 69 years.\n\nPython's bit operators pack and unpack it. `x << 22` shifts x left 22 bits (x × 2²²), leaving the low 22 bits free, and `|` (OR) joins fields that don't overlap. `id >> 22` shifts right, dropping the low 22 bits; `id & 1023` keeps only the low 10, since 1023 is ten 1s in binary (and 4095 is twelve 1s).",
+            "check": {
+              "q": "Why count milliseconds from a chosen start date rather than from 1970, as most clocks do?",
+              "a": "41 bits last about 69 years. Counted from 1970 they run out in 2039; counted from the system's launch day they give the full 69."
+            }
+          },
+          {
+            "lead": "Snowflake's two catches",
+            "text": "Uniqueness rests on two promises. Every machine has its own machine id, or two machines can make the same id in the same millisecond. And time only moves forward: a clock corrected over the network can step back into milliseconds already used, so the generator waits until the clock passes the last one it used, or refuses. After 4,096 ids in one millisecond, it waits for the next.",
+            "check": {
+              "q": "A machine's clock steps back 5 ms. What could go wrong, and what should the generator do?",
+              "a": "The same time, machine and sequence could repeat, giving a duplicate id. It waits until the clock passes the last millisecond it used, or refuses."
+            }
+          },
+          {
+            "lead": "Base62: short codes people can read and type",
+            "text": "A Snowflake id runs to 19 decimal digits, too long for a link someone types. Base62 packs more into each character: 0–9 are 0 to 9, a–z are 10 to 35 and A–Z are 36 to 61, all safe in a URL.\n\nIt is decimal with 62 instead of 10: each place is worth 62 times the one to its right, so \"10\" is 1 × 62 + 0 = 62. Six characters give 62⁶ ≈ 56.8 billion codes; seven give 62⁷ ≈ 3.5 trillion. A 64-bit Snowflake id takes up to 11 characters, so a counter gives shorter codes.",
+            "check": {
+              "q": "With the alphabet 0–9, a–z, A–Z, what numbers are \"z\", \"Z\" and \"10\"?",
+              "a": "\"z\" is 35 and \"Z\" is 61 (case matters), and \"10\" is 1 × 62 + 0 = 62."
+            }
+          },
+          {
+            "lead": "Where short codes come from, and how to choose",
+            "text": "A counter in base62 is unique by construction. To avoid the bank's phone call, each server leases a block of numbers, say 1,000, and asks the shared counter once per block. But the next code is one more than the last, so add randomness if links should be hard to guess.\n\nOr hash the long URL and keep 7 base62 characters. No counter is needed, but two URLs can share a code: make the code a unique key, retry with a salt (a few characters added before hashing again) on a clash, and decide whether one URL always gets the same code.\n\nTo choose: UUID when any machine must make ids with no coordination and size doesn't matter (v7 for the index); Snowflake for compact ids sorted by time; base62 of a counter for short codes people see.",
+            "check": {
+              "q": "Server A has leased the numbers 5,000 to 5,999. Can another server ever hand out the same code?",
+              "a": "No. Each block goes to one server only, and each number has exactly one base62 code."
+            }
+          }
+        ],
+        "mistakes": [
+          "Using random UUID v4s as the key of a big, write-heavy table, so inserts slow down. Use UUID v7 or Snowflake so new ids land at the end of the index.",
+          "Giving two servers the same machine id, or ignoring a clock that steps back. Both repeat Snowflake ids: one id per machine, and wait or refuse when the clock goes back.",
+          "Hashing the long URL to 7 characters with no uniqueness check. Make the code a unique key and retry with a salt."
+        ],
+        "next": [
+          "Day 28 · the checkpoint's design question: how a URL shortener makes its codes is one of the six things it scores",
+          "Day 34 · the URL shortener in full: leasing counter blocks, sizing the codes for ten years of links, and making codes hard to guess",
+          "Day 41 · sharding: the short code becomes the key that decides which machine holds a link",
+          "Day 69 · a news feed: every post gets a Snowflake id, so sorting by id sorts by time"
         ]
       }
     ],
@@ -5065,25 +5703,13 @@
         "track": "hld",
         "title": "Replication and consistency: lag, read-your-writes, CAP",
         "minutes": 150,
-        "builds_on": "Day 6 · the single database as the next weak spot, Day 13 · stale data and TTLs in a cache, and Day 20 · PostgreSQL and transactions",
-        "points": [
-          "Replication keeps copies of the same data on several machines: to survive a machine dying, to spread the reads, and to put data near users.",
-          "Leader and followers (also called primary and replicas): every write goes to the leader, which streams its log of changes to the followers; reads can go to any of them. This is the usual PostgreSQL and MySQL setup.",
-          "Synchronous: the leader waits for a follower to confirm before saying \"committed\", so a confirmed write survives the leader dying, but every write is slower and stalls if that follower is down. Asynchronous: the leader replies at once, which is fast, but the followers lag and a crash can lose the last writes. A common middle way is one synchronous follower and the rest asynchronous.",
-          "Replication lag: an asynchronous follower is usually milliseconds behind, but seconds or more under heavy load. A read from it can return old data, like a cache entry before its TTL ends (Day 13).",
-          "Read-your-writes: users must see their own changes. Send a user's reads to the leader for a short while after their own write, or always for their own data, and let everyone else read the followers. Pinning each user to one follower stops their view jumping back in time.",
-          "Failover: when the leader dies, a follower is promoted. Writes it hadn't received yet are lost, and if the old leader comes back still thinking it is the leader, two machines take writes (split brain). This needs a reliable way to decide the leader is really dead.",
-          "CAP: when the network splits the machines (a partition), the system must choose. Refuse requests it can't answer with the latest data (consistency), or answer with what it has, possibly stale (availability). Partitions will happen, so the real choice is C or A while one lasts.",
-          "Choose per feature, not per system: a seat booking or a payment favours consistency; a profile picture or a like count favours availability. Day 53 adds quorums, where several machines take writes."
-        ],
         "say": "I use a leader with asynchronous followers for reads, give users read-your-writes by sending their reads to the leader just after they write, and during a partition I choose consistency or availability per feature: payments refuse, profiles serve stale data.",
         "example": [
-          "Day 20's food app: one PostgreSQL leader and two followers. The 23 order writes a second go to the leader, and the 580 history reads a second are spread over the followers. Replication is asynchronous, usually under 100 ms behind.",
-          "Rahul places an order at 0 ms. At 50 ms the app loads \"My orders\" from a follower that is 300 ms behind during the dinner rush: the new order is missing. That is a read-your-writes failure.",
-          "Fix: for 10 seconds after a user's own write, longer than the worst lag you expect, send that user's reads to the leader. Everyone else keeps reading the followers.",
-          "The leader's machine dies and a follower is promoted. Orders confirmed in the last 300 ms may never have reached it, so they are lost. One synchronous follower means every confirmed order is on two machines first.",
-          "The link to the second data centre drops. Placing an order and taking payment must refuse in the cut-off side (consistency); showing menus and ratings serves what it has (availability).",
-          "In the interview, say it in that order: the replicas, the lag, how users see their own writes, what failover can lose, and the C-or-A choice for each feature."
+          "Day 20's food app: a PostgreSQL leader and two asynchronous followers, usually under 100 ms behind. The 23 order writes a second go to the leader; the 580 history reads a second are spread over the followers.",
+          "Rahul places an order at 0 ms. At 50 ms \"My orders\" loads from a follower 300 ms behind in the dinner rush, and the order is missing. My first thought is a bug in placing orders, but the write succeeded: the read went to a copy that hadn't caught up, a read-your-writes failure.",
+          "Fix: for 10 seconds after a user's own write, longer than the worst lag I expect, that user's reads go to the leader. Everyone else keeps reading the followers.",
+          "The leader dies and a follower is promoted. Orders confirmed in the last 300 ms may never have reached it, so they are lost, though those customers saw \"order placed\". For orders that isn't acceptable, so I make one follower synchronous and promote that one, for one extra round trip per write.",
+          "The link to the second data centre drops. Placing an order and taking payment refuse on the cut-off side: consistency, since a double charge can't be undone. Restaurant photos load from what that side has: availability."
         ],
         "tasks": [
           {
@@ -5104,11 +5730,11 @@
           },
           {
             "id": "d27-hld-5",
-            "text": "On paper: the leader confirms a write every 100 ms from 0 to 1,000 ms and dies at 1,000 ms, and its asynchronous follower is 300 ms behind. Which confirmed writes are lost if that follower is promoted, and what would one synchronous follower change?"
+            "text": "On paper: the leader confirms a write every 100 ms, at 0, 100, … 900 ms, and dies at 950 ms. Its asynchronous follower is 300 ms behind. Which confirmed writes are lost if that follower is promoted, and what would one synchronous follower change?"
           },
           {
             "id": "d27-hld-6",
-            "text": "Out loud, one sentence each: during a partition, does a food-delivery app choose consistency or availability for placing an order, the menu, a restaurant's rating and the payment record? Say why."
+            "text": "Out loud, one sentence each: during a partition, does a food-delivery app choose consistency or availability for a delivery partner's live location on the map, redeeming a one-use coupon, a restaurant's open/closed switch and the text of its reviews? Say why."
           }
         ],
         "primary": {
@@ -5137,6 +5763,89 @@
             "kind": "article",
             "source": "Wikipedia"
           }
+        ],
+        "why": "Day 6 left one database behind every server, the next weak spot. Copies on more machines fix that, but they are never quite in step, and the gap causes the bug Day 0 asked about: a user saves their profile, reloads and sees the old version. Today: why it happens, the fix, and the consistency-or-availability choice interviews expect, feature by feature.",
+        "builds_on": "Day 6 · the single database as the next weak spot, Day 13 · stale data and TTLs in a cache, and Day 20 · PostgreSQL, transactions and durable commits",
+        "recall": {
+          "q": "From Day 13: a product's price is cached with a 10-minute TTL. The seller changes the price, but the delete of the cached key is lost. What do readers see, and for how long?",
+          "a": "The old price, for up to 10 minutes, until the TTL ends. A copy that lags behind the truth gives stale reads. Today, a copy of the whole database can lag the same way."
+        },
+        "goals": [
+          "Explain leader–follower replication, and what synchronous copying, asynchronous copying and failover each cost.",
+          "Look at a stale read just after a save, name replication lag as the cause, and fix it with read-your-writes.",
+          "State CAP correctly, and choose consistency or availability for each feature during a partition."
+        ],
+        "lesson": [
+          {
+            "lead": "Why copy the database: the notice on every floor",
+            "text": "A college pins the exam timetable on one notice board. If it falls, nobody can read it, so put a copy on every floor: more people can read at once, and losing one board loses nothing.\n\nReplication keeps copies of the same data, called replicas, on several machines. It survives a machine dying, spreads the reads and can put data near users: for Day 6's one database, the next fix after Day 13's cache. But every copy must apply every write, just as every board needs each change.",
+            "check": {
+              "q": "Day 11's food app reads 580 times a second and writes 23 times. Which load do replicas spread, and which do they not?",
+              "a": "Reads: any copy can answer them. Writes: every copy still applies every write, so replicas don't spread that work. Splitting the writes is sharding (Day 41)."
+            }
+          },
+          {
+            "lead": "Leader and followers: one copy decides the order",
+            "text": "Picture a teacher writing notes in her notebook, and two class monitors copying each new line into theirs, in the same order. Anyone can read a monitor's notebook; only the teacher writes new lines.\n\nThat is leader–follower replication, also called primary and replicas. Every write goes to the leader, which records each change in a log, in order, and streams it to the followers; each follower replays it in the same order, so every copy ends up the same. Reads can go to any copy. PostgreSQL and MySQL usually run this way.",
+            "check": {
+              "q": "Why send every write to the one leader instead of letting any copy take writes?",
+              "a": "Then one machine decides the order of all writes and the followers replay it, so the copies agree. Two copies taking writes to the same row could disagree about which came last; Day 53 shows how leaderless systems cope."
+            }
+          },
+          {
+            "lead": "Synchronous or asynchronous: wait for the copy, or don't",
+            "text": "Registered post: you wait for the receipt before you say \"sent\". A postbox: you say \"sent\" at once and trust it to arrive.\n\nSynchronous replication is registered post: the leader waits for a follower to confirm before telling the client \"committed\". The write is then on two machines and survives the leader dying, but every write waits, and stalls if that follower is down. Asynchronous is the postbox: the leader replies at once and the followers catch up shortly after. Writes are fast, but followers lag, and a leader crash loses the last writes that hadn't left it. A common middle way: one synchronous follower, the rest asynchronous.",
+            "check": {
+              "q": "The leader replies \"saved\" and crashes 1 ms later. Is the write safe with asynchronous replication? With one synchronous follower?",
+              "a": "Asynchronous: not necessarily. If it hadn't reached a follower yet, it is gone. Synchronous: yes, because it was on the follower before the leader said \"saved\"."
+            }
+          },
+          {
+            "lead": "Replication lag: the copy is a little behind",
+            "text": "A monitor copies the teacher's lines a little late. Read their notebook just after the teacher writes, and the new line isn't there yet. Nothing is broken; you looked too soon.\n\nAn asynchronous follower is usually milliseconds behind the leader, but under heavy load, such as the dinner rush, it can fall seconds behind: that gap is replication lag. A lagging follower returns old data, like a cache entry before its TTL ends (Day 13), except that nobody chose the delay.\n\nThat is Day 0's profile question. Asha's save goes to the leader. She reloads 200 ms later, the read goes to a follower 500 ms behind, and she sees her old profile.",
+            "check": {
+              "q": "Day 0's question: a user saves their profile, reloads, and sees the old version. The database has replicas. What happened, in one sentence?",
+              "a": "The save reached the leader, but the reload read from a follower that hadn't applied it yet: replication lag."
+            }
+          },
+          {
+            "lead": "Read-your-writes: you always see your own changes",
+            "text": "Others can wait a moment for Asha's new profile. Asha can't: to her it looks as if the save failed. Read-your-writes is the guarantee that users always see their own changes.\n\nFor a logged-in user: for a short while after their own write, longer than the worst lag you expect (say 10 seconds), send their reads to the leader, or always read their own data, such as their profile and orders, from it. Everyone else reads the followers.\n\nAn anonymous read can't be routed by user. A URL shortener's redirect is a `GET /{code}` from anyone, so a brand-new link can reach a follower that hasn't got it yet. There, if a follower has no row for the code, retry on the leader before returning 404, and cache the 404 briefly so typos and scanners don't all reach the leader.",
+            "check": {
+              "q": "Why must the window after a write be longer than the worst lag?",
+              "a": "If a follower can be 3 seconds behind and the user goes back to the followers after 1 second, their next read can still land on a follower without their write, and they see the old version again."
+            }
+          },
+          {
+            "lead": "Failover: when the leader dies",
+            "text": "If the teacher falls ill, a monitor takes the class. When the leader's machine dies, a follower is promoted and writes go to it: that is failover.\n\nTwo things can go wrong. With asynchronous replication, writes the old leader confirmed but hadn't sent are lost. And an old leader that comes back still thinking it leads means two machines take writes and the data splits in two: split brain. So don't fail over on a brief hiccup, and shut the old leader out when it returns.",
+            "check": {
+              "q": "The leader confirmed writes at 900 ms and 950 ms and died at 1,000 ms. Its asynchronous follower has applied everything up to 850 ms. If it is promoted, what is lost?",
+              "a": "The writes at 900 and 950 ms: the clients were told they were saved, but they never reached the follower."
+            }
+          },
+          {
+            "lead": "CAP: the choice you make when the network splits",
+            "text": "A bank's Mumbai and Delhi branches each hold a copy of the accounts, and the line between them is cut. A customer in Delhi asks to withdraw ₹5,000. Delhi can refuse and stay correct, or pay from what it knows and stay open, at the risk that Mumbai paid out from the same account too.\n\nThat is CAP. When a network partition splits the machines (running, but unable to reach each other), a replicated system must choose. Consistency: every read sees the latest write or gets an error. Availability: every request gets an answer, possibly stale. Partitions will happen, so \"pick any two of three\" misleads: the real choice is consistency or availability while a partition lasts. With no partition you can have both, but staying in step costs a wait on every write, which is why asynchronous followers trade freshness for speed even on a good day. CAP's consistency is not ACID's (Day 20): ACID's means rules like \"balance ≥ 0\" hold, CAP's that every copy gives the latest value.\n\nChoose per feature: if acting on old data could do something that can't be undone, like paying out twice, choose consistency; if the worst is a slightly old view, choose availability.",
+            "check": {
+              "q": "During a partition, a train-booking app shows \"seats left\" on its search page and also takes bookings. Which gets consistency and which availability?",
+              "a": "Booking chooses consistency: refuse rather than sell one seat twice. The \"seats left\" count chooses availability: a slightly old number is fine, because the booking step checks for real."
+            }
+          }
+        ],
+        "mistakes": [
+          "Treating a stale read just after a save as a failed write, and retrying the write. The write worked; the read went to a lagging follower. Give read-your-writes instead.",
+          "Sending every read to the leader \"to be safe\". It becomes the bottleneck again: send only a user's own recent reads there.",
+          "Promising no data loss with asynchronous replication. A leader crash loses what hadn't reached a follower: say so, and use one synchronous follower where it matters.",
+          "Saying CAP means \"pick any two of three\". Partitions will happen, so the choice is consistency or availability while one lasts, made per feature."
+        ],
+        "next": [
+          "Day 28 · the checkpoint's URL shortener: followers serve the redirects, and a code a follower doesn't have yet is retried on the leader before a 404",
+          "Day 32 · the design framework: requirements say up front which features need consistency and which may be stale",
+          "Day 34 · the URL shortener in full: a brand-new link may not have reached a follower yet, so cache it on create or read it from the leader",
+          "Day 41 · sharding: replication copies all the data, sharding splits it, and each shard gets its own leader and followers",
+          "Day 53 · quorums: no single leader, any of N copies takes writes, and W + R > N makes reads see the latest write",
+          "Day 55 · a key-value store: replicas on a hash ring, clashing writes, and copies that catch up after a failure"
         ]
       }
     ],
@@ -5190,7 +5899,7 @@
           "Do the design question first: ticking the four problems opens its scoring list."
         ],
         "points": [
-          "The design question, 25-minute cap, on paper and out loud. A good answer covers six things: the request journey and API, `POST /v1/urls` and `GET /{code}` answered with a redirect (Days 4 and 18); estimates of writes, reads and storage (Day 11); how codes are made, a counter or Snowflake id in base62 (Day 25); the database, lookups by code with the code as a unique key (Day 20); a cache-aside layer for hot codes with a TTL and LRU (Day 13); and followers for reads, with the creator's first click read from the leader (Day 27), behind stateless servers (Day 6). Score one point for each covered well. IDs and replicas (Days 25 and 27) are this week's material, so a miss on those is expected, not a sign that something didn't stick.",
+          "The design question, 25-minute cap, on paper and out loud. A good answer covers six things: the request journey and API, `POST /v1/urls` and `GET /{code}` answered with a redirect (Days 4 and 18); estimates of writes, reads and storage (Day 11); how codes are made, a counter or Snowflake id in base62 (Day 25); the database, lookups by code with the code as a unique key (Day 20); a cache-aside layer for hot codes with a TTL and LRU (Day 13); and followers for reads, with a code a follower doesn't have yet retried on the leader before a 404 (Day 27), behind stateless servers (Day 6). Score one point for each covered well. IDs and replicas (Days 25 and 27) are this week's material, so a miss on those is expected, not a sign that something didn't stick.",
           "Write the result in My notes as \"Checkpoint 1: DSA x/4 · design x/6 · HLD x/5 · LLD x/5 · AI x/5\", for example \"Checkpoint 1: DSA 3.5/4 · design 4/6 · HLD 4/5 · LLD 3/5 · AI 3.5/5, missed estimates and replicas\".",
           "Then compare with Day 0. Re-answer Day 0's 15 quiz questions from memory, 3 minutes each as on Day 0, and score them the same way, so HLD, LLD and AI each get a number beside Day 0's. This re-take uses about 45 minutes of the catch-up time. Singleton, the parking lot and attention (LLD 4, LLD 5 and AI 5) come in Month 2, so expect those to stay low. Day 0's DSA was on unseen problems, so compare only how many you finished inside the timer. Say what moved, what didn't, and what Month 2 should push.",
           "After the checkpoint, re-answer the self-tests of Days 25 and 27, the hardest of Days 22 to 27, which had no weekly review. Then the rest of today is catch-up, with no set time: open any day from Days 1 to 27 that isn't marked done, finish what you skipped, and tap Mark day 28 done. If nothing is left, rest."
