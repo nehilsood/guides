@@ -2132,24 +2132,13 @@
         "track": "ai",
         "title": "Logistic regression and cross-entropy loss",
         "minutes": 45,
-        "builds_on": "Day 3 · linear regression and MSE, and Day 7 · gradient descent: today swaps in a new output and a new loss",
-        "points": [
-          "Logistic regression predicts a yes/no label, which is called classification: spam or not, will the user click or not.",
-          "It starts like linear regression: z = w × x + b. Then the sigmoid, σ(z) = 1 / (1 + e^(−z)), squashes z into a probability between 0 and 1.",
-          "σ(0) = 0.5. A large positive z gives nearly 1, and a large negative z nearly 0.",
-          "To decide, compare the probability with a threshold, usually 0.5. Moving it trades catching more positives against more false alarms; Day 21 covers choosing it.",
-          "The loss is binary cross-entropy, also called log loss. For one example it is −log(p) when the label is 1 and −log(1 − p) when it is 0, averaged over all examples.",
-          "It punishes confident mistakes hard: p = 0.99 on a true 0 costs about 4.6, while p = 0.6 on a true 0 costs about 0.9.",
-          "Why not MSE: with the sigmoid, MSE makes a bumpy loss with flat stretches where gradient descent stalls. Log loss gives one smooth bowl.",
-          "Gradient descent (Day 7) works unchanged. The slope for w is the average of (p − y) × x, and for b the average of (p − y)."
-        ],
         "say": "Logistic regression puts w·x + b through a sigmoid to get a probability, and trains by minimising log loss, which punishes confident wrong answers far more than unsure ones.",
         "example": [
-          "A spam filter with one feature, x = how many times \"FREE!!\" appears, and w = 1.5, b = −3.",
-          "x = 4: z = 1.5 × 4 − 3 = 3, so p = σ(3) ≈ 0.95. That is above 0.5, so: spam.",
-          "x = 1: z = −1.5, so p ≈ 0.18: not spam. x = 2: z = 0, so p = 0.5, right on the line; the usual rule, p ≥ 0.5, counts it as spam.",
-          "If the x = 4 email really is spam (y = 1), its loss is −ln 0.95 ≈ 0.05. If it is not (y = 0), the loss is −ln 0.05 ≈ 3.0.",
-          "In that second case p − y = 0.95, so the slope for w is 0.95 × 4 ≈ 3.8. Gradient descent lowers w, and the next prediction is less confident."
+          "A spam filter with one feature, x = how many times \"FREE!!\" appears in the email. Training gave w = 1.5 and b = −3.",
+          "An email with x = 4: z = 1.5 × 4 − 3 = 3, so p = σ(3) ≈ 0.95. That is above 0.5, so I call it spam.",
+          "x = 1: z = −1.5, so p ≈ 0.18: not spam. x = 2: z = 0, so p = 0.5, right on the boundary; the usual rule, p ≥ 0.5, counts it as spam.",
+          "If the x = 4 email really is spam (y = 1), its loss is −ln 0.95 ≈ 0.05. If it is not (y = 0), the loss is −ln 0.05 ≈ 3.0: confident and wrong costs a lot.",
+          "In that second case p − y = 0.95, so the slope for w is 0.95 × 4 ≈ 3.8, and for b it is 0.95. One step at learning rate 0.1 takes w to about 1.12 and b to about −3.1, and the same email now gets p ≈ 0.80: still wrong, but less sure."
         ],
         "tasks": [
           {
@@ -2182,6 +2171,85 @@
             "kind": "article",
             "source": "Google ML Crash Course"
           }
+        ],
+        "why": "\"Will this user click? Is this payment fraud?\" Most real prediction questions are yes or no, and logistic regression is the first model an interviewer expects you to explain for them.\n\nIt also brings two ideas you will meet again in every neural network and language model: squashing a score into a probability, and cross-entropy, the loss that judges a probability.",
+        "builds_on": "Day 3 · linear regression and MSE, and Day 7 · gradient descent: today swaps in a new output and a new loss",
+        "recall": {
+          "q": "From Day 7: what is gradient descent's update rule for w, and what was the slope for w under MSE?",
+          "a": "w = w − learning_rate × (slope for w). Under MSE the slope for w is the average of 2 × error × x. Today the update rule stays exactly the same; the model's output, the loss and so the slope's formula change."
+        },
+        "goals": [
+          "Turn w × x + b into a probability with the sigmoid, and a probability into yes or no with a threshold.",
+          "Work out the log loss of a prediction by hand, and explain why it punishes confident mistakes.",
+          "Say why logistic regression trains on log loss rather than MSE, and write its gradient-descent slopes."
+        ],
+        "lesson": [
+          {
+            "lead": "A yes-or-no answer needs a probability",
+            "text": "Day 3's line predicts any number: 170, −40, three million. Classification (Day 1) wants a category instead: spam or not, will the user click or not. Logistic regression is the classic model for a yes/no label, and it predicts the probability of yes, a number between 0 and 1.\n\nA straight line can't do that on its own: keep increasing x and it runs straight past 1.",
+            "check": {
+              "q": "A straight line, used as the probability of spam, gives 1.4 for one email. What's wrong with that?",
+              "a": "A probability can't be above 1, and a line has no ceiling (or floor). We need something that squashes any number into 0 to 1."
+            }
+          },
+          {
+            "lead": "Start with the line, then squash it",
+            "text": "Logistic regression starts exactly like linear regression: z = w × x + b, a score that can be any number. Then the sigmoid, σ(z) = 1 / (1 + e^(−z)), squashes z into a probability p. (e^(−z) is math.exp(-z) in Python.)\n\nPicture an S-shaped curve: flat near 0 on the far left, flat near 1 on the far right, and steep in the middle. σ(0) = 0.5: a score of 0 is a coin toss. σ(2) ≈ 0.88 and σ(−2) ≈ 0.12. By z = 5 it is about 0.99, and at z = −5 about 0.007: a large positive z gives nearly 1, a large negative z nearly 0.",
+            "check": {
+              "q": "With w = 2 and b = −6, what is p for x = 3? Is p above or below 0.5 for x = 4?",
+              "a": "x = 3: z = 2 × 3 − 6 = 0, so p = 0.5. x = 4: z = 2, so p ≈ 0.88, above 0.5."
+            }
+          },
+          {
+            "lead": "The threshold turns a probability into a decision",
+            "text": "To answer yes or no, compare p with a threshold, usually 0.5: p ≥ 0.5 means yes. Since σ(0) = 0.5, that is the same as asking whether z ≥ 0.\n\nThe threshold is a choice, not a law. Lower it and you catch more of the real positives but raise more false alarms; raise it and you get fewer false alarms but miss more. Day 10 shows which data to choose it on, and Day 21 how to choose it.",
+            "check": {
+              "q": "A fraud model's threshold moves from 0.5 down to 0.3. Do you flag more payments or fewer? What do you gain, and what does it cost?",
+              "a": "More. You catch more of the real fraud, but more honest payments get flagged too."
+            }
+          },
+          {
+            "lead": "Log loss: −log of the probability of the right answer",
+            "text": "Training needs a loss (Day 3). For a probability it is binary cross-entropy, also called log loss. For one example it is −log(p) when the label is 1, and −log(1 − p) when it is 0. In words: −log of the probability the model gave to the right answer. Here log is the natural log, ln, which is math.log in Python. The whole loss is the average over all examples.\n\nGive the right answer probability 1 and the loss is 0; the less probability you give it, the more it costs. A model that knows nothing says 0.5 for everything and scores ln 2 ≈ 0.693.",
+            "check": {
+              "q": "A model gives p = 0.9 to an email that is spam (y = 1). What is its loss? And if that email was not spam?",
+              "a": "Spam: −ln 0.9 ≈ 0.11. Not spam: −ln(1 − 0.9) = −ln 0.1 ≈ 2.30."
+            }
+          },
+          {
+            "lead": "Confident and wrong costs the most",
+            "text": "−log shoots up as the probability of the right answer heads toward 0. On an example whose true label is 0, p = 0.6 costs −ln 0.4 ≈ 0.9: wrong, but unsure. p = 0.99 costs −ln 0.01 ≈ 4.6, five times as much. That is what you want from a model of probabilities: unsure and wrong is forgivable, sure and wrong is not.",
+            "check": {
+              "q": "One spam email (y = 1). Model A says p = 0.3, model B says p = 0.05. Both are wrong at a 0.5 threshold. Whose loss is bigger, and by how much?",
+              "a": "A: −ln 0.3 ≈ 1.20. B: −ln 0.05 ≈ 3.00, about two and a half times A's. B was far surer of the wrong answer."
+            }
+          },
+          {
+            "lead": "Why not MSE?",
+            "text": "You could square p − y as on Day 3. But through the sigmoid, MSE gives a bumpy loss with flat stretches where gradient descent stalls, not one bowl. The flat stretches sit where the sigmoid itself is flat, and that is exactly where a confidently wrong model is. At p = 0.99 on a true 0, MSE's slope for z is only about 0.02, so the model barely corrects; log loss's slope is 0.99.\n\nLog loss with the sigmoid gives one smooth bowl, steepest where the model is most wrong."
+          },
+          {
+            "lead": "Gradient descent, unchanged",
+            "text": "Day 7's loop works as it is: compute both slopes from the old w and b, then step both. Only the slope formulas change. Under log loss, the slope for w is the average of (p − y) × x, and the slope for b is the average of (p − y). That is Day 7's shape, error × x, with p − y as the error and no 2.\n\nIf p is too high on an example whose label is 0, p − y is positive, and the step lowers w and b.",
+            "check": {
+              "q": "One example, x = 2 and y = 1, with w = 0 and b = 0. What is p, what are the two slopes, and which way do w and b move?",
+              "a": "z = 0, so p = 0.5 and p − y = −0.5. Slope for w = −0.5 × 2 = −1; slope for b = −0.5. Both are negative, so both go up, raising the probability for this positive example."
+            }
+          }
+        ],
+        "mistakes": [
+          "Using −log(p) for every example. When the label is 0 it is −log(1 − p): always −log of the probability given to the true label.",
+          "Treating 0.5 as fixed. The threshold is a choice that trades misses against false alarms.",
+          "Training with MSE through the sigmoid. Its flat stretches leave confident mistakes barely corrected; use log loss.",
+          "Taking log(0). A p of exactly 0 or 1 makes the loss infinite, so clip p to a tiny margin, such as 1e-15 to 1 − 1e-15, before taking the log."
+        ],
+        "next": [
+          "Day 10 · train, validation and test sets: which data to choose the threshold on",
+          "Day 17 · precision and recall: measuring what moving the threshold trades",
+          "Day 21 · ROC curves and AUC: every threshold at once, and how to pick one",
+          "Day 31 · imbalanced data: class weights that multiply each row's cross-entropy",
+          "Day 36 · neural networks: one neuron with a sigmoid is today's model, and softmax extends it to many classes",
+          "Day 45 · language models: the same cross-entropy, over 27 characters instead of 2"
         ]
       }
     ],
@@ -2462,30 +2530,19 @@
         "track": "ai",
         "title": "Train, validation and test sets, and data leakage",
         "minutes": 45,
-        "builds_on": "Day 1 · keep labelled examples aside for testing, and Day 8 · logistic regression and its threshold",
-        "points": [
-          "Training set: the model learns its weights from it. Validation set: you compare models and choose settings on it, such as Day 8's threshold. Test set: used once, at the end, for the honest score.",
-          "Typical splits are 70/15/15 or 80/10/10. Stratify, so each label's share is the same in every split; that matters most when a label is rare.",
-          "Keep the test set apart from validation: every choice you make by looking at validation scores fits the model a little to that set, so its score drifts too high.",
-          "Split first. Anything that learns from data is fitted on the training rows only, then applied to validation and test. Scaling (StandardScaler) is the usual case: it subtracts each feature's mean and divides by its spread, so features on very different ranges, such as income and age, become comparable. Take that mean and spread from the training rows only.",
-          "Data leakage: information the model won't have at prediction time gets into training. Offline scores look great; real ones don't.",
-          "Common leaks: a feature recorded after the outcome, copies of the same user or item on both sides of the split, and a random split of time-ordered data, which trains on the future.",
-          "For time-ordered data, train on the past and test on later rows. When one user has many rows, keep all of that user's rows on one side.",
-          "A score that looks too good is a reason to hunt for a leak, not to celebrate."
-        ],
         "say": "I train on one set, choose settings on a validation set and report once on an untouched test set, splitting before any preprocessing so nothing from validation or test leaks into training.",
         "example": [
-          "Predict loan default from 10,000 past loans, 5% of which defaulted.",
-          "Split first, stratified: 7,000 train, 1,500 validation and 1,500 test, each with about 5% defaults (350, 75 and 75).",
-          "Scale income with the mean and spread of the 7,000 training rows only, and apply those same numbers to validation and test.",
-          "A feature days_in_collections gives near-perfect validation scores. It only exists after a default, so it is a leak: drop it.",
-          "Choose the threshold on validation (say 0.3 beats 0.5), then score the test set once and report that number.",
+          "I'm predicting loan default from 10,000 past loans, and only 5% of them defaulted. Before I look at anything else, I split.",
+          "Stratified 70/15/15: 7,000 train, 1,500 validation and 1,500 test, each with about 5% defaults (350, 75 and 75).",
+          "I scale income with the mean and spread of the 7,000 training rows only, and apply those same numbers to validation and test.",
+          "A feature days_in_collections gives near-perfect validation scores. Too good, so I ask when it is recorded: only after a default. It is reading the answer, so I drop it.",
+          "I choose the threshold on validation (say 0.4 beats 0.5), then score the test set once and report that number.",
           "In scikit-learn (StandardScaler from sklearn.preprocessing, LogisticRegression from sklearn.linear_model): `scaler = StandardScaler().fit(X_tr)`, then `model = LogisticRegression().fit(scaler.transform(X_tr), y_tr)`. `p = model.predict_proba(scaler.transform(X_va))[:, 1]` gives each validation row's probability of label 1, and `((p >= t) == y_va).mean()` is the accuracy at threshold t."
         ],
         "tasks": [
           {
             "id": "d10-ai-1",
-            "text": "In d10.py, load the data with `X, y = load_breast_cancer(return_X_y=True)` (from sklearn.datasets), then split 70/15/15 with two calls to train_test_split (from sklearn.model_selection): `X_tr, X_rest, y_tr, y_rest = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)`, then `X_va, X_te, y_va, y_te = train_test_split(X_rest, y_rest, test_size=0.5, stratify=y_rest, random_state=0)`. Check you get 398, 85 and 86 rows. Fit StandardScaler on the training rows only, train LogisticRegression, choose a threshold from 0.3, 0.5 and 0.7 by validation accuracy, then report test accuracy once. Finally leak on purpose: add a column equal to the label plus small noise, retrain, and watch validation accuracy hit 100%. Run it with `uv run --with scikit-learn python d10.py` (nothing to install), or `python3 -m pip install scikit-learn` inside a venv."
+            "text": "In d10.py, load the data with `X, y = load_breast_cancer(return_X_y=True)` (from sklearn.datasets), then split 70/15/15 with two calls to train_test_split (from sklearn.model_selection): `X_tr, X_rest, y_tr, y_rest = train_test_split(X, y, test_size=0.3, stratify=y, random_state=0)`, then `X_va, X_te, y_va, y_te = train_test_split(X_rest, y_rest, test_size=0.5, stratify=y_rest, random_state=0)`. Check you get 398, 85 and 86 rows. Fit StandardScaler on the training rows only, train LogisticRegression, choose a threshold from 0.3, 0.5 and 0.7 by validation accuracy, then report test accuracy once. It may come in below validation's; lesson step 2 says why. Finally leak on purpose: with `import numpy as np` and `rng = np.random.default_rng(0)`, add the label plus a little noise as a new last column, `X_tr_leak = np.column_stack([X_tr, y_tr + rng.normal(0, 0.1, len(y_tr))])`, and the same for the validation rows with `X_va` and `y_va`, retrain, and watch validation accuracy hit 100%. Run it with `uv run --with scikit-learn python d10.py` (nothing to install), or `python3 -m pip install scikit-learn` inside a venv."
           },
           {
             "id": "d10-ai-dml",
@@ -2506,6 +2563,81 @@
             "kind": "article",
             "source": "scikit-learn docs"
           }
+        ],
+        "why": "\"How did you evaluate it?\" follows every model you describe in an interview, and the only good answer is a score on data the model never learned from and you never tuned on. Get the split wrong and a model that scores 99% on your laptop falls over on real users: that failure, data leakage, is a favourite interview trap.\n\nEvery later AI day that quotes a score, from overfitting (Day 14) to cross-validation (Day 35), stands on today's three sets.",
+        "builds_on": "Day 1 · keep labelled examples aside for testing, and Day 8 · logistic regression and its threshold",
+        "recall": {
+          "q": "From Day 8: a spam model gives an email p = 0.4. What does it say at threshold 0.5, and at 0.3?",
+          "a": "Not spam at 0.5; spam at 0.3. The threshold is a setting you choose. Today answers on which data you choose it, and why that can't be the data you report your score on."
+        },
+        "goals": [
+          "Split data into training, validation and test sets, stratified, and say what each one is for.",
+          "Fit preprocessing such as scaling on the training rows only, and explain why.",
+          "Spot data leakage: a feature recorded after the outcome, the same user on both sides of a split, and shuffled time-ordered data."
+        ],
+        "lesson": [
+          {
+            "lead": "Three sets, three jobs",
+            "text": "Think of studying for an exam. Practice questions are what you learn from. Mock exams tell you which way of studying works, and you can sit several. The real exam is sat once, and only its mark counts.\n\nA model's data splits the same way. The training set is what the model learns its weights from: Day 7's gradient descent only ever sees these rows. The validation set is where you compare models and choose settings, such as Day 8's threshold or which features to keep. The test set is used once, at the very end, for the honest score you report.",
+            "check": {
+              "q": "You train a model, try three thresholds and keep the best. Which set did you choose the threshold on, and which set gives the score you report?",
+              "a": "You choose it on the validation set. The reported score comes from the test set, scored once after every choice is made."
+            }
+          },
+          {
+            "lead": "Why validation can't be the final score",
+            "text": "Every time you look at validation scores and keep the winner, you fit your choices a little to those particular rows. Try 40 settings and keep the best, and part of that best score is luck on these rows, so the validation score drifts too high.\n\nThe test set played no part in any choice, so its score is honest, as long as you look at it once. If you change something after seeing the test score, it has quietly become a second validation set.",
+            "check": {
+              "q": "You tried 40 combinations of threshold and features, and the best scored 0.91 on validation. Someone asks how well it will do on new data. Do you say 0.91?",
+              "a": "No. 0.91 is the best of 40 tries on the same rows, so it is a little too high. Score the test set once and report that number."
+            }
+          },
+          {
+            "lead": "How big, and stratify",
+            "text": "Typical splits are 70/15/15 or 80/10/10: most rows to learn from, and enough in the other two for a steady score. With scikit-learn's train_test_split you cut twice: first hold back 30%, then cut that 30% in half. On 1,000 rows that gives 700, then 150 and 150. The second cut's test_size=0.5 means half of what is left, not half of everything; when a cut doesn't come out whole, the held-back side is rounded up.\n\nStratify means every split keeps the same share of each label as the whole data. It matters most when a label is rare: with 20 positives in 1,000 rows, a plain random cut can leave the 150 validation rows with no positives at all, and a score on them tells you nothing about catching positives.",
+            "check": {
+              "q": "Those 1,000 rows have 2% labelled 1. You split 70/15/15 with stratify. How many rows labelled 1 does each split get?",
+              "a": "14, 3 and 3: 2% of 700, 150 and 150. Three positives is very few to score on, which is why a rare label needs stratifying, and more care besides (Day 31)."
+            }
+          },
+          {
+            "lead": "Split first, then fit on the training rows only",
+            "text": "Some steps learn numbers from the data before the model runs. Scaling is the usual one. StandardScaler standardises each feature: subtract its mean, then divide by its spread (the standard deviation, roughly the typical distance from the mean). Income in rupees runs into hundreds of thousands while age stays under 100; after scaling, both sit around 0, so features on very different ranges become comparable.\n\nThe rule: split first, fit the scaler on the training rows only, then apply those same numbers to validation and test. Say the training incomes are 20, 30 and 40 (in thousands): mean 30, spread about 8.16, so they become about −1.22, 0 and 1.22. A validation income of 50 becomes (50 − 30) ÷ 8.16 ≈ 2.45. Min-max scaling, which maps each feature onto 0 to 1 using its smallest and largest values, follows the same rule.",
+            "check": {
+              "q": "Same incomes, but you fit the scaler on all four values, 20, 30, 40 and the validation row's 50. What does the 50 become, and what went wrong?",
+              "a": "The mean becomes 35 and the spread about 11.18, so 50 becomes about 1.34 instead of 2.45. The validation row helped set the numbers that scale the training rows: information from it leaked into training."
+            }
+          },
+          {
+            "lead": "Data leakage: the answer in disguise",
+            "text": "Data leakage is information getting into training that the model won't have when it makes a real prediction. The model learns to lean on it, scores brilliantly offline, then falls flat on real data, where that information isn't there yet.\n\nThe scaler above is a small leak. The big one is a feature recorded after the outcome. A hospital model that predicts infection from a feature \"was prescribed antibiotics\" scores well, but antibiotics are usually prescribed because a doctor already suspects an infection: the feature is recorded after the answer is known. Ask of every feature: would I know this at the moment I make the prediction?\n\nSo a score that looks too good is a reason to hunt for a leak, not to celebrate: find the feature the model leans on most and ask when it is recorded. Today's task builds a leak on purpose, so you see what a too-good score looks like.",
+            "check": {
+              "q": "You predict, at booking time, whether a hotel guest will cancel. Validation accuracy jumps from 0.88 to 0.995 when you add refund_amount. What do you check, and is it a leak?",
+              "a": "When refund_amount is recorded. A refund is only paid after a cancellation, so at booking time it doesn't exist yet: it is the answer in disguise. Drop it and score again."
+            }
+          },
+          {
+            "lead": "Leaks through the split itself",
+            "text": "Even with clean features, how you split can leak. Copies: if one user has 50 rows and a random split scatters them across training and validation, the model meets that user in training and recognises them in validation. It scores well by remembering people, not by learning the pattern. Keep all of one user's rows on one side.\n\nTime: if rows are ordered in time and you shuffle them, the model trains on next month and is tested on last month. It has seen the future. Train on the past, then validate and test on later rows.",
+            "check": {
+              "q": "You have three years of daily sales for 200 shops and must forecast next month's. How do you split?",
+              "a": "By time, without shuffling: train on the earliest rows, validate on the months after, and test on the latest. If the model must also work for shops it has never seen, keep each shop's rows on one side too."
+            }
+          }
+        ],
+        "mistakes": [
+          "Scaling (or fitting anything that learns from data) on all the rows, then splitting. Split first, and fit on the training rows only.",
+          "Choosing the threshold or the features by looking at the test score. Choose on validation, and score the test set once, at the end.",
+          "Shuffling time-ordered data, or letting one user's rows land on both sides. Split by time, or keep each user on one side.",
+          "Skipping stratify when a label is rare. A validation set with almost no positives gives a score that means nothing."
+        ],
+        "next": [
+          "Day 14 · overfitting and underfitting: comparing training and validation errors tells you which one you have",
+          "Day 15 · regularisation and early stopping: choosing the penalty's strength on validation, and stopping when the validation loss turns up",
+          "Day 17 · precision, recall and F1: better scores than accuracy for a rare label, measured on the validation set",
+          "Day 31 · imbalanced data: stratifying a rare class, and resampling only the training split",
+          "Day 35 · cross-validation: many validation scores from the training rows, with the scaler fitted inside each fold",
+          "Day 43 · batch norm: today's standardising, done inside a neural network"
         ]
       }
     ],
@@ -2801,16 +2933,6 @@
         "track": "cs",
         "title": "CPU scheduling basics: FCFS, round robin, priority",
         "minutes": 30,
-        "builds_on": "Day 5 · processes, threads and context switches: the scheduler decides which thread runs next",
-        "points": [
-          "The scheduler picks which ready thread runs next on each CPU core. Every switch is a context switch (Day 5), which costs time.",
-          "Measures: waiting time (ready but not running), turnaround time (finish minus arrival) and response time (first run minus arrival).",
-          "First come, first served (FCFS): run jobs in arrival order, each to the end. Simple, but one long job at the front makes every short job behind it wait. That is the convoy effect.",
-          "Shortest job first gives the lowest average waiting time, but the scheduler rarely knows how long a job will take.",
-          "Round robin: each job runs for a fixed time slice (the quantum), then goes to the back of the queue. Good response time for interactive work. Too small a quantum wastes time on switches; too large, and it behaves like FCFS.",
-          "Priority: the highest-priority ready job runs first, and in the preemptive version it interrupts a lower one. Low-priority jobs may then never run (starvation). The fix is aging: raise a job's priority the longer it waits.",
-          "Real systems mix these. Linux gives each thread a fair share of CPU time, weighted by its priority (its nice value)."
-        ],
         "say": "FCFS is simple but short jobs queue behind long ones; round robin time-slices for good response at the cost of more context switches; priority scheduling needs aging so low-priority work doesn't starve.",
         "example": [
           "Three jobs arrive at time 0 in the order A, B, C, needing 6, 2 and 1 ms of CPU.",
@@ -2826,7 +2948,7 @@
           }
         ],
         "primary": {
-          "title": "Operating Systems: Three Easy Pieces · Scheduling: Introduction (PDF): read §7.2 Scheduling Metrics, §7.3 FIFO, §7.4 SJF, §7.6 Response Time and §7.7 Round Robin",
+          "title": "Operating Systems: Three Easy Pieces · Scheduling: Introduction (PDF): read §7.3 FIFO and §7.7 Round Robin",
           "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/cpu-sched.pdf",
           "kind": "article",
           "source": "OSTEP"
@@ -2838,6 +2960,80 @@
             "kind": "article",
             "source": "OSTEP"
           }
+        ],
+        "why": "\"Why does the app freeze while a big job runs?\" comes down to the scheduler. Interviewers use FCFS, round robin and priority to see how you reason about waiting, fairness and the cost of switching.",
+        "builds_on": "Day 5 · processes, threads and context switches: the scheduler decides which thread runs next, and Day 4 · the deque, which holds today's ready queue",
+        "recall": {
+          "q": "From Day 5: what is a context switch, and why is it pure overhead?",
+          "a": "The operating system pauses the running thread, saves where it was, and resumes another. No useful work happens during the swap. Today: every scheduling rule decides how often you pay for one."
+        },
+        "goals": [
+          "Draw a timeline and work out each job's waiting time under FCFS and round robin.",
+          "Explain the convoy effect, and why round robin's quantum must be neither too small nor too large.",
+          "Say how priority scheduling causes starvation, and how aging fixes it."
+        ],
+        "lesson": [
+          {
+            "lead": "One core, a line of ready jobs",
+            "text": "Picture a bank with one counter. The clerk is a CPU core and the line is the ready queue: threads that could run now. A thread waiting for the disk or the network leaves the line and rejoins when its data arrives. The scheduler picks who goes next; each piece of work is a job, and the CPU time it needs is its length. Every swap is a context switch (Day 5).",
+            "check": {
+              "q": "A thread is waiting for a file to load from disk. Is it in the ready queue?",
+              "a": "No. It can't use the core until the data arrives; then it rejoins the queue."
+            }
+          },
+          {
+            "lead": "Three ways to measure a scheduler",
+            "text": "Waiting time: how long a job sat ready but not running. Turnaround time: finish minus arrival. Response time: first run minus arrival, how long before it got any attention. A nightly report cares about turnaround; a key you just pressed cares about response. A job paused and resumed waits in several stretches, so waiting = turnaround − length.",
+            "check": {
+              "q": "A 4 ms job arrives at time 2, first runs at 5, is paused for 1 ms, and finishes at 10. What are its turnaround, waiting and response times?",
+              "a": "Turnaround 8 ms, waiting 8 − 4 = 4 ms (3 before its first run plus the 1 ms pause), response 3 ms."
+            }
+          },
+          {
+            "lead": "First come, first served, and shortest job first",
+            "text": "First come, first served (FCFS) (OSTEP calls it FIFO) runs jobs in arrival order, each to the end. It's the supermarket queue where you hold a pint of milk behind a full trolley. P (8 ms), Q (1 ms) and R (1 ms) arrive at time 0 in that order: waits 0, 8 and 9, an average of about 5.7 ms. One long job at the front makes every short job behind it wait: the convoy effect.\n\nRun them shortest first (Q, R, P) and the waits are 0, 1 and 2, an average of 1 ms. A job's length is added to the wait of every job behind it, so for jobs waiting together, shortest job first (SJF) gives the lowest average wait possible. The catch: the scheduler rarely knows how long a job will take, so SJF is mostly a yardstick.",
+            "check": {
+              "q": "Why does a long job at the front hurt the average more than at the back?",
+              "a": "At the front, its whole length is added to every job behind it. At the back, nobody waits behind it."
+            }
+          },
+          {
+            "lead": "Round robin: everyone gets a turn",
+            "text": "Round robin is the same take-turns rule as Day 6's load balancer, now for one core. Each job runs for a fixed time slice, the quantum, then goes to the back of the queue; a job that finishes early leaves at once. The queue is Day 4's deque: popleft a job, run it for up to one quantum, append it again if it isn't done.\n\nP (5 ms) and Q (1 ms) arrive at time 0, quantum 2: P 0–2, Q 2–3 (done), P 3–6. Waits 1 and 2, an average of 1.5 ms, against FCFS's 2.5 with Q stuck behind P. Every job gets a first turn quickly, which interactive work needs.",
+            "check": {
+              "q": "Two 3 ms jobs arrive together, quantum 1. What are their waits under round robin, and how does the average compare with FCFS?",
+              "a": "They alternate every 1 ms and finish at 5 and 6, so they wait 2 and 3 ms: an average of 2.5, against FCFS's 0 and 3, 1.5. Round robin buys quick first turns, not always shorter waits."
+            }
+          },
+          {
+            "lead": "Choosing the quantum",
+            "text": "Every slice ends in a context switch. Say each costs 0.1 ms: with a 1 ms quantum, about 9% of the time goes on switching; with 10 ms, about 1%. Too small a quantum wastes the core. Too large, and every job finishes inside its first slice, so none goes to the back: round robin becomes FCFS, convoy and all. Real systems use slices of a few milliseconds.",
+            "check": {
+              "q": "Jobs of 4, 3 and 2 ms arrive together, with a 5 ms quantum. How does round robin run them?",
+              "a": "Each finishes in its first slice, in arrival order: exactly FCFS."
+            }
+          },
+          {
+            "lead": "Priority, starvation and aging",
+            "text": "Some work matters more: the thread drawing your screen beats a nightly backup. Priority scheduling runs the highest-priority ready job; in the preemptive version, a higher-priority arrival interrupts the running job at once. If urgent work keeps arriving, a low-priority job may never run: starvation. The fix is aging: raise a job's priority the longer it waits.\n\nReal systems mix these ideas. Linux gives each thread a fair share of CPU time, weighted by its priority, its nice value: a higher nice value means a smaller share.",
+            "check": {
+              "q": "Preemptive priority: a low-priority job is mid-run when a high-priority job arrives. What happens?",
+              "a": "The newcomer takes the core at once; the low-priority job resumes when it is done."
+            }
+          }
+        ],
+        "mistakes": [
+          "Counting a round-robin job's wait only until its first turn. That is response time; waiting time is finish − arrival − length.",
+          "Holding the core until the slice ends when a job finishes early. The next job starts at once.",
+          "Assuming round robin always lowers the average wait. With jobs of similar length it can raise it.",
+          "Using priority with no aging. A steady stream of urgent work starves everything below it."
+        ],
+        "next": [
+          "Day 26 · race conditions: the scheduler can pause a thread between reading a value and writing it back",
+          "Day 40 · deadlock and livelock, with today's starvation beside them",
+          "Day 47 · asyncio: tasks share one thread and switch only at an await, with no time slice",
+          "Day 82 · a heap problem that schedules one CPU: today's shortest-job-first in code",
+          "Day 131 · rapid-fire revision of processes, threads, scheduling and memory"
         ]
       }
     ],
@@ -3353,32 +3549,22 @@
         "track": "ai",
         "title": "Overfitting vs underfitting: bias and variance",
         "minutes": 45,
-        "builds_on": "Day 10 · training and validation sets: comparing their errors is how you spot over- and underfitting",
-        "points": [
-          "Underfitting: the model is too simple for the pattern, so it is wrong on training and validation data alike. This is high bias.",
-          "Overfitting: the model learns the training data's noise as if it were pattern, giving a low training error and a much higher validation error. This is high variance.",
-          "Bias is error from assumptions that are too simple, like fitting a straight line to a curve. Variance is how much the model would change if trained on a different sample of the data.",
-          "Diagnose with Day 10's split: both errors high means underfit; training low but validation far higher means overfit; both low and close means a good fit.",
-          "As a model gets more complex, bias falls and variance rises. Pick the complexity with the lowest validation error, not the lowest training error.",
-          "Fixes for underfitting: more or better features, a more flexible model, or training longer.",
-          "Fixes for overfitting: more training data, a simpler model or fewer features. Tomorrow (Day 15) adds regularisation and early stopping."
-        ],
         "say": "Underfitting is high error everywhere (bias); overfitting is low training error but high validation error (variance); I compare the two errors to tell which, and pick the complexity with the best validation error.",
         "example": [
-          "Data: 20 training points from y = sin(x) plus noise, and 100 validation points. Fit polynomials of three degrees with numpy.polyfit (degree d is Day 3's linear regression on the features x, x², …, x^d, so a higher degree is a more flexible model) (one run, seed 5).",
-          "Degree 1, a straight line: training MSE 0.24, validation 0.38. Both high: underfit.",
-          "Degree 3: training 0.04, validation 0.13. Both low: a good fit.",
+          "Data: 20 training points from y = sin(x) plus noise, with x between 0 and 6, and 100 validation points. I fit polynomials of degree 1, 3 and 12 with numpy.polyfit and compare the two errors (one run, seed 5).",
+          "Degree 1, a straight line: training MSE 0.24, validation 0.38. Both high: a line can't follow a sine wave. Underfit.",
+          "Degree 3: training 0.04, validation 0.13. Both low, with a small gap: a good fit.",
           "Degree 12: training 0.03, validation 0.95. The best training score and the worst validation score: overfit.",
-          "Degree 12 again with 200 more training points: training 0.09, validation 0.11. More data closes the gap."
+          "Degree 12 again with 200 more training points: training 0.09, validation 0.11. More data closes the gap: with 220 points, the curve can't chase every one."
         ],
         "tasks": [
           {
             "id": "d14-ai-1",
-            "text": "In d14.py, recreate the example with numpy: rng = numpy.random.default_rng(5); make 20 training points, then 100 validation points, with x uniform in 0–6 and y = sin(x) + noise (standard deviation 0.3). Print training and validation MSE for degrees 1, 3 and 12 and label each underfit, good or overfit. Then add 200 training points for degree 12. Your numbers may differ a little; the pattern won't. Run it with `uv run --with numpy python d14.py`."
+            "text": "In d14.py, recreate the example with numpy. Start with `rng = np.random.default_rng(5)`. Draw the 20 training points, then the 100 validation points, then 200 extra training points, each set with these two lines in this order: `x = rng.uniform(0, 6, n)`, then `y = np.sin(x) + rng.normal(0, 0.3, n)`. Keep that order: drawing every x first gives different numbers. For degrees 1, 3 and 12, fit `c = np.polyfit(x_tr, y_tr, d)`, predict any set with `np.polyval(c, x)`, and print training and validation MSE (`np.mean((pred - y) ** 2)`), labelling each underfit, good or overfit. Expect 0.24 / 0.38, 0.04 / 0.13 and 0.03 / 0.95. Then fit degree 12 on the 20 + 200 training points (`np.concatenate`) and expect 0.09 / 0.11. Run it with `uv run --with numpy python d14.py`."
           },
           {
             "id": "d14-ai-dml",
-            "text": "Optional, about 15 min (if it doesn't fit today, do it in Sunday's review). Code it on Deep-ML: #86 Detect Overfitting or Underfitting, from training and test accuracy. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
+            "text": "Optional, about 15 min; today's AI block has room for it. Code it on Deep-ML: #86 Detect Overfitting or Underfitting, from training and test accuracy. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
             "url": "https://www.deep-ml.com/problems/86"
           }
         ],
@@ -3396,6 +3582,80 @@
             "source": "StatQuest",
             "views": 1805194
           }
+        ],
+        "why": "\"The model scored brilliantly in training and badly in production. What happened?\" is one of the most common ML interview questions. Usually it's overfitting (if the validation score looked brilliant too, suspect Day 10's leak instead), and telling it apart from underfitting by comparing two errors is how you'll judge every model from here on.",
+        "builds_on": "Day 10 · training and validation sets: comparing their errors is how you spot over- and underfitting, and Day 3 · linear regression and MSE",
+        "recall": {
+          "q": "From Day 10: what is the validation set for, and why not judge a model on its training rows?",
+          "a": "You compare models and choose settings on it. The model has already seen its training rows, so its score there flatters it. Today the gap between those two scores becomes the diagnosis."
+        },
+        "goals": [
+          "Tell underfitting from overfitting by comparing training and validation error.",
+          "Say what bias and variance mean, and how each moves as a model gets more flexible.",
+          "Pick a fix for each: what helps an underfit model, and what helps an overfit one."
+        ],
+        "lesson": [
+          {
+            "lead": "Pattern plus noise",
+            "text": "Real data is a pattern plus noise. A flat's rent follows its area, floor and distance to the metro: the pattern. It also moves with things no feature records, such as a landlord in a hurry: the noise. A good model learns the pattern and ignores the noise, because new data has different noise.\n\nSo there are two ways to fail: learn too little and miss the pattern, or learn too much and memorise the noise.",
+            "check": {
+              "q": "Could any model get zero error on new flats?",
+              "a": "No. The noise can't be predicted from the features, so even the true pattern misses by that much. A near-perfect score on new data is a reason to hunt for a leak (Day 10)."
+            }
+          },
+          {
+            "lead": "Underfitting: too simple, high bias",
+            "text": "A car's fuel use per kilometre against its speed is U-shaped: high when crawling in first gear, high again at very high speed, lowest in between. A straight line can't bend, so it misses at both ends, on the training points and on new ones alike.\n\nThat is underfitting: the model is too simple for the pattern, so it is wrong on training and validation data alike. Error from assumptions that are too simple, like \"it's a straight line\", is called bias. Underfitting is high bias. Not Day 3's bias b, the line's value at x = 0: same word, different idea.",
+            "check": {
+              "q": "An underfit model has a high training error. Will its validation error be much lower?",
+              "a": "No. The problem is the model's shape, not the data it saw, so it is about as wrong on new data. Both errors are high."
+            }
+          },
+          {
+            "lead": "Overfitting: too flexible, high variance",
+            "text": "Now a curve so bendy that it passes through every training point, wiggling to reach each one. Its training error is near 0. But the wiggles chase the noise, and new points have different noise, so its validation error is much higher. It's Day 1's student who memorised last year's paper.\n\nThat is overfitting: low training error, much higher validation error. Train the same bendy model on a different sample and you get a very different curve. How much a model changes with the sample it was trained on is called variance. Overfitting is high variance.",
+            "check": {
+              "q": "You train one model on two random samples of the same data, and the two fitted curves look nothing alike. High bias or high variance?",
+              "a": "High variance: the model is shaped by which points it happened to see. A straight line comes out much the same each time."
+            }
+          },
+          {
+            "lead": "Diagnose with two numbers",
+            "text": "Day 10's split gives you the two numbers you need: the error on the training set and on the validation set. Both high: underfit. Training low but validation far higher: overfit. Both low, with a small gap: a good fit.\n\n\"High\" means high for this problem. Compare with a simple baseline, such as always predicting the average, or with what a person manages. With accuracy instead of error, flip it: both low is underfit, and training far above validation is overfit.",
+            "check": {
+              "q": "A model that sorts support tickets by topic gets 3% of its training tickets wrong and 18% of the validation tickets. What is wrong?",
+              "a": "It overfits: far better on tickets it has seen than on new ones. The big gap is the sign."
+            }
+          },
+          {
+            "lead": "The complexity dial",
+            "text": "Many models have a dial for how flexible they are. For a curve, it's the polynomial's degree: degree d is Day 3's linear regression on the features x, x², …, x^d. Degree 1 is a straight line, and each higher power lets the curve bend more.\n\nTurn the dial up and bias falls while variance rises. Training error keeps dropping, since a bendier curve can always get closer to the points it sees. Validation error drops at first, then climbs once the model starts fitting noise. Pick the complexity with the lowest validation error, never the lowest training error.",
+            "check": {
+              "q": "On another dataset, degrees 2, 5 and 10 give training errors 0.40, 0.15 and 0.02, and validation errors 0.45, 0.18 and 0.60. Which degree do you choose?",
+              "a": "Degree 5, with the lowest validation error. Degree 2 underfits (both high); degree 10 overfits (best training, worst validation)."
+            }
+          },
+          {
+            "lead": "A fix for each",
+            "text": "An underfit model can't express the pattern, so give it more to work with: more or better features, a more flexible model, or longer training if it hasn't finished learning.\n\nAn overfit model has too much freedom for the data it has. Give it more training data, so no curve can chase every point, or take freedom away: a simpler model or fewer features. Tomorrow (Day 15) adds regularisation and early stopping.",
+            "check": {
+              "q": "Your model underfits. A teammate suggests collecting twice as much data. Will that help?",
+              "a": "Not much. A model too simple for the pattern stays too simple however many examples it sees. Add features or use a more flexible model."
+            }
+          }
+        ],
+        "mistakes": [
+          "Choosing the model with the lowest training error. That rewards memorising; choose by validation error.",
+          "Calling a model underfit because its validation error is high. Check training error too: if it's low, the model overfits.",
+          "Collecting more data to fix underfitting. A model too simple stays too simple; add features or flexibility.",
+          "Choosing the complexity on the test set. Choose it on validation, and score the test set once at the end (Day 10)."
+        ],
+        "next": [
+          "Day 15 · regularisation and early stopping: two more fixes for overfitting, tried on today's degree-12 fit",
+          "Day 22 · decision trees overfit when left to grow, and a random forest's vote lowers their variance",
+          "Day 24 · gradient boosting lowers bias tree by tree, and overfits if you keep adding trees",
+          "Day 35 · cross-validation: choosing the complexity from several validation scores instead of one",
+          "Day 42 · reading loss curves: training loss falling while validation turns up is overfitting as it happens"
         ]
       },
       {
@@ -3522,11 +3782,11 @@
         "tasks": [
           {
             "id": "d15-ai-1",
-            "text": "In d15.py, rebuild Day 14's data: `default_rng(5)`, 20 training points, then 100 validation points. Scale `z = (x - 3) / 3` and make features with `PolynomialFeatures(12, include_bias=False)`."
+            "text": "In d15.py, rebuild Day 14's data with the same calls in the same order (the 200 extra points aren't needed). Scale `z = (x - 3) / 3` and make features with `poly = PolynomialFeatures(12, include_bias=False)` (from sklearn.preprocessing). It wants one column per feature, so reshape: `Z_tr = poly.fit_transform(z_tr.reshape(-1, 1))`, then `Z_va = poly.transform(z_va.reshape(-1, 1))`."
           },
           {
             "id": "d15-ai-2",
-            "text": "Fit `LinearRegression`, then `Ridge` with alpha 0.0001, 0.01, 1 and 100, then `Lasso(alpha=0.001, max_iter=100_000)`. For each, print training and validation MSE, the biggest absolute weight and how many weights are exactly 0."
+            "text": "Fit `LinearRegression`, then `Ridge` with alpha 0.0001, 0.01, 1 and 100, then `Lasso(alpha=0.001, max_iter=100_000)`, all from sklearn.linear_model. `m.predict(Z)` gives a model's predictions and `m.coef_` its weights. For each, print training and validation MSE, the biggest absolute weight and how many weights are exactly 0."
           },
           {
             "id": "d15-ai-3",
