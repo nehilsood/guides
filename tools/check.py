@@ -38,10 +38,13 @@ PRIVATE_PHRASES = [
     ("the trap, the ledger sentences and the redraw checklist", "the trap and the redraw checklist"),
     ("the walk-through, the ledger sentences and the redraw checklist",
      "the walk-through and the redraw checklist"),
-    ("go deeper, the 80 ledger sentences, and\n  the diagram checklist", "go deeper, and\n  the diagram checklist"),
     ("reduced to the six things", "reduced to the five things"),
     ("<h2>Five sheets built from the chapters</h2>", "<h2>Four sheets built from the chapters</h2>"),
 ]
+
+# The one-pagers' intro counts the ledger sentences, and the count moves whenever a chapter gains a claim.
+PRIVATE_COUNT = (re.compile(r"go deeper, the \d+ ledger sentences, and\n  the diagram checklist"),
+                 "go deeper, and\n  the diagram checklist")
 
 # Wording that points at the private copies, which this site replaces.
 SITE_PHRASES = [
@@ -122,6 +125,7 @@ def rewrite(page: Path) -> bool:
         new = PRIVATE_ENTRY.sub("", new)
         for old, replacement in PRIVATE_PHRASES:
             new = new.replace(old, replacement)
+        new = PRIVATE_COUNT[0].sub(PRIVATE_COUNT[1], new)
     if new != text:
         page.write_text(new, encoding="utf-8")
         return True
