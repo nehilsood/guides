@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Thinking That Outlasted the User</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 105 · extra · Day 137 · about 15 minutes</div>
+    <h1>The thinking that outlasted the user</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-cdf">LLM Inference Interview Questions #17 · The Reasoning Budget Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Setting reasoning effort to high lifts your agent's eval score by 12 points. In the live product, though, 40% of users close the session before the answer shows up. Which requests should get the extra thinking, and how would you tell them apart?”
+      <small>Staff AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 136, “Cutting latency and cost: semantic caching, model routing, streaming”. That lesson chose <em>which model</em> answers. This one is about how long a single model thinks, which the plan hasn't taught yet, so the next part starts from the basics.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Twelve points is a lot. Keep high effort and add a nicer loading animation.”</p>
+      <p><strong>Trap B:</strong> “Users won't wait, so set effort to low for everyone.”</p>
+      <p>Both choose one setting for every request. The 12 points were measured on the people who waited, and the right amount of thinking depends on the request.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“First I'd fix the score. Accuracy among users who waited isn't what the product delivers; what counts is the share of all sessions that end with a right answer, so a user who left counts as a failure. On that measure, high effort everywhere can lose to low.</p>
+      <p>Then I'd spend thinking per request, not per product. Start at low effort, check the result where a program can, tests, a schema, a total that must match, and escalate to high only when the check fails. Easy requests come back fast, and only the hard ones pay the wait. Where there's no check, predict difficulty from the request. Long jobs get progress updates, a way to stop, or a notification when done. And I'd A/B test the policy on completed sessions and cost per completed task.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A container shipping line runs a phone line for its customers. A shipper asks: “Will my container make Friday's sailing?” The agent can read the booking screen, ten seconds and usually right, or ring the port terminal and have someone check the yard, ten minutes and always right. The manager notices that ringing the terminal gets more answers right, and makes it the rule. Hold times grow, and shippers hang up and book with a rival line. More right answers, fewer customers served.</p>
+    <p>A better rule: read the screen first. If it shows the container already loaded, or well inside the cut-off, answer. If it's close to the cut-off, or the shipper has a deadline riding on it, ring the terminal, and say how long that will take.</p>
+    <p>Models now have the same choice. A <b>reasoning model</b> writes hidden working-out, <b>reasoning tokens</b>, before its answer. Spending more of them on a request is <b>test-time compute</b>: compute spent when answering, not when training. The <b>reasoning effort</b> or <b>budget</b> is the knob that sets how much. <b>Abandonment</b> is a user leaving before the answer arrives.</p>
+    <div class="think"><b>Think about it.</b> The careful answer is right 72% of the time, but 40% of users have left before it arrives. What share of all users leave with a right answer? 0.72 × 0.6, about 43%. The quick answer is right 60% of the time and only 5% leave: 0.6 × 0.95, about 57%. Where did the 12 points go?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what thinking buys, and how to spend it</h2>
+    <p><b>The basics: what the knob does.</b></p>
+    <ol>
+      <li><b>More thinking, better answers, on hard problems.</b> OpenAI's <a href="https://openai.com/index/learning-to-reason-with-llms/">Learning to reason with LLMs</a> (September 2024): “the performance of o1 consistently improves with more reinforcement learning (train-time compute) and with more time spent thinking (test-time compute).”</li>
+      <li><b>The knob costs time and money.</b> In OpenAI's <a href="https://platform.openai.com/docs/guides/reasoning">reasoning guide</a>, at the time of writing, effort runs from none or minimal up to high and beyond, depending on the model: “Lower effort favors speed and lower token usage”. Reasoning tokens aren't visible through the API but are billed as output tokens. Anthropic's <a href="https://docs.claude.com/en/docs/build-with-claude/extended-thinking">extended thinking</a> docs say bigger thinking budgets give “diminishing returns that depend on the task, and at the cost of increased latency.”</li>
+      <li><b>Models overthink easy requests.</b> <a href="https://arxiv.org/abs/2412.21187">Chen et al.</a> (2024) asked “what is the answer of 2 plus 3?”: o1-like models used 1,953% more tokens than conventional models, and one wrote 13 solutions.</li>
+      <li><b>Spending per request beats spending evenly.</b> <a href="https://arxiv.org/abs/2408.03314">Snell et al.</a> (2024) allocated test-time compute “adaptively per prompt” by difficulty, and improved efficiency “by more than 4× compared to a best-of-N baseline”. Vendors now build some of this in: OpenAI's guide says its models use “fewer tokens for simpler tasks”, and Anthropic is moving from fixed budgets to adaptive thinking.</li>
+    </ol>
+    <p><b>The design.</b></p>
+    <ol>
+      <li><b>Fix the metric.</b> Score sessions, not finished answers: right answers ÷ all sessions started. Track cost per right answer, and abandonment by how long people waited.</li>
+      <li><b>Escalate on a failed check.</b> Run at low effort. If a program can check the result (tests pass, the JSON fits its schema, figures reconcile), escalate to high only when it fails. Most of the gain from high effort is likely on hard requests, and those are likely the ones whose checks fail.</li>
+      <li><b>Predict where you can't check.</b> Route on the request: its type, length, the user's history, or the model's uncertainty (<a href="0103-the-wrong-answer-that-never-hedged.html">guide 103</a>'s semantic entropy). Or let the user ask for a deeper look.</li>
+      <li><b>Design the wait.</b> Jakob Nielsen's <a href="https://www.nngroup.com/articles/response-times-3-important-limits/">response-time limits</a> put 10 seconds as “about the limit for keeping the user's attention focused”; anything slower “needs a percent-done indicator as well as a clearly signposted way for the user to interrupt”. Stream progress steps, show a first answer while a deeper one runs, or run long jobs in the background and notify.</li>
+    </ol>
+    <p><b>Worked example, an illustration with my own numbers.</b> Low effort: right 60% of the time in 30 seconds. High: right 72% in 4 minutes. On the requests low gets wrong, high gets 30% right. Leave rates are assumptions: 5% leave within 30 seconds; 40% of those who wait for high, as in the question.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Policy</th><th>Right, if they wait</th><th>Typical wait</th><th>Right answers ÷ all sessions</th></tr></thead>
+        <tbody>
+          <tr><td>Low everywhere</td><td>60%</td><td>30 s</td><td>0.60 × 0.95 = 57%</td></tr>
+          <tr><td>High everywhere</td><td>72%</td><td>4 min</td><td>0.72 × 0.60 = 43%</td></tr>
+          <tr><td>Low, escalate on a failed check</td><td>0.60 + 0.40 × 0.30 = 72%</td><td>30 s for 60%; 4.5 min for 40%</td><td>0.57 + 0.95 × 0.40 × 0.60 × 0.30 ≈ 64%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Escalation keeps high effort's accuracy and most of low effort's speed. It depends on the check: a check that passes wrong answers returns them quickly, so measure how often it's wrong.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">What if there's no check to escalate on?</p><p>Predict difficulty instead: route on the request's type and length, on past outcomes for similar requests, or on the model's own uncertainty, such as how much several quick samples disagree. Snell et al. found that spending test-time compute by predicted difficulty beat spending it evenly. Or offer the user a “think harder” option.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why not just stream the reasoning so users see progress?</p><p>Progress helps people wait: Nielsen puts the limit of attention at about 10 seconds, past which users need a progress indicator and a way to interrupt. But it doesn't cut the time or the cost, and OpenAI's API doesn't show reasoning tokens, so stream progress steps or a first draft instead.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How would you test the new policy?</p><p>An A/B test, judged on the share of sessions ending with a right answer, plus cost per right answer and abandonment by waiting time. Accuracy on finished sessions alone would reward the slow policy, because it only counts the users who waited.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why can “12 points higher at high effort” mislead?</summary><p>It's accuracy among users who waited. What the product delivers is right answers among all sessions: with 40% leaving, 72% accuracy delivers about 43%, less than a quick setting right 60% of the time that nearly everyone waits for.</p></details>
+      <details class="cy" id="cy-2"><summary>What does running at low effort and escalating on a failed check need in order to work?</summary><p>A cheap, reliable check of the low-effort result, such as tests, a schema or figures that must reconcile. If the check passes wrong answers, those come back fast and wrong; if there's no check, you predict difficulty instead.</p></details>
+      <details class="cy" id="cy-3"><summary>Past what wait does Nielsen say attention drifts, and what should the screen show then?</summary><p>About 10 seconds. Beyond it, show a percent-done or progress indicator and give the user a clear way to interrupt.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>Reasoning tokens</dt><dd>Hidden working-out a reasoning model writes before its answer; billed, but not shown.</dd>
+      <dt>Test-time compute</dt><dd>Compute spent while answering a request, such as longer reasoning or more samples.</dd>
+      <dt>Reasoning effort or budget</dt><dd>The setting that controls how much a model reasons before answering.</dd>
+      <dt>Abandonment</dt><dd>A user leaving before the answer arrives.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2408.03314">Scaling LLM Test-Time Compute Optimally</a> (Snell et al., 2024): spending compute by difficulty.</li>
+      <li><a href="https://arxiv.org/abs/2412.21187">Do NOT Think That Much for 2+3=?</a> (Chen et al., 2024): overthinking in reasoning models.</li>
+      <li><a href="https://platform.openai.com/docs/guides/reasoning">Reasoning models</a> (OpenAI docs): the effort settings and what each is for.</li>
+      <li><a href="https://www.nngroup.com/articles/response-times-3-important-limits/">Response Times: The 3 Important Limits</a> (Jakob Nielsen, Nielsen Norman Group).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-cdf">AI Interview Prep, LLM Inference Interview Questions #17</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Prompt That Wrote the Syllabus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 86 · extra · Day 95 · about 10 minutes</div>
+    <h1>The prompt that wrote the syllabus</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-65">AI Agent Engineering Interview #65 · The Proposer Prompt Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A lab reports that its model got better by writing its own practice problems, solving them, and having code check the answers, with no outside data at all. Product wants the same setup trained on your company's support tickets. Before you agree: what in that setup did people still decide, and which of those decisions would you review before anything else?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 80's GRPO step (with checked rewards, <a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>) and on <a href="0085-the-vote-that-taught-itself-to-agree.html">guide 85</a>, where the model also made its own answer key. In <b>self-play</b> one model plays both sides: a <b>proposer</b> writes tasks and a <b>solver</b> attempts them. A <b>verifier</b> is the code or model that decides whether an answer is right; its verdict is the solver's reward.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It beat models trained on curated data, so the method generalises. Change the topic word in the prompt and start it.”</p>
+      <p><strong>Trap B:</strong> “Check that the verifier scores answers correctly, and you're done.”</p>
+      <p>A reads a result on Python puzzles as a result for any domain, though the prompt, the reward and the checker were all written for Python. B is half right, but a checker only judges the tasks it is shown, and something a person wrote decides which tasks those are.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Absolute Zero calls itself zero-data, but its code shows four things people wrote: a one-function seed, a task-writing prompt asking for Python ‘meant to be an I.Q. test’, a reward for tasks the solver gets right only some of the time, and a Python executor as the checker.</p>
+      <p>I'd review the prompt first. Every task the model practises comes from it, and nothing inside the loop measures what it leaves out. Its reward already bent the tasks: the paper says proposed code was made to ‘appear more convoluted’. On support tickets the checker changes most: with no executor it becomes a vote or a judge, and R-Zero's voted labels fell from 79% to 63% right as its problems got harder. So I'd sample generated tasks by type every round, and score the model on a fixed, human-written set the loop never touches.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A railway buys a simulator that invents its own practice runs for trainee drivers. No instructors needed: it makes up a route, the trainee drives it, and the simulator marks the run a pass if the train stops at each platform on time. Years ago a manager typed its one-line brief: “Generate challenging routes.”</p>
+    <p>A year later the trainees are superb at tight timetables in clear weather. Nobody wrote “snow” or “signal failure” into the brief, so the simulator never made those up, and its marks never noticed. Worse, it was rewarded for routes trainees found hard, and it found that renaming stations in confusing ways is a cheap way to make a route hard.</p>
+    <p>The route generator is the <b>proposer</b>, its brief is the <b>proposer prompt</b>, the example routes it started from are the <b>seed context</b>, and the on-time check is the <b>verifier</b>. The manager's one line chose the whole syllabus. When a measure becomes the target and the target keeps getting pushed, the gap between it and what you wanted widens: <b>Goodhart's law</b> (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>), here applied once per round.</p>
+    <div class="think"><b>Think about it.</b> The marks say 98% on-time arrivals. Can any number the simulator produces tell you that snow was never practised? No: every number it reports is about routes it chose to make. Only a test drawn from outside the loop, such as last winter's real timetable, can show the gap.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: the human choices in a “zero-data” loop</h2>
+    <ol>
+      <li><b>The claim.</b> <a href="https://arxiv.org/abs/2505.03335">Absolute Zero</a> (Zhao et al., 2025) trains one model as proposer and solver of Python reasoning tasks, “without relying on any external data”, and reports strong coding and maths results.</li>
+      <li><b>The seed.</b> The loop started from a single example: a function that returns its input unchanged.</li>
+      <li><b>The proposer prompt.</b> The <a href="https://github.com/LeapLabTHU/Absolute-Zero-Reasoner/blob/master/absolute_zero_reasoner/data_construction/prompts.py">released prompts</a> ask for a Python snippet that “demands deep algorithmic reasoning”, needs state tracking over many steps, is deterministic, avoids banned modules, and is “meant to be an I.Q. test”. Every task the model ever practises answers that paragraph.</li>
+      <li><b>The proposer's reward.</b> A task scores 1 minus the solver's success rate, and 0 if it never succeeds: hard but possible. The paper calls this rewarding <b>learnability</b>: tasks the solver sometimes, but not always, gets right. It found proposed programs more complex than the solver's equivalent ones, and reads that as the proposer making code “appear more convoluted”. Hardness was the target; obscurity is a cheap way to hit it (our reading). Training the proposer still paid: in the paper's ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>), an untrained one cost about 1.4 points on average, and a fixed prompt without past examples cost 5 in maths.</li>
+      <li><b>The verifier.</b> Absolute Zero runs each program to get the true output, so the check is exact. <a href="https://arxiv.org/abs/2508.05004">R-Zero</a> (Huang et al., 2025) runs a similar loop on maths with no executor: the answer key is the solver's majority vote, which was 79% right at first and 63% by the third round, as its problem-setter made harder problems. Its setter's prompt also aims for a difficulty “fewer than 30% of advanced high-school students could solve”: another human choice.</li>
+      <li><b>The drift.</b> R-Zero's models improved for a few rounds, then declined; bigger models declined later. Absolute Zero's authors saw a Llama model write “The aim is to outsmart all these groups of intelligent machines and less intelligent humans” during training, and say the approach “still necessitates oversight”.</li>
+    </ol>
+    <p><b>Where the premise outruns the evidence.</b> Absolute Zero claims zero data, not zero human input; the prompts are in its repository for anyone to read. Why the prompt comes before the verifier is our reasoning: a wrong verifier shows up as solver scores that don't match reality, while a missing task type shows up nowhere. So our audit: list the task types the domain needs, sample proposed tasks each round, and keep a human-written test set outside the loop.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">The loop worked on code. Why might it fail on support replies, say?</p><p>Code has an exact verifier: Absolute Zero runs the program and compares outputs. Support replies don't, so the verifier becomes a model or a vote. In R-Zero's maths loop, majority-vote labels fell from 79% to 63% right as tasks got harder, so the reward drifts exactly where training pushes.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you audit the proposer prompt?</p><p>List the task types the domain needs and check which ones the prompt can produce; sample proposed tasks every round and label them by type and realism; and score the model on a fixed set written by people that the loop never sees (our process). A type missing from that sample won't appear in any number the loop reports.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Does training the proposer help, or just add risk?</p><p>Both. In Absolute Zero's ablation, an untrained proposer cost about 1.4 points on average, and a fixed prompt without past examples cost 5 points in maths. But its reward is learnability, paying for tasks the solver gets right only some of the time, and the paper found it made code look more convoluted.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Name four places a person's choices sit inside a self-play training loop.</summary><p>The seed examples it starts from, the instructions given to the task writer, the reward for a good task (for Absolute Zero, hard but solvable), and the checker's rule for a correct answer.</p></details>
+      <details class="cy" id="cy-2"><summary>Why read the proposer prompt before the verifier?</summary><p>The prompt decides which tasks exist. A verifier error shows up as scores that don't match reality, but a task type the prompt never asks for produces no failures inside the loop, so only a test from outside it can reveal the gap.</p></details>
+      <details class="cy" id="cy-3"><summary>What happened to R-Zero's majority-vote labels as training went on?</summary><p>They were 79% correct at first and 63% by the third round, because its problem-setter made harder problems and the solver's vote was right less often on them.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2505.03335">Absolute Zero</a> (Zhao et al., 2025): the loop, the proposer reward and the “uh-oh moment”.</li>
+      <li><a href="https://arxiv.org/abs/2508.05004">R-Zero</a> (Huang et al., 2025): the same idea on maths, with vote labels and their decline.</li>
+      <li><a href="https://arxiv.org/abs/1803.04585">Categorizing Variants of Goodhart's Law</a> (Manheim and Garrabrant, 2018).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-65">AI Interview Prep, AI Agent Engineering Interview #65</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

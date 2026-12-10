@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Decoder That Trusted Every Document</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 98 · extra · Day 119 · about 10 minutes</div>
+    <h1>The decoder that trusted every document</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-59">AI Agent Engineering Interview #59 · The Context-Aware Decoding Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Our RAG system retrieves the current document, but the model keeps answering with an older fact it learned in training. Reworded prompts made no difference. Someone suggests context-aware decoding as the fix. Once it's live, what could go wrong, and what would you put in place first?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>This builds on Day 113's retrieval and reranking, and on Day 71: at each step the model gives every possible next token a score, its <b>logit</b>, and a softmax turns the scores into probabilities to sample from. <b>Greedy decoding</b> always takes the top-scoring token. <a href="0097-the-rulebook-it-learned-by-heart.html">Guide 97</a> named the clash between what a model learned and what its prompt says a <b>knowledge conflict</b>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It doubles the compute per token. Budget for that, tune the strength setting, ship.”</p>
+      <p><strong>Trap B:</strong> “It makes the model trust the document, and our document is current, so answers get more correct.”</p>
+      <p>Trap A names a cost, not a failure. Trap B judges the method on the one document it was proposed for, but it pushes the model towards whatever retrieval returns.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd build the test set before switching it on, in three groups: document right but memory wrong, the reverse, and ordinary questions where both agree. Context-aware decoding runs the model with and without the document and amplifies the difference, so it will win the first group. Its knowledge-conflict benchmark, NQ-Swap, rewards exactly that, even though the documents there were deliberately falsified.</p>
+      <p>The second group is the danger: a stale or planted page gets the same push, with nothing left to resist it. The third shows a hidden cost: in the AdaCAD study it cut Llama-3-70B on TriviaQA from 90% to 55%. So I'd set its strength per token from how far the two passes disagree, limit it to tokens the document pass finds plausible, and switch it off when the reranker isn't confident.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A newspaper sub-editor keeps “correcting” fresh wire stories back to what she remembers. Her editor gives a new rule: wherever the wire copy differs from what you'd have written, go with the wire, and lean on it hard.</p>
+    <p>Her stale corrections vanish. Then the wire resends last year's story by accident, and she prints it confidently: the rule overrode exactly the doubt that would have caught it. And where wire and memory already agreed, “lean on it hard” has her fiddling with headings that were fine.</p>
+    <p>The rule is <b>context-aware decoding</b> (CAD). It belongs to the family of <b>contrastive decoding</b> (<a href="0077-the-difference-that-vanished-when-they-agreed.html">guide 77</a>): score each token by how much a strong source prefers it over a weaker one, and subtract the weaker one's habits. Li et al. (2023) contrasted a large model with a small one; CAD contrasts one model with the document against the same model without it.</p>
+    <div class="flows" aria-label="Context-aware decoding at each token">
+      <div class="flow">
+        <div class="flow-label">Each token, two passes</div>
+        <div class="strip"><span class="box">Question + document → logits</span><span class="arrow">→</span><span class="box">Question alone → logits</span><span class="arrow">→</span><span class="box">(1 + α) × first − α × second</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> An illustration with our numbers. With the document, “three” scores 2.0 and “two” 2.5; without it, “three” 0.5 and “two” 3.0. At α = 1, “three” gets 2 × 2.0 − 0.5 = 3.5 and “two” gets 2 × 2.5 − 3.0 = 2.0, so “three” wins. Now suppose the document is the stale one. What does the same arithmetic do? It pushes just as hard towards whatever the document says.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: the method, three test groups, then the controls</h2>
+    <ol>
+      <li><b>The method.</b> <a href="https://arxiv.org/abs/2305.14739">Shi et al.</a> (2023) sample from softmax[(1 + α) · logits with context − α · logits without]. α = 0 is ordinary decoding (guide 77 calls this strength β); they used α = 0.5 for summaries and α = 1 for knowledge conflicts. It needs both passes' full logits at every step, so in practice a model you host (our reasoning).</li>
+      <li><b>Group 1, document right, memory wrong: the gain.</b> On NQ-Swap, LLaMA-30B's exact-match score rose from 9.6% to 37.7%. But NQ-Swap is built by replacing the answer in the correct document with a random entity: “A faithful LM should generate the replaced entity as the answer”. So the knowledge-conflict gain is the model copying a falsified document: faithfulness, which is only correctness when the document is right.</li>
+      <li><b>Group 2, document wrong, memory right: the risk.</b> In real retrieval: an archived copy of a page, a mistaken forum post, planted text. CAD boosts it as it boosted the swapped answers, while subtracting what the model learned in training, the part that might have caught it (our reasoning).</li>
+      <li><b>Group 3, no conflict: the hidden cost.</b> <a href="https://arxiv.org/abs/2409.07394">AdaCAD</a> (Wang et al., 2024) found fixed-strength methods “over-adjusting when conflict is absent”: CAD changed the distribution by about as much with conflict as without. On the QA sets other than NQ-Swap, CAD averaged an 18.58% accuracy drop against greedy decoding; for Llama-3-70B on NQ, 44.13 fell to 34.05. Shi et al.'s own plain-NQ results went the other way for six of eight models; the two that dipped, FLAN-T5, had been trained on NQ.</li>
+      <li><b>Controls.</b> Set α per token to the <b>Jensen-Shannon divergence</b> (JSD) of the two passes' distributions, a 0-to-1 measure of disagreement, as AdaCAD does: agreement means little push. Mask implausible tokens: Li et al. only rank tokens whose probability is at least 0.1 times the top token's (<a href="0077-the-difference-that-vanished-when-they-agreed.html">guide 77</a>'s mask), because unrestricted contrast rewards “implausible tokens”. And when the reranker's confidence in the top document is low, decode normally or decline to answer (our design).</li>
+    </ol>
+    <p><b>Worked example, with real numbers</b> from AdaCAD's Table 1, Llama-3-70B, exact-match accuracy %. NQ-Swap is all conflict; TriviaQA, given its correct passages, mixes high and low conflict:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Decoding</th><th>NQ-Swap</th><th>TriviaQA</th></tr></thead>
+        <tbody>
+          <tr><td>Greedy</td><td class="num">55.74</td><td class="num">90.20</td></tr>
+          <tr><td>CAD, fixed α</td><td class="num">81.32</td><td class="num">54.60</td></tr>
+          <tr><td>AdaCAD, α from JSD</td><td class="num">70.07</td><td class="num">88.80</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Testing only conflict cases, a team would ship fixed CAD as a 26-point win and lose 36 points on TriviaQA. AdaCAD trades some conflict gain for nearly all of TriviaQA's accuracy.</p>
+    <p><b>Where the premise outruns the evidence.</b> No study here measured CAD against a production retriever's real error rate; how often your documents are wrong is yours to measure, and it decides whether CAD helps.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not just set α high and accept some noise?</p><p>Because the damage lands on ordinary questions. In the AdaCAD study, fixed-α CAD raised Llama-3-70B on NQ-Swap from 55.74% to 81.32% but cut TriviaQA from 90.20% to 54.60%. Setting α per token from the Jensen-Shannon divergence of the two passes' distributions kept TriviaQA at 88.80%.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you decide when to switch CAD off?</p><p>Our design: apply CAD only when the reranker's score for the top chunk clears a threshold; otherwise decode normally or decline. Set the threshold on labelled cases whose documents are known to be right or wrong, and report results on both.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Does CAD make a prompt injection in a retrieved page worse?</p><p>Likely, by our reasoning: CAD boosts whatever a document makes more probable than the model would have chosen alone, and an injected instruction is exactly that. Keep untrusted pages out of the CAD path, and switch it off when retrieval confidence is low.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Write context-aware decoding's scoring rule, and say what α = 0 means.</summary><p>Softmax of (1 + α) times the logits with the document minus α times the logits without it. At α = 0 it is ordinary decoding; larger α pushes harder towards what the document changed.</p></details>
+      <details class="cy" id="cy-2"><summary>Why don't CAD's gains on NQ-Swap show that answers became more correct?</summary><p>NQ-Swap replaces the true answer in each document with a random entity and counts copying it as success. The gain measures faithfulness to the document, including a false one.</p></details>
+      <details class="cy" id="cy-3"><summary>Which three groups of test questions would you build before rolling out context-aware decoding, and what does each show?</summary><p>Document right, memory wrong (the gain); document wrong and memory right (the risk of boosting a bad document); and ordinary questions where both agree (the hidden cost, such as AdaCAD's Llama-3-70B TriviaQA drop from 90.20% to 54.60%).</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2305.14739">Trusting Your Evidence: Hallucinate Less with Context-aware Decoding</a> (Shi et al., 2023): the method and Table 3.</li>
+      <li><a href="https://arxiv.org/abs/2409.07394">AdaCAD: Adaptively Decoding to Balance Conflicts between Contextual and Parametric Knowledge</a> (Wang et al., 2024): the JSD-scaled α.</li>
+      <li><a href="https://arxiv.org/abs/2210.15097">Contrastive Decoding: Open-ended Text Generation as Optimization</a> (Li et al., 2023): section 3.2, the plausibility constraint.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-59">AI Interview Prep, AI Agent Engineering Interview #59</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

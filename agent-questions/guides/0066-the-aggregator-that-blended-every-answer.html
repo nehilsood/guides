@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Aggregator That Blended Every Answer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 66 · extra · Day 53 · about 10 minutes</div>
+    <h1>The aggregator that blended every answer</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-35">AI Agent Engineering Interview #35 · The Aggregator Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Eight agents each propose a solution, reviewer agents critique them, and an aggregator agent reads it all and writes the final answer. What comes out reads like a patchwork of the eight, and on our evals it scores about the same as the strongest of them alone. Why, and what would you change?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>A <b>candidate</b> is one agent's complete proposed answer; a <b>critique</b> is a reviewer's notes on one. The <b>aggregator</b> is the single merge at the end, the synthesiser of <a href="0023-the-org-chart-that-merged-too-often.html">guide 23</a>. Fanning out to several attempts and then choosing is from <a href="0021-the-refiners-that-ran-out-of-ideas.html">guide 21</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The aggregator's model is too weak. Upgrade it.”</p>
+      <p><strong>Trap B:</strong> “Eight candidates isn't enough variety. Go to sixteen.”</p>
+      <p>Both change what goes into the aggregator and leave its instruction alone. If nothing asks it to settle the points where candidates disagree, it won't, whichever model runs it.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd look first at the items where the candidates disagree, because that's the only place an aggregator can earn its cost. On each, did the output pick a side, and the right one, or just describe both? Then I'd ask what kind of task it is. Where an answer can be assembled from parts, like a report, Mixture-of-Agents beat an LLM that only picks one response. Where there's one right answer, merging can't beat choosing well, and Debate or Vote found plain voting explained most of multi-agent debate's gains.</p>
+      <p>So a simple vote is the bar; an aggregator that can't clear it is costing more than it returns. The fix is its instruction: from ‘synthesise’ to ‘decide’. List each disagreement, settle it with evidence such as test results and the critiques, build on the candidate that wins, and change only what the evidence shows.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A bakery is choosing its new sourdough. Eight bakers each submit a recipe, and three tasters leave notes. The owner asks the head baker to “write up the final recipe from these”.</p>
+    <p>He writes a tidy, readable page: salt 18 to 24 grams, prove for 4 to 12 hours, bake 35 to 50 minutes, “some tasters prefer a darker crust”. Every recipe is represented, and not one disagreement is settled. The tasters said the 4-hour loaves came out dense, and 4 hours is still in the range. Whoever bakes at six tomorrow morning has to guess.</p>
+    <p>Where the recipes agreed, writing them up was easy and harmless. All the value was in the points where they differed, and there the page summarised instead of deciding. Choosing one candidate, by a vote or by a <b>reranker</b> (a model that scores each candidate), is <b>selection</b>. Settling each disagreement on evidence is <b>adjudicating</b>.</p>
+    <div class="flows" aria-label="Summarising compared with adjudicating">
+      <div class="flow">
+        <div class="flow-label">Summarise</div>
+        <div class="strip"><span class="box">8 candidates + critiques</span><span class="arrow">→</span><span class="box">“Synthesise these”</span><span class="arrow">→</span><span class="box">Disagreements kept as ranges</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Adjudicate</div>
+        <div class="strip"><span class="box">List the disagreements</span><span class="arrow">→</span><span class="box">Settle each with evidence</span><span class="arrow">→</span><span class="box">Build on the winner</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Five candidates answer 42, three answer 40, and 40 is right. What can a merged answer offer here that choosing can't? Nothing: “41” is just wrong. Merging earns its keep only where an answer can be assembled from good parts, like a report or an essay (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: when merging helps, and how to tell</h2>
+    <ol>
+      <li><b>On open-ended answers, merging can win.</b> <a href="https://arxiv.org/abs/2406.04692">Mixture-of-Agents</a> (Wang et al., 2024) tells its aggregator to “synthesize these responses into a single, high-quality response”, while weighing that some may be wrong. On AlpacaEval 2.0, open-ended questions judged by GPT-4, it beat an LLM ranker that picks one response. Comparing whole responses by BLEU, a word-overlap score, it found that the better the judge rated a response, the more the output tended to resemble it. That agrees with guide 23.</li>
+      <li><b>Weak inputs drag the merge.</b> <a href="https://arxiv.org/abs/2502.00674">Self-MoA</a> (Li et al., 2025) aggregated several samples from only the best model and beat mixing different models: by 6.6 points on AlpacaEval 2.0, and by 3.8 points on average across MMLU (multiple-choice knowledge questions), CRUX (predicting a short Python function's inputs or outputs) and MATH (competition maths). The authors find MoA “rather sensitive to the quality” of its inputs; mixing models often lowered their average quality.</li>
+      <li><b>Selection is a strong bar.</b> <a href="https://arxiv.org/abs/2508.17536">Debate or Vote</a> (Choi et al., NeurIPS 2025) split multi-agent debate into voting and discussion across seven benchmarks: “Majority Voting alone accounts for most of the performance gains”, and they prove discussion alone doesn't raise expected correctness.</li>
+      <li><b>Find the disagreements</b> (our design). Split the eval items by whether the candidates agree: for code, run every candidate on the tests; for short answers, compare final answers; for prose, have a model list claims where candidates conflict. Score the aggregator and a plain vote on each group. On agreed items they should tie; the difference lives in the rest.</li>
+      <li><b>Change the job</b> (our design). Ask for a list of disagreements; settle each with evidence (run the tests, check the source, weigh the critiques); name the winning candidate and why; then edit it only where evidence shows a flaw. For one-right-answer tasks, that is selection plus checking.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> 200 coding tasks, scored by hidden tests:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Items</th><th>Count</th><th>Vote</th><th>Aggregator, “synthesise”</th><th>Aggregator, “decide”</th></tr></thead>
+        <tbody>
+          <tr><td>Candidates agree</td><td class="num">120</td><td class="num">110</td><td class="num">110</td><td class="num">110</td></tr>
+          <tr><td>Candidates disagree</td><td class="num">80</td><td class="num">22</td><td class="num">18</td><td class="num">32</td></tr>
+          <tr><td>All</td><td class="num">200</td><td class="num">132 (66%)</td><td class="num">128 (64%)</td><td class="num">142 (71%)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Every point of difference comes from the 80 disputed items: summarising lost 4 of them to the vote, deciding won 10 more.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Mixture-of-Agents beat a ranker. Isn't merging always better than picking?</p><p>Not always. Mixture-of-Agents beat an LLM ranker on AlpacaEval 2.0, open-ended answers judged by GPT-4, where good parts can be combined. With one right answer, a merge can't beat the right candidate, and Debate or Vote (Choi et al., NeurIPS 2025) found majority voting explained most of debate's gains on seven benchmarks. Measure per task type.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How do you find the items where candidates disagree?</p><p>For code, run every candidate on the tests and see whether they pass and fail together; for short answers, compare final answers; for prose, have a model list the claims where candidates conflict (our method). Then score the aggregator against a plain vote on the disputed items alone.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Does mixing different models give the aggregator better material?</p><p>Not necessarily. MoA's six different proposers beat six samples of one model (<a href="0022-the-agents-that-stopped-adding-up.html">guide 22</a>), but Self-MoA (Li et al., 2025) found that aggregating samples from only the strongest model beat mixing models, by 6.6 points on AlpacaEval 2.0 and 3.8 points on average across MMLU, CRUX and MATH; mixing in weaker models often lowered the inputs' average quality.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Where in an eval set does an aggregator's value show up, and what do you compare it with?</summary><p>On the items where the candidates disagree. Where they agree, a vote and the aggregator should tie; check that they do. Compare the aggregator with a plain majority vote on those disputed items.</p></details>
+      <details class="cy" id="cy-2"><summary>What did the Debate or Vote paper find about multi-agent debate?</summary><p>Across seven benchmarks, majority voting alone accounted for most of the gains credited to debate, and the authors prove that discussion on its own doesn't raise expected correctness (Choi et al., NeurIPS 2025).</p></details>
+      <details class="cy" id="cy-3"><summary>On a question with one right answer, why can't blending candidates beat choosing well?</summary><p>There is nothing to combine: the answer is 40 or 42, and splitting the difference gives a wrong 41. Merging adds value when an answer is built from parts, like a report; here any gain must come from choosing well (our reasoning).</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2406.04692">Mixture-of-Agents</a> (Wang et al., 2024): the aggregator prompt and the ranker comparison.</li>
+      <li><a href="https://arxiv.org/abs/2502.00674">Rethinking Mixture-of-Agents</a> (Li et al., 2025): Self-MoA and the quality–diversity trade-off.</li>
+      <li><a href="https://arxiv.org/abs/2508.17536">Debate or Vote</a> (Choi et al., NeurIPS 2025): how much of debate is voting.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-35">AI Interview Prep, AI Agent Engineering Interview #35</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

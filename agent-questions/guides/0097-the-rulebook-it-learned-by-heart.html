@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Rulebook It Learned by Heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 97 · extra · Day 118 · about 10 minutes</div>
+    <h1>The rulebook it learned by heart</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-52">AI Agent Engineering Interview #52 · The Parametric Memory Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “The budget covers a single training run for our support agent. Option one: teach it our 500 policy documents. Option two: teach it from recordings of the agent handling its main workflow well. Pick one, and tell me what you expect when a rule it learned in training contradicts the copy our search step later shows it.”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 113's retrieval (search, reranking) and Day 78's supervised fine-tuning. <a href="0044-the-citations-it-learned-to-invent.html">Guide 44</a> showed that training on facts the model didn't know can raise hallucination, and <a href="0046-the-adapter-that-learned-the-accent.html">guide 46</a> that LoRA fine-tuning shapes behaviour better than it loads knowledge. A recorded run, with every thought, tool call and result in order, is a <b>trajectory</b>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The policies: then it quotes the right limit even when search comes back empty.”</p>
+      <p><strong>Trap B:</strong> “Train on the policies and keep retrieval as a backup. If they ever disagree, the fresh document wins.”</p>
+      <p>Trap A treats the weights as a safety net, but they're the one place that's slow to update: once a limit changes, an empty search falls back on last quarter's figure. Trap B assumes the model defers to the prompt, and the evidence says it often doesn't when its own memory gets support.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The recordings. Start with the contradiction, because training on policies creates it: next quarter's refund limit arrives by search while last quarter's sits in the weights. Xie et al. found models follow a convincing document when it's the only evidence, but side with their own memory once some evidence agrees with it, and an old copy in the index would supply that.</p>
+      <p>Weights are also a weak way to store facts: Ovadia et al. found retrieval far ahead of fine-tuning for new facts, and the two together scored below retrieval alone. Running the workflow well is a habit that changes slowly, and training teaches habits well: FireAct's 500 recorded runs raised a small model's score by 77%. So the habit goes into the weights; policies stay searchable, dated and cited.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A barista has worked the same café counter for years. She grinds the beans, steams the milk and pours a flat white without thinking: that routine is in her hands. She also knows last year's prices by heart.</p>
+    <p>In April the prices change and a new price board goes up behind the till. For a while she glances at it. But when a customer says “it was £3.20 last time” and that matches what she remembers, she charges £3.20 and doesn't look.</p>
+    <p>The routine is worth learning by heart; the prices aren't. A model's weights are its <b>parametric memory</b>: what it learned in training. The prompt holds <b>contextual memory</b>. When the two disagree, that is a <b>knowledge conflict</b>. The CoALA survey files the routine under procedural memory, part of which lives in the weights, and facts under semantic memory (as in <a href="0092-the-diary-that-never-drew-a-conclusion.html">guide 92</a>).</p>
+    <div class="flows" aria-label="Where each kind of memory belongs">
+      <div class="flow">
+        <div class="flow-label">Train into the weights</div>
+        <div class="strip"><span class="box">Workflow runs</span><span class="arrow">→</span><span class="box">Habits: tool choice, step order, recovery</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Keep in retrieval</div>
+        <div class="strip"><span class="box">Policy documents, dated</span><span class="arrow">→</span><span class="box">Fetched and cited at answer time</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The refund limit changes from £500 to £300 next quarter. If the limit is in a document, what does the change cost? An edit. If it's in the weights, it costs a new training run, and until then the model holds £500 while retrieval says £300.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what each kind of training buys</h2>
+    <ol>
+      <li><b>Facts go into weights poorly.</b> <a href="https://arxiv.org/abs/2312.05934">Ovadia et al.</a> (Microsoft, 2023) compared retrieval with unsupervised fine-tuning, continued training on the raw text, for adding knowledge. Retrieval “consistently outperforms it”, and models “struggle to learn new factual information” this way; training on many rewordings of each fact helped, though it stayed well behind retrieval. Here the policies may be turned into question-and-answer pairs instead; guide 44's evidence suggests that brings its own risk when the facts are new to the model.</li>
+      <li><b>Baked facts fight retrieved ones.</b> <a href="https://arxiv.org/abs/2305.13300">Xie et al.</a> (ICLR 2024) found models “highly receptive” to coherent outside evidence when it's the only evidence, even against their memory; but given evidence on both sides, they show “a strong confirmation bias” towards what they remember. GPT-4 kept to its memory 80% of the time on questions about the most popular entities. Our reading: fine-tuning on a policy makes it something the model firmly believes, so when retrieval returns both the old and new versions, the old one has an ally.</li>
+      <li><b>Procedures go into weights well.</b> <a href="https://arxiv.org/abs/2310.05915">FireAct</a> (Chen et al., 2023) fine-tuned Llama-2-7B on 500 trajectories written by GPT-4 for question answering with a search tool. Its exact-match score on HotpotQA rose from 14.8 to 26.2, a 77% gain; training on more varied trajectories helped further.</li>
+      <li><b>Teach it to look things up</b> (our design). Include in the trajectories the step of fetching the policy and citing its version, so the model learns to retrieve a limit rather than recall one. Store policies with effective dates, so only the current version is served as true (<a href="0093-the-memory-that-kept-both-employers.html">guide 93</a>).</li>
+    </ol>
+    <p><b>Worked example, with real numbers</b> from Ovadia et al.'s current-events test: multiple-choice questions on events after the models' training, four options, so 25% is chance.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setup</th><th>Mistral 7B</th><th>Llama 2 7B</th></tr></thead>
+        <tbody>
+          <tr><td>Base model</td><td class="num">48.1%</td><td class="num">35.3%</td></tr>
+          <tr><td>Base + retrieval</td><td class="num">87.5%</td><td class="num">58.5%</td></tr>
+          <tr><td>Fine-tuned on the text</td><td class="num">50.4%</td><td class="num">21.9%</td></tr>
+          <tr><td>Fine-tuned on reworded copies</td><td class="num">58.8%</td><td class="num">39.2%</td></tr>
+          <tr><td>Fine-tuned + retrieval</td><td class="num">81.0%</td><td class="num">32.6%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Fine-tuning added little, and for Llama 2 fell below the base model. Adding it to retrieval lowered the score both times: Mistral from 87.5% to 81.0%. The authors don't say why; knowledge conflict is one candidate (our reading).</p>
+    <p><b>Where the premise outruns the evidence.</b> None of these studies used company policies or a single run over both data types. They point the same way, but measure your own split.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Doesn't training the policies in save latency and prompt space?</p><p>Some, but every policy change then needs a new run, the model can't cite which version it used, and Ovadia et al. found fine-tuning far behind retrieval at adding facts (Mistral 7B: 50.4% against 87.5% on new events). A few reranked policy chunks are a small prompt cost (our reasoning).</p></div>
+      <div class="fu" id="fu-2"><p class="q">The model already learned an old policy, and keeps stating it with the new one in its prompt. What now?</p><p>Make sure retrieval serves only the current, dated version, so the old one gets no support: Xie et al. found models follow a coherent document when it's the only evidence, but cling to memory once some evidence agrees with it. Tell the model the document overrides what it remembers, then stop training facts in.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What goes into the trajectory data?</p><p>Checked, successful runs of the core workflow, including recoveries from tool errors and the step of looking up and citing a policy rather than stating it (our design). FireAct found that more varied trajectories, across tasks and prompting methods, improved agents further.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>In Ovadia et al.'s current-events test, how did Mistral 7B do with retrieval, with fine-tuning, and with both?</summary><p>Base 48.1%; with retrieval 87.5%; fine-tuned on the text 50.4% (58.8% on reworded copies); fine-tuned plus retrieval 81.0%, below retrieval alone.</p></details>
+      <details class="cy" id="cy-2"><summary>What two behaviours did Xie et al. find when outside evidence conflicts with a model's memory?</summary><p>Given only a coherent conflicting document, models usually follow it. Given evidence on both sides, they show strong confirmation bias towards what they already believe.</p></details>
+      <details class="cy" id="cy-3"><summary>Why spend a single fine-tuning run on workflow trajectories rather than policy facts?</summary><p>How to run the workflow changes slowly and trains well (FireAct's 500 trajectories raised Llama-2-7B's HotpotQA score 77%), while policies change, train in poorly and later conflict with the retrieved current version.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2312.05934">Fine-Tuning or Retrieval? Comparing Knowledge Injection in LLMs</a> (Ovadia et al., 2023): Table 2, the current-events test.</li>
+      <li><a href="https://arxiv.org/abs/2305.13300">Adaptive Chameleon or Stubborn Sloth</a> (Xie et al., ICLR 2024): how models handle evidence that conflicts with their memory.</li>
+      <li><a href="https://arxiv.org/abs/2310.05915">FireAct: Toward Language Agent Fine-tuning</a> (Chen et al., 2023): fine-tuning on agent trajectories.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-52">AI Interview Prep, AI Agent Engineering Interview #52</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

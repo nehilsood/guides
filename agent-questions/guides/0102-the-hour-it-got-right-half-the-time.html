@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Hour It Got Right Half the Time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 102 · extra · Day 126 · about 10 minutes</div>
+    <h1>The hour it got right half the time</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-952">LLM Inference Interview Questions #24 · The Reliability Collapse Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “On tasks that take 59 minutes, your agent succeeds half the time. Leadership wants it running such tasks on its own, with nobody watching. Where do you draw the line for what it's allowed to do?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 122, “Agents 2: failure modes, spend caps, tracing, multi-agent”. The “59 minutes at 50%” isn't a random figure: it is the measured limit of one real model, as the next sections show.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Half is fine with a retry: two tries gets us to 75%.”</p>
+      <p><strong>Trap B:</strong> “Fifty per cent means it isn't ready. Wait a year.”</p>
+      <p>Trap A assumes failures are noticed and independent, and pays an hour for each try. Trap B throws away the shorter tasks the agent already does reliably. The answer is a line drawn by task length and checking.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“59 minutes at 50% is a time horizon, METR's measure: the length of task, timed on human experts, at which the agent succeeds half the time. It's the edge of what the agent can do, not a level to run at. Reliability falls fast with length: in METR's data, the model with that 59-minute figure was 80% reliable only around 15 minutes, and Toby Ord's simple model, a steady chance of failing each minute, puts 99% at under a minute.</p>
+      <p>So I'd set the line from the reliability each task needs and what a failure costs. Unattended: short tasks with results a program can check. Hour-long work gets split into checkpointed pieces, each checked and saved, so a failure costs one piece and a retry, not the hour. And I'd measure on our own tasks, because METR's are software tasks.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A bank has a trainee teller who balances a full day's till half the time. Nobody would leave them alone at a till all day: by closing time, half the days end with a gap and no idea where it came from. So the branch counts the till every hour. Each hour on its own balances most of the time, and when one doesn't, a supervisor finds the slip while it's an hour old.</p>
+    <p>Nothing about the trainee changed. What changed is how much work happens between checks, and that a mistake is caught where it happened.</p>
+    <p>A <b>time horizon</b> is the length of task, measured in how long it takes a skilled person, at which an agent succeeds a given share of the time, usually 50%. A <b>checkpoint</b> is a point where work is checked and saved, so later steps can restart from it.</p>
+    <div class="think"><b>Think about it.</b> The trainee balances an eight-hour day half the time, and slips happen at a steady rate through the day. How often does a single hour balance? You need a number that, multiplied by itself eight times, gives 0.5: about 0.92. Ninety-two per cent an hour, fifty per cent a day.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: read the number, then draw the line</h2>
+    <ol>
+      <li><b>What the number is.</b> METR's <a href="https://arxiv.org/abs/2503.14499v1">Measuring AI Ability to Complete Long Tasks</a> (Kwa et al., March 2025) defines the 50% time horizon as “the time humans typically take to complete tasks that AI models can complete with 50% success rate”. It fits a curve of success against human task length. Its <a href="https://metr.org/blog/2025-03-19-measuring-ai-ability-to-complete-long-tasks/">blog</a>: models had “almost 100% success rate on tasks taking humans less than 4 minutes, but succeed &lt;10% of the time on tasks taking more than around 4 hours.” The blog adds that the 50% horizon had doubled about every 7 months over the previous six years.</li>
+      <li><b>The 59 minutes is real.</b> In that first version, Claude 3.7 Sonnet had a 50% horizon of 59 minutes and an 80% horizon “at around 15 minutes”. The authors: “even models that sometimes succeed on difficult and diverse tasks cannot reliably perform tasks of moderate length.”</li>
+      <li><b>Why reliability falls so fast.</b> Toby Ord's <a href="https://www.tobyord.com/writing/half-life">Is there a half-life for the success rates of AI agents?</a> (2025) shows the data fits “a constant rate of failing during each minute a human would take to do the task”. Then the 50% horizon is a half-life, and the 80% horizon is about a third of it, the 90% horizon a seventh and the 99% horizon a seventieth. METR measured a quarter for this model, close to his third. Ord says whether this holds on other task sets “is unknown”.</li>
+      <li><b>Draw the line by length and by checking.</b> Pick the reliability a task needs from what a failure costs and whether you'd notice it. Let the agent run alone only below the matching length. Longer work goes in pieces, each ending in a check a program can run (tests pass, totals match) and a saved state to restart from.</li>
+      <li><b>Measure on your tasks, and measure consistency.</b> METR's tasks are software and research tasks, and it found “performance is much lower on less structured, ‘messier’ tasks”. <a href="https://arxiv.org/abs/2406.12045">tau-bench</a> (Yao et al., 2024), a test of customer-service agents using tools (<a href="0013-the-workflow-that-kept-its-promises.html">guide 13</a>), adds pass^k, the chance that all of k tries at a task succeed: its GPT-4o agent succeeded on over 60% of retail tasks on average, but the chance of succeeding on all 8 tries at a task was under 25%.</li>
+    </ol>
+    <p><b>Worked example, an illustration on Ord's model</b>, with the 59-minute half-life and my own arithmetic.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Human task length</th><th>5 min</th><th>15 min</th><th>30 min</th><th>59 min</th><th>120 min</th></tr></thead>
+        <tbody>
+          <tr><td>Success, 0.5 to the power length ÷ 59</td><td>94%</td><td>84%</td><td>70%</td><td>50%</td><td>24%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Run an hour-long job whole: 49%; two independent tries, about 74%. Split it into four 15-minute pieces, each checked, with one retry when a check fails: each piece succeeds 1 − 0.16² ≈ 97% of the time, and all four about 90%. This assumes the check catches every failure and a retry fails independently; if the agent fails the same piece the same way, retries help less, so measure that too.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Is “59 minutes” how long the agent runs?</p><p>No. In METR's measure the length is how long skilled humans take to do the task. The agent may take more or less clock time; the horizon only places the task on a scale of difficulty.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Leadership says the horizon doubles every seven months. Why not ship now?</p><p>METR does report a doubling time of around 7 months for the 50% horizon. But on Toby Ord's constant-failure-rate model, the 80% horizon stays about a third of the 50% one, so reliability on today's hour-long tasks arrives later. Ship the share that's reliable now and widen the line as measured reliability on your tasks improves.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What makes a good checkpoint?</p><p>A check a program can run on the piece's result, such as tests passing or totals reconciling, and a saved state the next piece can start from. Without a check, a checkpoint only splits the work; the failure still shows up at the end.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What does a “50% time horizon of 59 minutes” mean?</summary><p>Tasks that take skilled people about 59 minutes are ones the agent succeeds on about half the time, read off a curve METR fits to success against human task length. Shorter tasks succeed more often, longer ones less.</p></details>
+      <details class="cy" id="cy-2"><summary>On Toby Ord's constant-failure-rate model, how long a task gets 80% success when the 50% horizon is 59 minutes?</summary><p>About a third as long, roughly 19 minutes, since 0.8 multiplied by itself three times is about 0.5. METR measured about 15 minutes for that model.</p></details>
+      <details class="cy" id="cy-3"><summary>Why does splitting an hour's work into checked pieces raise reliability?</summary><p>A failure is caught at the piece where it happened, and only that piece is redone. With a check after each of four 15-minute pieces and one retry, the whole job succeeds about 90% of the time on Ord's model, against about 50% run whole, assuming the checks catch failures and retries fail independently.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2503.14499v1">Measuring AI Ability to Complete Long Tasks</a> (Kwa et al., METR, March 2025): Section 4.2.1, 50% against 80% horizons.</li>
+      <li><a href="https://www.tobyord.com/writing/half-life">Is there a half-life for the success rates of AI agents?</a> (Toby Ord, 2025): the constant-failure-rate model.</li>
+      <li><a href="https://arxiv.org/abs/2406.12045">tau-bench</a> (Yao et al., 2024): pass^k, success on every try.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-952">AI Interview Prep, LLM Inference Interview Questions #24</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

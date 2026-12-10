@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Rule File That Grew After Every Incident</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 61 · extra · Day 47 · about 10 minutes</div>
+    <h1>The rule file that grew after every incident</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-55">AI Agent Engineering Interview #55 · The AGENTS.md Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Each time the coding agent causes a bug, the team appends one more rule to the repo's AGENTS.md. The file has reached 25,000 tokens, and the share of tasks the agent completes is falling. A colleague wants the model to throw it away and generate a new one. What would you tell the team about how the file grew, and about that plan?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on <a href="0008-the-habit-that-came-back.html">guide 8</a>: <b>AGENTS.md</b> (or CLAUDE.md) is a project instructions file a coding agent loads at the start of every session. It is context the model weighs, not configuration it must obey; a <b>hook</b> is your script that runs before a tool call and can block it.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Let the model condense it into something tidy.”</p>
+      <p><strong>Trap B:</strong> “Keep every rule. Each one is there because something broke.”</p>
+      <p>Trap A shrinks the file and throws away the lines that cost incidents to learn. Trap B keeps paying for rules that don't apply, can't block anything and by now disagree.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“There are two problems with growth. Every session loads all 25,000 tokens, though most rules concern other corners of the code, and none of them can block anything: the model weighs a rule, it doesn't obey it. Rules added one incident at a time also end up disagreeing, and then the model picks between them arbitrarily.</p>
+      <p>Regenerating loses the value. A 2026 study found model-written context files didn't raise success and cost over 20% more: agents followed their instructions, taking extra steps, while the files mostly repeated the repo's docs, so they added little. The lines worth keeping are gotchas only an incident taught. So I'd triage: checkable rules become tests, lints or hooks; area rules move to files that load for that area; generic advice goes; a short core of gotchas stays. Then I'd measure success with the old file, the new one and none.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>After every defeat, a football coach pins a new rule on the dressing-room wall: “mark the near post at corners”, “no long balls in the first ten minutes”, “warm up the hamstrings twice”. By March the wall has 120 rules. Some contradict each other (“press high”, “sit deep against fast wingers”), most were about one opponent, and the players have stopped reading it.</p>
+    <p>A new assistant takes it all down and writes ten tidy rules from a coaching textbook: keep possession, stay compact. Short and true, and every player already knew them. Gone are the two lines that mattered: “the pitch at Rovers slopes to the left” and “our left-back can't turn quickly”.</p>
+    <p>The wall is the <b>context file</b>. The space it takes is the <b>context budget</b>: every token loaded is one more thing the model reads beside the task (<a href="0007-the-step-it-did-twice.html">guide 7</a>). The textbook rewrite is what a model writes when it can see only the code and its own general knowledge, the same problem as the self-written skills in <a href="0011-the-skill-that-was-never-tried.html">guide 11</a>.</p>
+    <div class="flows" aria-label="Rules piling up compared with rules sorted by where they belong">
+      <div class="flow">
+        <div class="flow-label">Rule after every incident</div>
+        <div class="strip"><span class="box">Incident</span><span class="arrow">→</span><span class="box">New line in AGENTS.md</span><span class="arrow">→</span><span class="box">Loaded every session, enforced never</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Each rule where it belongs</div>
+        <div class="strip"><span class="box">Incident</span><span class="arrow">→</span><span class="box">Check, scoped file, or one short line</span><span class="arrow">→</span><span class="box">Tested with and without</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> One rule says “use the logger, never print”. Another says “the payments tests need the fake card server: run <code>make fake-cards</code> first”. Which belongs in a check, and which in the file? A linter can catch every print; nothing in the code tells a newcomer about the fake card server (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: triage every rule</h2>
+    <ol>
+      <li><b>Know what the file costs.</b> Claude Code's <a href="https://code.claude.com/docs/en/memory">memory docs</a> advise: “target under 200 lines per CLAUDE.md file. Longer files consume more context and reduce adherence.” And “if two instructions contradict each other, Claude may pick one arbitrarily.”</li>
+      <li><b>Know that dense rules get dropped.</b> <a href="https://arxiv.org/abs/2507.11538">IFScale</a> (Jaroslawicz et al., 2025) gave 20 models up to 500 instructions at once; “even the best frontier models only achieve 68% accuracy” at 500.</li>
+      <li><b>Checkable? Make it a check and delete the line.</b> A test, a linter rule, or a hook. The same docs: “To block an action regardless of what Claude decides, use a PreToolUse hook instead.”</li>
+      <li><b>Only for one area? Scope it.</b> Path-scoped rule files “only apply when Claude is working with files matching the specified patterns”.</li>
+      <li><b>Generic, or plain from the code and docs? Delete it.</b></li>
+      <li><b>Non-obvious, repo-wide and still true? Keep it</b>, short and concrete, with the incident that taught it (our design).</li>
+      <li><b>Measure, then keep reviewing.</b> Run the same tasks with no file, the old file and the new one, as the study below does. After that, the docs advise reviewing instruction files “periodically to remove outdated or conflicting instructions”, and every new line must name its incident (our design).</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> <a href="https://arxiv.org/abs/2602.11988">Gloaguen et al.</a> (ETH Zurich and LogicStar.ai, 2026; version 3, Sep 2026) tested context files on SWE-bench Lite's 300 tasks and on CTXbench, 138 tasks from 12 repos with developer-written files. Model-written files changed the solve rate by −0.5 and −2 points on average, not a significant difference, lowered it in 5 of 8 settings, and raised cost by 20% and 23%. Developer-written files added 2.4 points on average, also not significant, at up to 19% more cost. Agents followed the files' instructions well, which is why they took more steps. With the repos' docs removed, model-written files helped by 2.7 points, so the authors conclude they are “mostly redundant with existing documentation”.</p>
+    <p><b>Where the premise outruns the evidence.</b> The developer-written files in that study averaged 641 words (at most 2,003), and within that range the authors found no clear link between file length and success. No source here measured a 25,000-token file. IFScale and the docs make the drop plausible; your own with-and-without test shows whether the file is the cause.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Is a model-written context file ever useful?</p><p>When a repo has little documentation. In Gloaguen et al. (2026), with the docs removed, model-written files raised success by 2.7 points on average and beat the developers' own. Use one as a start, then add what the model can't discover.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How do you stop the file growing back?</p><p>Each new line names its incident and why a check can't do the job. Review the file on a schedule for outdated or conflicting rules, as Claude Code's docs advise, and hold it to a budget such as their 200 lines.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why would extra rules lower success rather than just do nothing?</p><p>They load into every session beside the task; contradicting rules get resolved arbitrarily; and in IFScale even the best models followed only 68% of 500 instructions. Agents also do follow context-file instructions, so irrelevant ones send them on extra steps (our reasoning on the mechanism).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why can't a rule in AGENTS.md alone stop an incident from happening again?</summary><p>The file is context the model weighs, not configuration it must obey. Anything that must never happen belongs in a test, a linter rule or a hook that blocks the tool call.</p></details>
+      <details class="cy" id="cy-2"><summary>What did Gloaguen et al. (2026) find about model-written AGENTS.md files?</summary><p>They didn't improve success (−0.5 and −2 points on two benchmarks, not significant), raised cost by 20–23% as agents followed their instructions, and mostly repeated the repo's existing documentation, which is why they added little.</p></details>
+      <details class="cy" id="cy-3"><summary>What four questions sort each rule in an overgrown AGENTS.md?</summary><p>Can a tool check it (make it a check)? Does it apply to one area only (scope it)? Is it generic or plain from the code (delete it)? Is it a non-obvious, repo-wide gotcha that's still true (keep it, short)?</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2602.11988">Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents?</a> (Gloaguen et al., 2026).</li>
+      <li><a href="https://code.claude.com/docs/en/memory">How Claude remembers your project</a> (Claude Code docs): size, contradictions, path-scoped rules.</li>
+      <li><a href="https://arxiv.org/abs/2507.11538">How Many Instructions Can LLMs Follow at Once?</a> (Jaroslawicz et al., 2025): IFScale.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-55">AI Interview Prep, AI Agent Engineering Interview #55</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

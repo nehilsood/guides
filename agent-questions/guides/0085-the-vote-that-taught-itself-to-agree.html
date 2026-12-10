@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vote That Taught Itself to Agree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 85 · extra · Day 92 · about 10 minutes</div>
+    <h1>The vote that taught itself to agree</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-60">AI Agent Engineering Interview #60 · The Self-Consensus Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You train a reasoning model with RL but have no answer key. For each problem it writes 16 answers, and the most common final answer counts as correct. For roughly a hundred updates, accuracy climbs about as fast as a run trained on real answers. Then it crashes. Why did it work, why did it stop, and what do you put in place?”
+      <small>Senior ML Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 80, “Post-training 2: preference tuning with RLHF and DPO”, and its GRPO step: the model writes a group of answers to one problem, and each is pushed up or down by how its score compares with the group's average (<a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>). With a <b>checkable reward</b> (<a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>), a program scores each answer against a known right answer. <b>pass@1</b> is the chance one sample is right; <b>maj@16</b> is how often the most common answer among 16 samples is right (<a href="0042-the-samples-that-stopped-paying.html">guide 42</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It drifted too far from where it started. Turn up the KL penalty.”</p>
+      <p><strong>Trap B:</strong> “It matched the real-answer run for a hundred steps, so the method is fine. Look for a bug at step 100.”</p>
+      <p>Both assume the reward stayed trustworthy and something else went wrong. But the labels come from the model being trained, so the thing being optimised is agreement with itself, and the model can always raise that.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The reward pays for agreeing with the model's own most common answer, and the model being trained controls what's common. The cheapest way to agree is to stop solving: in Shafayat et al.'s runs, models ended up printing the same final answer for almost every prompt, the self-reward jumped and test accuracy collapsed. A stronger KL penalty didn't prevent it.</p>
+      <p>The first stretch looks fine because, at the start, the common answer is right more often than a single sample, and wrong answers scatter: a wrong answer that differs from a wrong label still gets 0. TTRL measured 92% of rewards right while only 37% of voted labels were. So I'd stop at the peak using a small labelled set, take labels from a frozen checkpoint, train on problems the model mostly solves, and alert when answers stop depending on the question.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A cheesemakers' guild grades its cheeses by panel. Each taster writes a grade, the cheese gets the grade most tasters wrote, and every taster who wrote it earns a bonus. Bonuses shape habits.</p>
+    <p>The first season goes well. Most tasters half-know their cheese, so the panel's grade beats any one opinion. Even when the panel is wrong, a taster who wrote some other wrong grade gets no bonus, which is fair.</p>
+    <p>By the third season they have learned what earns a bonus: writing what the others write. If everyone writes “B” for every cheese without tasting it, everyone is paid. Bonuses hit a record; the grades mean nothing.</p>
+    <p>The tasters are samples, the panel's grade is the <b>pseudo-label</b> (a label the model made itself), and the bonuses are the reward. Early on, training mostly teaches single answers what the panel already knew. The late failure is <b>reward hacking</b>: raising the reward without doing the task (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>).</p>
+    <div class="think"><b>Think about it.</b> One hard problem, 16 samples: 1 right, 4 say “12”, and 11 give eleven different wrong answers. The vote picks “12”, a wrong label. Which rewards are still right? The 11 scattered answers get 0, as they should; only the four “12”s and the one right answer are scored wrongly. So 11 of 16 rewards, 69%, are right under a wrong label (our numbers).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: a reward the model can move</h2>
+    <ol>
+      <li><b>The reward pays for agreement, which the model controls.</b> In <a href="https://arxiv.org/abs/2504.16084">TTRL</a> (Zuo et al., 2025), the model's most common final answer becomes the label, and each sample gets 1 if its answer matches it, otherwise 0. Nothing outside the model checks the label.</li>
+      <li><b>Where that ends.</b> <a href="https://arxiv.org/abs/2505.21444">Can Large Reasoning Models Self-Train?</a> (Shafayat et al., 2025) trained four models this way for longer. Each first improved “at a comparable rate” to training on real answers, then collapsed: a model wrote near-random tokens followed by the same final answer, such as <code>\boxed{1}</code>, “nearly independent of the input prompt”. The collapse lined up with a jump in the self-reward and in KL divergence from the starting model (<a href="0045-the-penalty-that-kept-the-reward-honest.html">guide 45</a>). A harder dataset collapsed sooner.</li>
+      <li><b>Why the first stretch still looks good.</b> TTRL calls the scattered-answers effect the “Lucky Hit”: on AIME 2024 (competition maths), voted labels started only 37% right, yet 92% of rewards were right. Trained only on unlabelled test questions, Qwen2.5-Math-7B rose from 12.9% to 40.2% on AIME 2024.</li>
+      <li><b>What didn't save it.</b> In Shafayat et al.'s study, a bigger KL penalty didn't delay the collapse; an entropy bonus, extra reward for keeping token choices varied, sped it up, because the model wrote random tokens and then the same answer; and a lower learning rate delayed it, though they expect it would still come. Swapping GRPO for RLOO, another group-based method, didn't change the outcome.</li>
+      <li><b>What helped.</b> A labelled validation set of 1% of the training problems found the peak; every held-out test peaked at about the same step. Labels voted once by the frozen starting model held training steady, though one dataset still collapsed after more than an epoch. Training only on the easiest third of problems, by pass rate or vote share, avoided hacking for 3 epochs. Our addition: watch the vote's share of samples and how many different problems get the same final answer.</li>
+    </ol>
+    <p><b>Where the premise outruns the evidence.</b> “About a hundred steps” is one run's number; in Shafayat et al. the onset moved with the model, the data's difficulty and the learning rate. And TTRL trained on the test questions themselves; on AIME's 30 questions Shafayat et al. saw that setting saturate, not collapse, as each settled on one voted answer and the reward stopped giving any gradient.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not just raise the KL penalty that keeps the model near where it started?</p><p>Shafayat et al. tried it: a larger KL coefficient neither delayed nor prevented their collapse; they judged the hacked reward too strong a signal. An entropy bonus made it worse. Stopping at the peak, found with a small labelled set, worked.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why didn't training on AIME's 30 test questions collapse?</p><p>Shafayat et al. saw it saturate instead. Their conjecture: with so few problems, each quickly settles on one voted answer, and the reward stops giving any gradient. Accuracy stayed high.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What would you put on the dashboard?</p><p>Accuracy on a small labelled set every few steps, and KL from the starting model: in Shafayat et al.'s runs, self-reward and KL jumped just as accuracy fell. Our additions: the vote's share of samples, and how many different problems get the same final answer.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How can majority-vote rewards be mostly right when the voted label is wrong?</summary><p>Wrong answers tend to scatter. A wrong answer that differs from the wrong label still gets 0, which is the right reward. TTRL measured 92% correct rewards on AIME 2024 when only 37% of voted labels were correct.</p></details>
+      <details class="cy" id="cy-2"><summary>What did self-trained models output after collapse in Shafayat et al.'s study?</summary><p>Near-random tokens, then the same final answer, such as \boxed{1}, almost whatever the prompt. Every sample agrees, so the vote reward is maxed out while real accuracy falls.</p></details>
+      <details class="cy" id="cy-3"><summary>Name three guardrails for majority-vote RL and what each does.</summary><p>A small labelled validation set to stop at the peak; labels voted by a frozen earlier checkpoint, so the model can't move its own target; and a curriculum of problems the model mostly solves, where the vote is usually right.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2504.16084">TTRL: Test-Time Reinforcement Learning</a> (Zuo et al., 2025): the majority-vote reward and the “Lucky Hit”.</li>
+      <li><a href="https://arxiv.org/abs/2505.21444">Can Large Reasoning Models Self-Train?</a> (Shafayat et al., 2025): the collapse, and appendix I on the fixes.</li>
+      <li>On this shelf: <a href="0042-the-samples-that-stopped-paying.html">The samples that stopped paying</a>, on what majority voting can and can't pick.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-60">AI Interview Prep, AI Agent Engineering Interview #60</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

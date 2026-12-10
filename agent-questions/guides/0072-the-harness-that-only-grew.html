@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Harness That Only Grew</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 72 · extra · Day 66 · about 10 minutes</div>
+    <h1>The harness that only grew</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-62">AI Agent Engineering Interview #62 · The Harness Overfitting Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Three times the code it started with: that's your agent's workflow after an automated optimizer has had a few passes at it. On its tuning tasks it now wins; on easy jobs it once handled, it fails. Explain what happened. Then: a harness has no weights to penalize, so what does regularizing one look like?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>The <b>harness</b> is the code around the model: prompts, tools, workflow (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>). The optimizer is a loop, as in <a href="0070-the-optimizer-that-only-saw-the-scores.html">guide 70</a>: an LLM reads the harness, scores and traces, proposes an edit, and keeps it if the score on fixed <b>search tasks</b> rises. Day 15 taught <b>regularization</b> for weights: a penalty that makes a simpler fit win, such as L2, and early stopping on a validation set.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The search score rose every round, so the harness got better. The easy failures are flaky; re-run them.”</p>
+      <p><strong>Trap B:</strong> “Regularization is for weights. A harness is code, so the idea doesn't apply.”</p>
+      <p>A trusts a score the harness was tuned on. B misses that the loop is training: the search tasks are the harness's training set.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It overfitted, and a 2026 study, Rethinking the Evaluation of Harness Evolution, measured how much. A harness evolved on Terminal-Bench, a set of command-line tasks, was chosen on separate validation tasks, then scored once on 34 tasks it was never tuned on. Across three models it gained nothing on average, though it had gained on its search tasks. The authors read its edits as task-specific shortcuts.</p>
+      <p>So the search tasks were a training set, and the search score a training score. Nothing scored the easy tasks, so edits that hurt them could stay. Regularization means what it means for weights, in harness terms: keep an edit only if tasks the optimizer never sees improve; a size budget, so length must earn its place; a fixed regression set of easy tasks; and stopping when held-out scores stop rising.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A family judges each new line on its packing list by one test: would it have saved the trip that prompted it? “Check every socket” would have saved the charger left in Rome; “two coats each”, the wet week in Wales. Both pass. Nobody tries a line on the ordinary weekends it slows.</p>
+    <p>Five years on, a weekend at Grandma's, once ten minutes of packing, means two coats each, a socket check and a hunt through forty lines. Their cure: try each new line on an ordinary weekend first, one page at most, and a short list of trips that must stay quick.</p>
+    <p>In a harness, rules piling up is <b>complexity creep</b>. The result is <b>overfitting</b> (Day 14): it fits the search tasks and scores worse on new ones. When old, easy tasks break, that is a <b>regression</b>, a software-testing word for something that worked and no longer does.</p>
+    <div class="flows" aria-label="One round of the optimizer, with and without regularization">
+      <div class="flow">
+        <div class="flow-label">The loop as built</div>
+        <div class="strip"><span class="box">See a failure</span><span class="arrow">→</span><span class="box">Add a rule</span><span class="arrow">→</span><span class="box">Search score up? Keep</span><span class="back">↺ every round</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">With regularization</div>
+        <div class="strip"><span class="box">Propose an edit, adding or deleting</span><span class="arrow">→</span><span class="box">Held-out score up, easy tasks still pass, within budget? Keep</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Every kept edit raised the search score. Could that score ever show an easy task breaking? Only if the easy task is in the search set. Otherwise only a held-out or regression set can (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what went wrong, and four regularizers</h2>
+    <ol>
+      <li><b>The edits fitted the search tasks.</b> In <a href="https://arxiv.org/abs/2607.12227">Rethinking the Evaluation of Harness Evolution for Agents</a> (Wang et al., 2026; <a href="0071-the-harness-that-outlived-its-goal.html">guide 71</a>), on Terminal-Bench 2.1's 89 command-line tasks, harness evolution wrote rules that sounded general, such as rechecking task constraints. The authors' reading of the held-out result below: the edits “encode task-specific shortcuts rather than genuinely better harness design principles”. Of a per-task variant that stored fixes, they add: “the growing volume of persistent prompt text introduces context bloat that can offset the remaining gains”. Our reading of the easy-task failures: every rule added to the shared prompt or workflow runs on every task, easy ones included (<a href="0061-the-rule-file-that-grew-after-every-incident.html">guide 61</a>).</li>
+      <li><b>Hold tasks out (<a href="0070-the-optimizer-that-only-saw-the-scores.html">guide 70</a>), and keep by them.</b> The same study split Terminal-Bench 2.1 into 45 search, 10 validation (to choose the harness) and 34 test tasks. Like Day 15's validation set: the optimizer sees search-task failures, but edits stay only if validation scores rise.</li>
+      <li><b>Give the harness a size budget.</b> L2 makes large weights cost something; here, length costs something. Our design: charge a little per hundred lines or prompt tokens, or cap the size so an addition needs a deletion; offer “remove or merge” as an edit; break ties toward the shorter harness. <a href="https://arxiv.org/abs/2606.11045">What Fits (Into Few Tokens) Doesn't Overfit</a> (2026) backs the instinct: results deliberately overfitted to a validation set “fail to reproduce with short prompts”, while real strategies fit in a very short one.</li>
+      <li><b>Freeze what must survive.</b> A regression set of easy tasks the old harness solved, run every round; any failure vetoes the edit. Name them in the prompt the optimizer reads too, but trust the tests (our reasoning).</li>
+      <li><b>Stop early.</b> Keep the best round's harness by validation score, not the last, as Day 15 does with weights.</li>
+    </ol>
+    <p><b>Worked example, with the study's numbers.</b> Wang et al. evolved a harness on the 45 search tasks, chose it on the 10 validation tasks, then scored the 34 test tasks once (pass@1: the percentage of them solved on the first try):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>Original harness</th><th>Evolved harness</th></tr></thead>
+        <tbody>
+          <tr><td>Claude Opus 4.6</td><td class="num">63.3</td><td class="num">64.5 (+1.2)</td></tr>
+          <tr><td>GPT-5.4</td><td class="num">72.1</td><td class="num">72.1 (+0.0)</td></tr>
+          <tr><td>GPT-5.4 mini</td><td class="num">54.4</td><td class="num">53.0 (−1.4)</td></tr>
+          <tr><td>Average</td><td class="num">63.2</td><td class="num">63.2 (+0.0)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The authors call this “a strong tendency to overfit the search set”: on the tasks it was tuned on, it had gained. GPT-5.4 mini lost ground. One study, one benchmark.</p>
+    <p><b>Where the premise outruns the evidence.</b> “Three times longer” is the question's figure; no study here measured growth that way. Wang et al.'s clear gains, on long game benchmarks, came from rewriting the harness for each game on its own feedback, with no unseen task to fail. A reusable harness needs held-out tasks; measure there, don't write the loop off.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">You have no held-out tasks yet. What do you do first?</p><p>Make some before any more rounds: split the tasks you have into search, validation and test, as Wang et al. did with Terminal-Bench 2.1 (45, 10 and 34 tasks). Add the easy tasks the old harness solved as a regression set.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you get the optimizer to delete code?</p><p>Make deletion pay: offer “remove or merge” as an edit each round, prefer the smaller harness on a validation tie, and cap the size so a new rule needs an old one gone. Our design, the harness version of an L2 penalty.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why did the easy tasks break, when the optimizer never touched them?</p><p>Every rule added to the shared prompt or workflow runs on every task, and the optimizer only scored the search tasks. Wang et al. (2026) found growing prompt text, “context bloat”, can offset gains in a variant that stored per-task fixes.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>When an optimizer rewrites a harness, what plays the role of the training set, and what does that make its score?</summary><p>The search tasks it scores edits on, so a rise there is a training score. Only tasks it never scored, held out, can show the harness generalizes.</p></details>
+      <details class="cy" id="cy-2"><summary>In Wang et al.'s 2026 Terminal-Bench test, what did the evolved harness gain on held-out tasks?</summary><p>Nothing on average: +1.2 points on Claude Opus 4.6, 0.0 on GPT-5.4 and −1.4 on GPT-5.4 mini, average 63.2 before and after.</p></details>
+      <details class="cy" id="cy-3"><summary>Name four ways to regularize a harness optimizer.</summary><p>Keep edits only if held-out validation tasks improve; give the harness a size budget so length must earn its place; run a frozen regression set of easy tasks every round; stop and keep the best round's harness when validation stops rising.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2607.12227">Rethinking the Evaluation of Harness Evolution for Agents</a> (Wang et al., 2026): Section 4.4 and Appendix A.2.</li>
+      <li><a href="https://arxiv.org/abs/2606.11045">What Fits (Into Few Tokens) Doesn't Overfit</a> (2026): short descriptions as a test for overfitting.</li>
+      <li><a href="https://arxiv.org/abs/2603.28052">Meta-Harness</a> (Lee et al., 2026): an optimizer that reads past harnesses' code, scores and traces, with a search set kept apart from the test set.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-62">AI Interview Prep, AI Agent Engineering Interview #62</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wrong Answers That Taught the Most</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 80 · extra · Day 87 · about 15 minutes</div>
+    <h1>The wrong answers that taught the most</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-21c">Advanced NLP Interview Questions #13 · The Knowledge Distillation Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You have to squeeze an ensemble of ten large models into one small model that answers fast. Why does training the small model only on the ensemble's top answer for each example throw away most of what the ensemble could teach it?”
+      <small>Senior AI interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 78: supervised fine-tuning trains on a target with cross-entropy, the loss that rewards putting high probability on the target token. An <b>ensemble</b> is several models whose predictions are averaged; it usually beats any one of them but costs ten times as much to run. <b>Distillation</b> trains a small <b>student</b> model to imitate a large <b>teacher</b>, here the ensemble.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The ensemble's top answer is the best label we have. Train on it with ordinary cross-entropy.”</p>
+      <p><strong>Trap B:</strong> “Then training on a teacher's outputs is always useless; only its probabilities count.”</p>
+      <p>A discards what the teacher knows about its wrong answers. B overshoots: for text, training on a teacher's generated sequences works well.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Because the top answer is one bit of what the ensemble knows. Its full probabilities also say which wrong answers are near misses and which are absurd: a BMW might be a garbage truck at a tiny chance, but almost never a carrot. That pattern is how the ensemble generalises.</p>
+      <p>So I'd train the student on the averaged probabilities, softened with a temperature so the small ones count, plus a little of the true labels. Hinton et al. showed it works: a speech model distilled from ten kept over 80% of the ensemble's gain, and with soft targets a model trained on 3% of the data nearly matched one trained on all of it. One caveat: for text, training on the teacher's generated outputs works too. DeepSeek-R1's small models were trained that way.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A panel of ten senior doctors reads every chest X-ray in a teaching hospital. A junior doctor is learning to read them too.</p>
+    <p>One way to teach her: show each X-ray with the panel's final verdict, “pneumonia”. Another: show the panel's full read. “Pneumonia, very likely. Fluid from heart failure, a small chance. A broken rib, no.”</p>
+    <p>The second way teaches much more from the same X-ray. It tells her that pneumonia and heart-failure fluid can look alike, and that nobody would confuse either with a broken rib. She learns what the panel finds similar, not only what it decided.</p>
+    <p>A <b>hard target</b> is the verdict: probability 1 on one answer, 0 on the rest. A <b>soft target</b> is the teacher's full spread of probabilities. The post's subtitle calls the information in the small probabilities “dark knowledge”.</p>
+    <div class="flows" aria-label="Hard targets compared with soft targets">
+      <div class="flow">
+        <div class="flow-label">Hard target</div>
+        <div class="strip"><span class="box">X-ray</span><span class="arrow">→</span><span class="box">Pneumonia 1, heart failure 0, rib 0</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Soft target</div>
+        <div class="strip"><span class="box">X-ray</span><span class="arrow">→</span><span class="box">Pneumonia 0.80, heart failure 0.17, rib 0.03</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A very confident teacher gives the right answer 99.75% and the two wrong ones 0.25% and 0.0006%. The second is 400 times likelier than the third, real information. But will a loss notice the difference between 0.25% and 0.0006%? This is why the teacher's probabilities get softened first.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: soften, match, mix</h2>
+    <ol>
+      <li><b>Soften with a temperature.</b> Softmax turns a model's raw scores (logits) z into probabilities. <a href="https://arxiv.org/abs/1503.02531">Hinton, Vinyals and Dean (2015)</a> divide each score by a temperature T first, as Day 71 did for sampling: q = exp(z / T) ÷ Σ exp(z<sub>j</sub> / T). They “raise the temperature of the final softmax until the cumbersome model produces a suitably soft set of targets”, and train the student at the same T. In their MNIST tests the best temperature depended on the student's size: students with 300 or more units per layer did about equally well at any temperature above 8, while one cut to 30 units did best between 2.5 and 4.</li>
+      <li><b>Average the ensemble.</b> For an ensemble, the soft target can be “an arithmetic or geometric mean” of the members' predictions.</li>
+      <li><b>Match, and mix in the truth.</b> The student's loss is cross-entropy against the soft targets (the same as minimising the KL divergence to them, up to a constant; <a href="0045-the-penalty-that-kept-the-reward-honest.html">guide 45</a>), plus ordinary cross-entropy with the true labels at T = 1, with a much lower weight, which they found generally worked best. Because soft-target gradients shrink as 1/T², they multiply that term by T² so changing T keeps the balance.</li>
+      <li><b>Why it helps.</b> Soft targets with high entropy “provide much more information per training case than hard targets and much less variance in the gradient between training cases”, so the student can learn from less data.</li>
+      <li><b>The evidence.</b> On MNIST digits, a small net scored 146 test errors alone and 74 when trained also to match a big net's soft targets at T = 20; the big net had 67. With every 3 removed from the transfer set (the examples the student learns from), the student still got 98.6% of test 3s right once one bias value was corrected. In speech, a single model distilled from an ensemble of ten reached 60.8% frame accuracy against the ensemble's 61.1% and a baseline's 58.9%: “More than 80% of the improvement” carried over.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> Hinton et al.'s Table 5: the same 85M-parameter speech model, trained on all the data or on 3% of it (about 20M examples). Soft targets came from a model trained on all of it.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Training</th><th>Test frame accuracy</th></tr></thead>
+        <tbody>
+          <tr><td>Hard labels, 100% of data</td><td class="num">58.9%</td></tr>
+          <tr><td>Hard labels, 3% of data</td><td class="num">44.5%, overfitting, stopped early</td></tr>
+          <tr><td>Soft targets, 3% of data</td><td class="num">57.0%, no early stopping needed</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>An illustration, with our own numbers.</b> Teacher logits for one image: BMW 10, garbage truck 4, carrot −2. At T = 1 the probabilities are 99.75%, 0.25% and 0.0006%: the wrong answers barely register. At T = 4 they are 78.6%, 17.5% and 3.9%: the same order, but now large enough for the loss to feel.</p>
+    <p><b>Where the premise outruns the evidence.</b> For text, training on a teacher's output tokens isn't wasted. <a href="https://arxiv.org/abs/1606.07947">Kim and Rush (2016)</a> trained an 84M-parameter translation student on its teacher's generated translations (sequence-level distillation): 18.9 BLEU with greedy decoding, against 15.4 matching the teacher's per-word probabilities and 14.7 on the human data alone. Its 221M teacher scored 17.7. <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a>'s small models were trained by SFT on 800,000 samples R1 generated: the 32B student scored 72.6% on AIME 2024 (a US maths competition for school students, now a standard reasoning test), against 47.0% for the same base model trained with large-scale RL. A teacher's text can beat the original labels; its probabilities add more on top where you can get them.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How do you pick the temperature?</p><p>Tune it on held-out data. In one MNIST comparison by Hinton et al., students with 300 or more units per layer did about equally well at any temperature above 8, while one cut to 30 units did best between 2.5 and 4. That single run hints that a much smaller student may want a lower temperature; it isn't a rule.</p></div>
+      <div class="fu" id="fu-2"><p class="q">The teacher is a closed API that returns only text. Is distillation off the table?</p><p>No: train on its generated outputs, sequence-level distillation. Kim and Rush's translation student gained 4.2 BLEU over training on human data alone, and DeepSeek-R1's small models were made by fine-tuning on 800,000 R1-generated samples, with no probabilities used.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why multiply the soft-target loss by T squared?</p><p>Hinton et al. note that gradients from soft targets scale as 1/T². Multiplying by T² keeps the soft and hard-label terms in roughly the same balance whenever you change the temperature, so you can tune T without retuning the weights.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What does a soft target carry that a hard target doesn't?</summary><p>The teacher's probabilities on the wrong answers: which mistakes are near misses and which are absurd, like a BMW being far likelier mistaken for a garbage truck than for a carrot. That pattern reflects how the teacher generalises.</p></details>
+      <details class="cy" id="cy-2"><summary>In Hinton et al.'s speech test with 3% of the data, how did hard labels compare with soft targets?</summary><p>Hard labels overfitted and peaked at 44.5% test frame accuracy with early stopping; soft targets reached 57.0% without it, against 58.9% for hard labels on all the data.</p></details>
+      <details class="cy" id="cy-3"><summary>Is training a student on a teacher's generated text a waste?</summary><p>No. In Kim and Rush's translation study it beat matching per-word probabilities (18.9 against 15.4 BLEU), and DeepSeek-R1's distilled 32B model reached 72.6% on AIME 2024 from SFT on 800,000 R1 samples alone.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>Logits</dt><dd>A model's raw scores for each answer, before softmax turns them into probabilities.</dd>
+      <dt>Transfer set</dt><dd>The examples the student trains on while matching the teacher.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/1503.02531">Distilling the Knowledge in a Neural Network</a> (Hinton, Vinyals and Dean, 2015): sections 2, 3, 4 and 6.</li>
+      <li><a href="https://arxiv.org/abs/1606.07947">Sequence-Level Knowledge Distillation</a> (Kim and Rush, 2016): Table 1.</li>
+      <li><a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a> (DeepSeek-AI, 2025): the distilled models and appendix F.1, distillation against RL.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-21c">AI Interview Prep, Advanced NLP Interview Questions #13</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

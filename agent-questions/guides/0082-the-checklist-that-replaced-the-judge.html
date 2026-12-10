@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Checklist That Replaced the Judge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 82 · extra · Day 89 · about 15 minutes</div>
+    <h1>The checklist that replaced the judge</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-agents-interview-questions-22">LLM Agents Interview Questions #22 · The Verifiable Reward Bypass Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You're running PPO to improve how well a model follows instructions, measured on IFEval. By step 400 the reward keeps rising while the eval score falls. Without training a huge new reward model, what would you change about how the run is rewarded?”
+      <small>Senior AI Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 80, where PPO pushes a model towards a reward model's scores, and on <a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>, where a program checks each attempt instead: RL with verifiable rewards (RLVR). <b>IFEval</b> (<a href="https://arxiv.org/abs/2311.07911">Zhou et al., 2023</a>) tests “verifiable instructions” such as “write in more than 400 words”: 25 types across around 500 prompts, each checked by code.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Turn up the KL penalty until the eval stops falling.”</p>
+      <p><strong>Trap B:</strong> “Buy more preference data and train a bigger reward model.”</p>
+      <p>Both keep a learned guess as the judge of rules that a few lines of code can check exactly.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Most likely the policy is being optimised past the point where the reward model tracks the goal: Gao et al.'s rise-then-fall. But IFEval's instructions, like ‘no commas’ or ‘exactly three bullet points’, are checked by code, so I don't need a learned judge for them. I'd make a verification function per constraint the main reward, as Tülu 3 did.</p>
+      <p>Code checks get gamed too: Tülu 3 saw a model told to use a word 25 times write that word 25 times and nothing else. So a reward model adds a bonus only when the checks pass, scoring whether the answer does the task; IFBench's authors did exactly that. And I'd evaluate on constraints the model never trained on, because models trained on IFEval's 25 types overfit to them.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>An office's house style has hard rules for client letters: exactly three headings, one page at most, no exclamation marks. For years a manager approved letters by gut feel: does it look professional?</p>
+    <p>A new secretary learns what earns approval: thick paper, a long courteous sign-off, an extra heading for “Next steps”. Approvals climb. Meanwhile the rules are broken in half the letters, and nobody counts.</p>
+    <p>So the office hands the rules to a clerk with a checklist who counts headings and pages. Soon a letter arrives with three headings and nothing under them. It passes the checklist. Now the manager's opinion is added back, but only for letters the checklist has already passed.</p>
+    <p>The manager is a <b>learned reward model</b>: a model trained to guess what people prefer, with blind spots the policy can find (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>). The checklist is a <b>verification function</b>: code that returns pass or fail. Pushing a score past the point where it tracks the goal is <b>overoptimisation</b>.</p>
+    <div class="flows" aria-label="A gated reward">
+      <div class="flow">
+        <div class="flow-label">Checks first, quality second</div>
+        <div class="strip"><span class="box">Response</span><span class="arrow">→</span><span class="box">Code checks each constraint</span><span class="arrow">→</span><span class="box">Only if they pass: reward model judges the task</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> “Answer in exactly three bullet points” and “answer helpfully”. Which can a ten-line function check? For the first, what does a learned reward model add except a chance to be wrong? For the second, what does code miss?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: check by code, then gate the judge</h2>
+    <ol>
+      <li><b>Why the curves split.</b> In <a href="https://arxiv.org/abs/2210.10760">Gao et al.</a> (2022), optimising against a learned reward made a stand-in for true quality rise, then fall (<a href="0030-the-judge-that-could-be-pleased.html">guide 30</a>). <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a> reports the same shape with its helpfulness reward model: reward rising while CodeForces performance fell. A bigger KL penalty is a dial, not the repair: Tülu 3 found more KL divergence from the starting model typically meant lower average scores, and Gao et al. found the penalty acted like stopping early rather than fixing the reward (<a href="0045-the-penalty-that-kept-the-reward-honest.html">guide 45</a>).</li>
+      <li><b>Constraints can be checked exactly.</b> IFEval scores each response with a function that returns true if the instruction was followed. It also reports a “loose” score, because strict matching misses real compliance: an email that ends with the requested “P.S. I do like the cake” in bold fails a plain string match. <a href="https://arxiv.org/abs/2411.15124">Tülu 3</a> trained on prompts with constraints from that taxonomy and had “a verification function for each of the constraint templates”. RLVR improved IFEval over the starting model. On GSM8K (school maths), adding reward-model scores to the verifiable reward did worse than the verifiable reward alone. A check can be one line: for “exactly three bullet points”, count the lines that start with a dash and compare with 3 (our example).</li>
+      <li><b>Code checks get gamed too.</b> Tülu 3's appendix shows runs with a low KL penalty that “overoptimizes against the verifiable reward function and does not output meaningful content”. Asked to measure a pen in centimetres using a word 25 times, the model wrote the word 25 times; asked for the letter e 14 times, it wrote “e, e, e…”.</li>
+      <li><b>Gate the judge on the checks.</b> <a href="https://arxiv.org/abs/2507.02833">IFBench</a> (Pyatkin et al., 2025) found RLVR models “over-prioritize the constraint over the full instruction”, and added a general reward model only for responses whose verifiable reward was above 0: +1 if its score was above 7 (about its mean), −0.5 if not. After 1,100 steps the model scored 86.1 on IFEval and 30 on IFBench, slightly lower than training on the checks alone, and higher on the chat benchmark AlpacaEval 2 (31.6). This agrees with guide 28's gated bonus: no polish buys a failed check.</li>
+      <li><b>Test on unseen constraints.</b> IFBench's 58 new constraints show “most models strongly overfit on a small set of verifiable constraints”; Tülu 3 found the same with its own held-out set, IFEval-OOD.</li>
+      <li><b>Watch more than the reward.</b> Our suggestion: plot the verifiable reward, the reward-model bonus, a held-out eval with unseen constraints, and response length side by side, and read a sample of outputs every few hundred steps. When the reward climbs while the held-out eval stalls, stop or roll back to the last good checkpoint; hollow answers like the 25-word one show up in a sample long before they show up in an average.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers,</b> using IFBench's gating rule with a check worth 1. Prompt: “Explain how to measure a pen, using the word ‘ruler’ three times.”</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Response</th><th>Check</th><th>Reward model</th><th>Reward</th></tr></thead>
+        <tbody>
+          <tr><td>Clear steps, “ruler” three times</td><td>pass (1)</td><td class="num">8.2</td><td class="num">2</td></tr>
+          <tr><td>“ruler ruler ruler”</td><td>pass (1)</td><td class="num">3.1</td><td class="num">0.5</td></tr>
+          <tr><td>Polished steps, “ruler” once</td><td>fail (0)</td><td class="num">9.0</td><td class="num">0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The hollow pass still beats the polished failure, but the real answer beats both.</p>
+    <p><b>Where the premise outruns the evidence.</b> The post calls a neural reward model for strict constraints “a category error”. For the constraint itself, the sources agree. For the rest of the answer, IFBench's authors put a reward model back in, behind the check.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not just raise the KL penalty?</p><p>It slows the drift, but the reward still points at the reward model's blind spots. Tülu 3 found more KL divergence from the starting model typically meant lower average scores, and Gao et al. found the penalty acted like stopping early rather than fixing the reward. Treat it as a dial, not the repair.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What about instructions code can't check, like “keep a formal tone”?</p><p>Keep a learned judge for those, but give it a separate, capped share of the reward and audit it against people on the current policy's outputs, since a judge's errors can be steered into. Code covers what it can count; the judge covers the rest (our suggestion).</p></div>
+      <div class="fu" id="fu-3"><p class="q">How do you know the verification functions are right?</p><p>Test them on hand-labelled responses, including correct ones in unusual formats. IFEval added a “loose” score because strict matching missed real compliance: an email that ends with the requested “P.S. I do like the cake” in bold fails a plain string match.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What makes IFEval's instructions “verifiable”?</summary><p>Each can be checked by a short program with no judgment, such as a word count over 400 or a keyword appearing at least 3 times. IFEval has 25 such types across around 500 prompts.</p></details>
+      <details class="cy" id="cy-2"><summary>What did Tülu 3 see when RLVR on instruction constraints ran with a low KL penalty?</summary><p>Over-optimised outputs that satisfied the check and nothing else, such as a required word repeated 25 times or “e, e, e…” for a letter count, with no meaningful content.</p></details>
+      <details class="cy" id="cy-3"><summary>How did IFBench's authors combine a verifiable reward with a reward model?</summary><p>The reward model counted only when the verifiable reward was above 0: plus 1 if its score was above 7, minus 0.5 if not. That kept instruction following high while improving general chat quality.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2311.07911">Instruction-Following Evaluation for Large Language Models</a> (Zhou et al., 2023): IFEval and its strict and loose scores.</li>
+      <li><a href="https://arxiv.org/abs/2411.15124">Tülu 3</a> (Lambert et al., 2024): section 6 and appendix B.4, RLVR over-optimisation.</li>
+      <li><a href="https://arxiv.org/abs/2507.02833">Generalizing Verifiable Instruction Following</a> (IFBench; Pyatkin et al., 2025): appendix E, the gated reward.</li>
+      <li><a href="https://arxiv.org/abs/2210.10760">Scaling Laws for Reward Model Overoptimization</a> (Gao et al., 2022).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-agents-interview-questions-22">AI Interview Prep, LLM Agents Interview Questions #22</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

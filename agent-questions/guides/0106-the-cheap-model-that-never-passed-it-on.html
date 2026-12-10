@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Cheap Model That Never Passed It On</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 106 · extra · Day 138 · about 15 minutes</div>
+    <h1>The cheap model that never passed it on</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-4f0">Advanced NLP Interview Questions #24 · The Confidence Calibration Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Inference is costing us too much. The plan is a FrugalGPT-style cascade: every query goes to Llama-7B first, and only the hard ones go on to GPT-4. Once it's in production, what engineering problem will make it unreliable?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 136, “Cutting latency and cost: semantic caching, model routing, streaming”, where a <b>router</b> picks a model before any answer is written, and on <a href="0105-the-thinking-that-outlasted-the-user.html">guide 105</a>, which escalated from low to high effort when a check failed. A <b>cascade</b> works the same way across models: the cheap model answers first, and the query goes on to the expensive one only if that answer isn't good enough.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The routing logic. Train a classifier that spots hard queries.”</p>
+      <p><strong>Trap B:</strong> “Ask Llama-7B whether it's confident, and escalate when it says no.”</p>
+      <p>Trap A solves the router's problem, not the cascade's. Trap B trusts the cheap model to judge itself, and small models rate themselves too highly. The weak point is the decision to accept an answer.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The cascade is only as good as its decision to accept the cheap answer. If that rests on the cheap model's own confidence, and the model is overconfident, it almost never escalates: costs drop, and wrong answers go out looking certain. Neural networks are often overconfident, post-training made GPT-4's calibration worse, and models stating their confidence cluster at 80 to 100%.</p>
+      <p>So the hard part is a calibrated accept signal. Options: the cheap model's probability, recalibrated on labelled data; a small scorer trained on query and answer, as FrugalGPT did; or agreement among several sampled answers. Then I'd set the threshold on labelled real traffic for a target error among accepted answers, watch the escalation rate, and spot-check accepted answers, because traffic drifts.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A bank lets a junior loan officer decide the routine applications and refer the hard ones to a senior underwriter. It's a fine plan: the senior is expensive and most cases are routine. But it works only if the junior knows when a case is beyond them.</p>
+    <p>A junior who is sure of everything refers almost nothing. The manager sees costs fall and is pleased. A year later the loans the junior was “certain” about start to go bad. Nothing was wrong with the referral form. What was missing was any check of the junior's sureness against what actually happened: of the loans they were very sure about, how many were repaid?</p>
+    <p>That check is <b>calibration</b>: confidence matching accuracy, so that answers given at 90% confidence are right 90% of the time (<a href="0103-the-wrong-answer-that-never-hedged.html">guide 103</a> met it with hedge words). A model that says 90% and is right 70% of the time is <b>overconfident</b>. <b>Escalation</b> is passing a query to the bigger model. <b>Coverage</b> is the share of queries the cheap model is allowed to keep.</p>
+    <div class="think"><b>Think about it.</b> The cheap model gives 200 answers at a stated 90% confidence, and 150 are right. Is it calibrated? It's right 75% of the time, 15 points below what it claims. If the cascade accepts every answer above 85%, what is it shipping? A quarter of those answers wrong, with no escalation.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: calibration first, then the cascade</h2>
+    <p><b>Calibration, from the start.</b></p>
+    <ol>
+      <li><b>The definition.</b> <a href="https://arxiv.org/abs/1706.04599">Guo et al.</a> (ICML 2017): “given 100 predictions, each with confidence of 0.8, we expect that 80 should be correctly classified.” They found “modern neural networks, unlike those from a decade ago, are poorly calibrated”.</li>
+      <li><b>How to measure it.</b> Group answers into bins by confidence (say 0.9 to 1.0, 0.7 to 0.9). In each bin, compare the average confidence with the share actually right. A chart of the two is a <b>reliability diagram</b>. <b>Expected calibration error</b> (ECE) is the average gap, weighted by how many answers fall in each bin.</li>
+      <li><b>Language models drift from it.</b> In the <a href="https://arxiv.org/abs/2303.08774">GPT-4 Technical Report</a>, ECE on an MMLU subset was 0.007 before post-training and 0.074 after (<a href="0103-the-wrong-answer-that-never-hedged.html">guide 103</a>). Asked to state their confidence, models are worse: <a href="https://arxiv.org/abs/2306.13063">Xiong et al.</a> found the values “predominantly fall within the 80% to 100% range”. And <a href="https://arxiv.org/abs/2207.05221">Kadavath et al.</a> (2022) found “larger models are well-calibrated” on multiple-choice and true/false questions in the right format; that was the large ones, not a 7B.</li>
+      <li><b>A cheap repair.</b> Guo et al.'s temperature scaling, “a single-parameter variant of Platt Scaling”, is “surprisingly effective at calibrating predictions”: learn one number on held-out data that softens overconfident probabilities. It fixes what a score means. A better score, one that separates right answers from wrong ones, needs one of the signals below (our reasoning).</li>
+    </ol>
+    <p><b>The cascade.</b></p>
+    <ol>
+      <li><b>FrugalGPT's design.</b> <a href="https://arxiv.org/abs/2305.05176">Chen, Zaharia and Zou</a> (2023) send a query down a list of models; a separate <b>scoring function</b> gives each answer a reliability score from the query and the answer, and the answer is returned “if the score is higher than a threshold”, else the next model is called. In their case study the scorer is a small DistilBERT model, trained to predict whether an answer is correct. They report matching GPT-4 “with up to 98% cost reduction”, on their datasets.</li>
+      <li><b>Agreement as the signal.</b> <a href="https://arxiv.org/abs/2310.03094">Yue et al.</a> (ICLR 2024) sample several answers from the weaker model, GPT-3.5-turbo, and escalate to GPT-4 when they disagree. On six reasoning benchmarks this gave performance comparable to GPT-4 alone at “only 40% of its cost”.</li>
+      <li><b>Or decide before answering.</b> A <b>router</b> picks one model before any of them answers. <a href="https://arxiv.org/abs/2406.18665">RouteLLM</a> (Ong et al., ICLR 2025) trains routers on human preference data; on public benchmarks it “can reduce costs by over 2 times without sacrificing response quality”.</li>
+      <li><b>Set the threshold on real, labelled traffic.</b> For each candidate threshold, measure coverage and the error rate among accepted answers, and take the lowest threshold that meets your error target. FrugalGPT chooses its thresholds by optimising quality under a cost budget.</li>
+      <li><b>Watch it in production.</b> Track the escalation rate, and grade a sample of accepted answers. Kadavath et al. found models “struggle with calibration” of whether they know an answer “on new tasks”, so a threshold set last month may not hold when traffic changes.</li>
+    </ol>
+    <p><b>Worked example, an illustration with my own numbers</b>: 1,000 labelled queries, the cheap model's own confidence, and GPT-4 at 30 times the cheap model's cost per query (Yue et al. give 30 times for output tokens).</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Confidence bin</th><th>Answers</th><th>Average confidence</th><th>Actually right</th><th>Gap</th></tr></thead>
+        <tbody>
+          <tr><td>0.9 to 1.0</td><td>600</td><td>0.95</td><td>0.80</td><td>0.15</td></tr>
+          <tr><td>0.7 to 0.9</td><td>300</td><td>0.80</td><td>0.60</td><td>0.20</td></tr>
+          <tr><td>Below 0.7</td><td>100</td><td>0.55</td><td>0.40</td><td>0.15</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>ECE = 0.6 × 0.15 + 0.3 × 0.20 + 0.1 × 0.15 = 0.165. With the threshold at 0.9, the cascade keeps 600 queries and escalates 400: cost 1 + 0.4 × 30 = 13 units per query against 30 for GPT-4 alone. But 20% of the kept answers are wrong, about 120 shipped at a stated 95%, and the dashboard shows only the saving. If the target is 5% error, no threshold on this score reaches it: even the top bin is 80% right. That's when you need a trained scorer or agreement among samples.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Router or cascade?</p><p>A router decides before any model answers, so no cheap call is wasted; RouteLLM cut costs by over 2 times in some settings on public benchmarks without losing quality. But it can't see the answer. A cascade sees it, at the price of a cheap call on every query and extra latency when it escalates.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you set the threshold?</p><p>On a labelled sample of real traffic: for each threshold, compute coverage (the share the cheap model keeps) and the error rate among kept answers, then pick the lowest threshold that meets the error target. Recheck it on fresh samples, because models are less calibrated on new kinds of task.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why not just ask the cheap model whether it's sure?</p><p>Stated confidence is overconfident: Xiong et al. found it mostly falls between 80% and 100% whatever the accuracy. Use a signal that can be checked against outcomes: a calibrated probability, a scorer trained on query and answer as in FrugalGPT, or agreement among several sampled answers as in Yue et al.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What makes a cheap-model-first cascade unreliable in production?</summary><p>The decision to accept the cheap answer. If the accept signal is overconfident, the cheap model rarely escalates, so costs fall while wrong answers go out marked as confident, and nothing on a cost dashboard shows it.</p></details>
+      <details class="cy" id="cy-2"><summary>A model states 90% confidence on 200 answers and 150 are right. Calibrated?</summary><p>No. It's right 75% of the time, 15 points below its stated confidence, so it's overconfident, and a threshold based on that number would accept too many wrong answers.</p></details>
+      <details class="cy" id="cy-3"><summary>Name three signals a cascade can use to accept or escalate.</summary><p>The cheap model's probability after calibration (for example temperature scaling on held-out data); a separate scorer trained on query and answer, like FrugalGPT's DistilBERT; and agreement among several sampled answers, as in Yue et al.'s cascade.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>Cascade</dt><dd>Try the cheap model first; send the query on only if its answer isn't accepted.</dd>
+      <dt>Calibration</dt><dd>Confidence matching accuracy: answers at 90% confidence are right 90% of the time.</dd>
+      <dt>Expected calibration error (ECE)</dt><dd>The gap between confidence and accuracy per bin, averaged with each bin weighted by its size.</dd>
+      <dt>Coverage</dt><dd>The share of queries the cheap model is allowed to answer.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2305.05176">FrugalGPT</a> (Chen, Zaharia and Zou, 2023): Section 3, the cascade and its scoring function.</li>
+      <li><a href="https://arxiv.org/abs/1706.04599">On Calibration of Modern Neural Networks</a> (Guo et al., 2017): reliability diagrams, ECE, temperature scaling.</li>
+      <li><a href="https://arxiv.org/abs/2310.03094">LLM Cascades with Mixture of Thought Representations</a> (Yue et al., ICLR 2024): agreement as the escalation signal.</li>
+      <li><a href="https://arxiv.org/abs/2406.18665">RouteLLM</a> (Ong et al., ICLR 2025): routing before the answer.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-4f0">AI Interview Prep, Advanced NLP Interview Questions #24</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

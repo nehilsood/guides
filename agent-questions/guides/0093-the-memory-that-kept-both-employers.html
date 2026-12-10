@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Memory That Kept Both Employers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 93 · extra · Day 113 · about 10 minutes</div>
+    <h1>The memory that kept both employers</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-43">AI Agent Engineering Interview #43 · The Memory Reconciliation Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Three months after a user moved from Acme to Globex, your assistant still greets them as an Acme employee. Its memory pipeline pulls facts out of each chat and only ever adds them. What would you add to that pipeline, and what makes deciding each stored fact's fate risky?”
+      <small>Senior AI Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 108's vector search and on <a href="0092-the-diary-that-never-drew-a-conclusion.html">guide 92</a>'s memory stream. Here memory holds facts about a user, pulled from each chat by a model: <b>extraction</b>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Run a nightly job that rebuilds each user's profile from all their past chats.”</p>
+      <p><strong>Trap B:</strong> “When two memories disagree, trust the newer one.”</p>
+      <p>Trap A moves the decision, it doesn't make it: the rebuild still has to judge which mentions conflict, over a history that only grows (our reasoning). Trap B forgets that “I used to work at Acme”, said yesterday, is an old fact.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd make the write step compare before it stores. When ‘started at Globex’ arrives, find the stored facts it might touch and decide: new fact, change, contradiction, or nothing new. Mem0 does this with its four operations, fetching the 10 most similar memories for the model to judge.</p>
+      <p>The risk is that each wrong ruling is silent. The model can only rule on what search showed it, and ‘data analyst at Acme’ may not be among the 10, so the old job lives on. A wrong delete loses history for good; a wrong ‘nothing new’ swallows a real move. So routine updates shouldn't erase: Zep closes the old fact with an end date instead. I'd log each ruling with its source message, test on labelled cases such as someone else's news, and keep true erasure for explicit ‘forget this’ requests.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A village post office keeps one card per resident with their address. When Mrs Patel moves, three different clerks might handle it.</p>
+    <p>The first clerk files a new card behind the old one; the sorter uses whichever comes to hand. The second crosses out the old address, which works until the tax office asks where she lived in June, or the “move” turns out to be her son's. The third writes on the card: “12 Mill Lane until 11 September; from 21 September, 4 Station Road”, and dates the entry.</p>
+    <p>The third clerk does <b>reconciliation</b>: comparing a new fact with the file and deciding what changes. Dating both when a fact was true and when the file learned it makes the record <b>bi-temporal</b>. Marking a fact as ended, without erasing it, is <b>invalidation</b>.</p>
+    <div class="flows" aria-label="Append-only memory compared with reconciled memory">
+      <div class="flow">
+        <div class="flow-label">Append only</div>
+        <div class="strip"><span class="box">New fact</span><span class="arrow">→</span><span class="box">Stored beside the old one</span><span class="arrow">→</span><span class="box">Both retrieved, model guesses</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Reconciled on write</div>
+        <div class="strip"><span class="box">New fact</span><span class="arrow">→</span><span class="box">Compare with similar memories</span><span class="arrow">→</span><span class="box">Old fact dated as ended</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The stored fact reads “User is a data analyst at Acme.” The new message says “Started at Globex on Monday!” Will a similarity search for the new message return the old fact? Maybe not: no shared company or job title. Then the model deciding what to do never sees it, and adds.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: the write path, and where it fails</h2>
+    <ol>
+      <li><b>Name the ability.</b> <a href="https://arxiv.org/abs/2410.10813">LongMemEval</a> (Wu et al., ICLR 2025) tests it as “knowledge updates”: recognising changes in the user's information over time.</li>
+      <li><b>Reconcile on write.</b> In <a href="https://arxiv.org/abs/2504.19413">Mem0</a> (Chhikara et al., 2025), a model extracts candidate facts from each new exchange, given a conversation summary and the last 10 messages. For each, the 10 most similar stored memories are fetched, and the model, through a tool call, picks ADD (nothing equivalent exists), UPDATE (add detail to an existing memory), DELETE (remove a contradicted one) or NOOP (no change). (GPT-4o-mini in their runs.)</li>
+      <li><b>Expect silent failures</b> (our reasoning, from that design). ADD when it should update: the old fact wasn't among the 10 fetched, so the duplicate lives on. UPDATE when it should add: a second true fact, such as a weekend job, gets overwritten. DELETE on the wrong subject: “my sister just left Acme” removes the user's own job. NOOP on a real change: “moved to the platform team” looks already known. None of these raises an error.</li>
+      <li><b>Invalidate, don't erase.</b> <a href="https://arxiv.org/abs/2501.13956">Zep</a> (Rasmussen et al., 2025) stores four timestamps per fact: when the system created and expired it, and when it was valid and invalid in the world. A model compares each new fact with related ones; on a contradiction that overlaps in time, the old fact's end date is set to the new one's start date. Mem0's graph version likewise marks a relation invalid “rather than physically removing” it, “to enable temporal reasoning”; plain Mem0's DELETE removes.</li>
+      <li><b>Keep an audit trail</b> (our design): log each operation with its source message, so a bad change can be found and reversed.</li>
+    </ol>
+    <p><b>An illustration, with our own dates.</b> Three messages, then two questions on 10 December:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Message</th><th>Reconciled store</th></tr></thead>
+        <tbody>
+          <tr><td>2 Mar: “Just started at Acme as a data analyst.”</td><td>Works at Acme, valid from 2 Mar</td></tr>
+          <tr><td>14 Jun: “My sister got a job at Acme too!”</td><td>Sister works at Acme (the user's job untouched)</td></tr>
+          <tr><td>14 Sep: “Friday was my last day at Acme. Globex from the 21st.”</td><td>Acme valid until 11 Sep; works at Globex from 21 Sep</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Memory design</th><th>“Where do I work?”</th><th>“Where did I work in June?”</th></tr></thead>
+        <tbody>
+          <tr><td>Append only</td><td>Acme or Globex, a coin toss</td><td>Acme or Globex</td></tr>
+          <tr><td>Delete the old fact</td><td>Globex</td><td>Unknown</td></tr>
+          <tr><td>Invalidate with dates</td><td>Globex</td><td>Acme</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Where the premise outruns the evidence.</b> Neither paper reports how often each operation goes wrong; the failure list is our reasoning. Each ran its own benchmark comparisons, so this guide doesn't lean on their scores.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not just let the newest memory win when two disagree?</p><p>A later message isn't always a later fact: “I used to work at Acme”, said today, describes the past. Zep favours newer information only after a model has judged the two facts contradictory and overlapping in time, and then it records the end date rather than discarding the old fact.</p></div>
+      <div class="fu" id="fu-2"><p class="q">The user says “forget where I work”. Invalidate or delete?</p><p>Delete. Invalidation records that a fact stopped being true; a request to forget asks for the fact to be gone, from every store and from any conclusion built on it (our reasoning). Keep the two paths separate: routine updates close facts with an end date, and only an explicit request erases.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How would you test the reconciliation step?</p><p>Build labelled cases: stored memories, a new message and the right operation. Include the traps: someone else's news, past tense, a hypothetical, a second fact that's also true. Score each operation separately, then check end to end with questions like LongMemEval's knowledge-update type (our test design).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why does an append-only memory keep naming a user's former employer?</summary><p>Both the old and the new job are stored, both match “where do I work?”, and nothing marks the old one as ended, so the model picks one of them.</p></details>
+      <details class="cy" id="cy-2"><summary>In Mem0's write step, what does the model see when it chooses add, update, delete or no change, and why does that matter?</summary><p>The candidate fact and the 10 most similar stored memories. If the old fact is worded differently and isn't among them, the model adds, and the outdated duplicate survives.</p></details>
+      <details class="cy" id="cy-3"><summary>What does Zep store on each fact, and what happens when a new fact contradicts an old one?</summary><p>Four timestamps: when the system created and expired the fact, and when it became and stopped being true in the world. On an overlapping contradiction, the old fact's end date is set to the new fact's start date; it is kept, not erased.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2504.19413">Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory</a> (Chhikara et al., 2025): section 2.1, the update phase.</li>
+      <li><a href="https://arxiv.org/abs/2501.13956">Zep: A Temporal Knowledge Graph Architecture for Agent Memory</a> (Rasmussen et al., 2025): section 2.2.3, edge invalidation.</li>
+      <li><a href="https://arxiv.org/abs/2410.10813">LongMemEval</a> (Wu et al., ICLR 2025): the five memory abilities, knowledge updates among them.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-43">AI Interview Prep, AI Agent Engineering Interview #43</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

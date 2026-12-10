@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Twin That Decoded Faster</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 78 · extra · Day 83 · about 15 minutes</div>
+    <h1>The twin that decoded faster</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-15-the">LLM System Design Interview #15 · The FLOPs Fallacy</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Two 70B models are going head to head in an A/B test. One uses standard multi-head attention, the other grouped-query attention. A colleague expects them to serve at the same speed, since each does the same arithmetic per token and holds the same number of weights. Do you agree?”
+      <small>Senior AI Engineer interview, Meta</small>
+    </div>
+    <p>This builds on Day 73: prefill reads the prompt in one parallel pass, decode then writes one token per step, and the KV cache keeps every earlier token's keys and values so they aren't worked out again. Day 73 also met grouped-query attention in one line. Here it gets the full treatment. An <b>attention head</b> is one of several parallel attention calculations in a layer, each with its own queries, keys and values (Day 57). <b>FLOPs</b> count arithmetic operations; <b>memory bandwidth</b> is how fast data moves from GPU memory to the cores (<a href="0041-the-step-that-waited-for-memory.html">guide 41</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Same FLOPs, same parameters, so same speed.”</p>
+      <p><strong>Trap B:</strong> “Grouped-query attention is always faster, everywhere.”</p>
+      <p>Both skip the useful question: in which phase, and is that phase waiting on arithmetic or on memory?</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Only in part. FLOPs set the speed when the chip is busy doing arithmetic, as in prefill. Decode is different: each step reads all the weights plus every request's KV cache from memory, and that reading sets the pace.</p>
+      <p>Both models do the same arithmetic, because each query head still scores every earlier token. But multi-head attention keeps its own key and value head for each query head: 64 per layer in a Llama-3-70B shape. Grouped-query keeps 8, so its cache is an eighth of the size. With one short request the weights dominate and the two run close. With big batches or long contexts the cache dominates: multi-head attention is several times slower per step and fits fewer requests. Shazeer measured it: same parameters, same training speed, decoding about 12 times faster with one shared key-value head instead of eight.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A hospital runs a ward round every morning with 64 doctors. Each doctor has a personal copy of every patient's notes, and all the copies live in the records office downstairs. Before each round a porter wheels them up on trolleys.</p>
+    <p>A second hospital gives each team of 8 doctors one shared copy: 8 copies, not 64. Every doctor still reads every patient's notes and thinks just as hard. Only the porter's load changes, to an eighth of the paper.</p>
+    <p>With four patients the trolleys are light either way, and both rounds finish together. With four hundred patients and thick files, the first hospital is still waiting for trolleys while the second is done.</p>
+    <p>The doctors are <b>query heads</b>, the notes are the cached <b>keys and values</b>, the porter is memory bandwidth, and the thinking is the FLOPs. <b>Multi-head attention (MHA)</b> gives every query head its own key and value head. <b>Grouped-query attention (GQA)</b> lets a group of query heads share one. <b>Multi-query attention (MQA)</b> is the extreme: one key and value head for all.</p>
+    <div class="flows" aria-label="Multi-head compared with grouped-query attention">
+      <div class="flow">
+        <div class="flow-label">MHA, per layer</div>
+        <div class="strip"><span class="box">64 query heads</span><span class="arrow">→</span><span class="box">64 key and value heads cached</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">GQA, per layer</div>
+        <div class="strip"><span class="box">64 query heads, in 8 groups</span><span class="arrow">→</span><span class="box">8 key and value heads cached</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> In one decode step, the weights are read once however many requests share the step. What grows when you add requests, or when each conversation gets longer? Only the cache. So the gap between the two models should widen with batch size and context length (our reasoning, tested below).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: same arithmetic, different bytes</h2>
+    <ol>
+      <li><b>The arithmetic matches.</b> GQA keeps all the query heads, so every query still scores every cached key: attention does the same multiplies. Only the key and value projections shrink, a small share of the total (our reasoning).</li>
+      <li><b>Decode waits on bytes.</b> <a href="https://arxiv.org/abs/1911.02150">Shazeer (2019)</a> found incremental decoding “limited by the memory bandwidth necessary to reload the large ‘keys’ and ‘values’ tensors”. The <a href="https://arxiv.org/abs/2305.13245">GQA paper</a> (Ainslie et al., 2023) names the overhead of “loading decoder weights and all attention keys and values at every decoding step”.</li>
+      <li><b>Count the cache.</b> Per token: 2 (key and value) × layers × KV heads × head size × bytes per number (<a href="0031-the-cache-that-ate-the-batch.html">guide 31</a>). <a href="https://arxiv.org/abs/2407.21783">Llama 3</a>'s Table 3 gives its 70B 80 layers, width 8,192, 64 attention heads and 8 key/value heads, so head size 128. At 2 bytes: 2 × 80 × 8 × 128 × 2 = 327,680 bytes (320 KiB) a token. The same shape with 64 KV heads: 2.5 MiB, eight times more (our arithmetic).</li>
+      <li><b>“Same parameters” is arranged.</b> Fewer KV heads means smaller key and value weight matrices. In <a href="https://arxiv.org/abs/2307.09288">Llama 2</a>'s 30B ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>), the GQA model's feed-forward layers were widened 1.3 times “to keep a similar overall parameter count”. Shazeer widened his from 4,096 to 5,440 so every variant had 211 million parameters.</li>
+      <li><b>Measured: same size, different decode.</b> Shazeer, English-to-German translation on one TPUv2: a training step took 433 ms with 8 key-value heads and 425 ms with one shared head (multi-query). The encoder, which reads its input in parallel like prefill, went from 1.7 to 1.5 µs a token. The decoder, on a batch of 1,024 sequences, went from 46 to 3.8 µs a token, about 12 times faster.</li>
+      <li><b>Measured at scale.</b> The GQA paper (T5-XXL on TPUv4): 1.51 s per sample with MHA, 0.28 s with 8 groups, 0.24 s with MQA, at average scores of 47.2, 47.1 and 46.6. Llama 2's 30B variants on 8 A100s showed “similar latency on smaller batches” but higher throughput at large ones; MHA ran out of memory at a batch of 128 with 2k-token contexts, where GQA ran.</li>
+      <li><b>Why 8 groups and not 1.</b> The GQA paper says multi-query attention (<a href="0031-the-cache-that-ate-the-batch.html">guide 31</a> met it) “can lead to quality degradation and training instability”. Llama 2 adds a serving reason: split across 8 GPUs, a single key-value head can't be divided, so it is copied to every GPU, making its cache as large as 8-group GQA's, unless you split by batch instead, which complicates serving. Llama 2 chose GQA for its 34B and 70B models.</li>
+      <li><b>Converting an existing model.</b> The GQA paper builds each group's key and value head by averaging (mean-pooling) the original heads in that group, then continues pre-training for 5% of the original compute. GQA scored reasonably even before that extra training; MQA needed it.</li>
+    </ol>
+    <p><b>An illustration, with our own arithmetic.</b> The Llama-3-70B shape, 16-bit numbers, so about 140 GB of weights. Each decode step reads the weights plus every request's cache. Every 4,096-token request holds 1.34 GB with GQA, 10.7 GB with MHA.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Load</th><th>Bytes per step, GQA</th><th>Bytes per step, MHA</th><th>MHA slower by</th></tr></thead>
+        <tbody>
+          <tr><td>1 request, 4,096 tokens</td><td class="num">141 GB</td><td class="num">151 GB</td><td class="num">1.07×</td></tr>
+          <tr><td>32 requests, 4,096 tokens each</td><td class="num">183 GB</td><td class="num">484 GB</td><td class="num">2.6×</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If decode runs at the speed memory allows, step time follows these bytes. On eight 80 GB GPUs, about 500 GB is left after the weights: room for about 46 such requests with MHA, 372 with GQA.</p>
+    <p><b>Where the premise outruns the evidence.</b> Prefill really is close: long prompts keep the chip busy with arithmetic (guide 41), and the GQA paper skipped encoder layers because there “memory bandwidth is therefore generally not the primary bottleneck”. So time to first token barely moves; time per output token and requests per GPU do. And an A/B test also measures quality, which Llama 2 found “comparable” for GQA on most tasks, not identical.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not go all the way to one key and value head?</p><p>Quality and splitting. The GQA paper says multi-query attention “can lead to quality degradation and training instability”. And Llama 2 notes that across 8 GPUs a single head can't be divided, so its cache gets copied to every GPU, which makes it as large as 8-group GQA, unless you split by batch, which complicates serving. Llama 2 chose GQA for its 34B and 70B models.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Can you convert an existing multi-head model instead of training a new one?</p><p>Yes, by uptraining. The GQA paper averages (mean-pools) the key and value heads within each group, then continues pre-training for 5% of the original compute. GQA scored reasonably even before that extra training; MQA needed it.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Will GQA cut time to first token?</p><p>Barely. Time to first token is set by prefill, which reads a whole prompt at once and is limited by arithmetic, and GQA leaves the arithmetic almost unchanged. Its gains show in decode, where every step reloads the KV cache, and in how many requests fit in memory.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How can two models with the same FLOPs per token decode at different speeds?</summary><p>Decode steps wait on memory, not arithmetic: each step reads all the weights plus every request's KV cache. A model whose cache is several times larger reads several times more bytes for the same arithmetic.</p></details>
+      <details class="cy" id="cy-2"><summary>In a Llama-3-70B shape (80 layers, head size 128, 16-bit numbers), how big is the KV cache per token with 8 key/value heads, and with 64?</summary><p>2 × 80 × 8 × 128 × 2 = 327,680 bytes (320 KiB) with 8 heads; eight times that, 2.5 MiB, with 64.</p></details>
+      <details class="cy" id="cy-3"><summary>In Shazeer's 2019 translation experiment, what changed when keys and values were shared, and what didn't?</summary><p>Both models had 211 million parameters, and a training step took almost the same time (433 against 425 ms). The parallel encoder barely changed (1.7 to 1.5 µs a token), while decoding went from 46 to 3.8 µs a token.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/1911.02150">Fast Transformer Decoding: One Write-Head is All You Need</a> (Shazeer, 2019): the memory-to-arithmetic ratio and Table 2's timings.</li>
+      <li><a href="https://arxiv.org/abs/2305.13245">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</a> (Ainslie et al., 2023): Table 1 and uptraining.</li>
+      <li><a href="https://arxiv.org/abs/2307.09288">Llama 2</a> (Touvron et al., 2023): appendix A.2.1, the 30B attention ablation and Figure 24.</li>
+      <li><a href="https://arxiv.org/abs/2407.21783">The Llama 3 Herd of Models</a> (2024): Table 3, the 70B shape.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-15-the">AI Interview Prep, LLM System Design Interview #15</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

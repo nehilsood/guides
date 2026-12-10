@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Fixes That Broke Right Answers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 79 · extra · Day 85 · about 10 minutes</div>
+    <h1>The fixes that broke right answers</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-40">AI Agent Engineering Interview #40 · The Self-Improvement Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Someone on your team proposes a saving: collect what your agent writes after its critique-and-rewrite step, fine-tune on those outputs, and remove the step. The step does repair about 30% of mistakes, though each call pays for its tokens, and one input still trips the same first mistake whenever it comes in. Would you ship the fine-tuned model, and what would you need first?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 78: supervised fine-tuning (SFT) trains a model to reproduce the responses it is given, token by token. <b>Self-correction</b>, or reflect-and-revise, has the model critique its own answer and rewrite it; <a href="0021-the-refiners-that-ran-out-of-ideas.html">guide 21</a> met it as Self-Refine. <b>Intrinsic</b> self-correction uses no outside feedback: no tests, no answer key, only the model's own judgment.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Collect every revised output, fine-tune on it, and drop the rewrite step.”</p>
+      <p><strong>Trap B:</strong> “Never train on a model's own outputs; pay people to label everything.”</p>
+      <p>Both skip the real question: which of the revisions were actually right, and who decides?</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The 30% counts only fixes. The rewrite step also touches answers that were already right, and with no outside check it can break more than it fixes: prompted to correct itself, Gemini 1.5 Flash fixed 4.6% of MATH problems and broke 15.8%. Fine-tune on every revised output and those breakages become labels. SFT copies whatever it's given; nothing in it asks whether a revision was right.</p>
+      <p>So before shipping I need a checker the model doesn't control: tests, an answer key or a rule. I keep revisions it passes and first answers that were already right, and drop the rest. That's rejection-sampling fine-tuning, as in STaR. Then on held-out inputs I measure first-pass accuracy, how often right answers turn wrong, and the tokens saved.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A translator in a busy office reads back her day's translations each evening and edits some of them. The firm plans to load her edited versions into its translation memory, the shared store that every later job reuses word for word.</p>
+    <p>Some of her evening edits fixed real errors. Others swapped a correct phrase for a wrong one, because she was as tired reviewing as she was translating. The memory doesn't record which edits were which, so every future job reuses both.</p>
+    <p>Only a reviewer who knows the language well can sort them before they go in. Training a model on its own improved outputs is sometimes called self-distillation. The evening read-back is intrinsic self-correction; the reviewer is an <b>external checker</b>.</p>
+    <div class="think"><b>Think about it.</b> The rewrite step touches 100 answers: it fixes 6 wrong ones, breaks 4 right ones and leaves 90 alone. Accuracy rises 2 points. If you train on all 100 revised answers, how many of your labels are wrong that weren't wrong before?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: count both directions, then filter</h2>
+    <ol>
+      <li><b>Fixes come with breakages.</b> <a href="https://arxiv.org/abs/2409.12917">SCoRe</a> (Kumar et al., 2024) prompted Gemini 1.5 Flash to correct its MATH answers: accuracy fell from 52.6% to 41.4%. It fixed 4.6% of problems and broke 15.8%. <a href="https://arxiv.org/abs/2310.01798">Huang et al.</a> (ICLR 2024) found that without oracle labels (the true answers) “self-correction consistently results in a decrease in performance”; on GSM8K, GPT-3.5 kept its answer 74.7% of the time and was more likely to change a right answer to a wrong one than the reverse.</li>
+      <li><b>The model can't grade itself.</b> Huang et al.: “The fundamental issue is that LLMs cannot properly judge the correctness of their reasoning.” The gains earlier studies reported came from oracle labels, and “vanish” without them. A <a href="https://arxiv.org/abs/2406.01297">survey by Kamoi et al.</a> (TACL 2024) concludes that self-correction “works well in tasks that can use reliable external feedback”.</li>
+      <li><b>SFT copies the labels.</b> Day 78's loss rewards reproducing each response; it has no notion of right. Our reasoning: train on unchecked revisions and the model learns the revised answers as they stand, breakages included, and loses the step that at least sometimes caught them.</li>
+      <li><b>Filter with the checker.</b> STaR (Zelikman et al., 2022) fine-tuned only on reasoning that reached the correct answer: rejection-sampling fine-tuning (<a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>). Here: keep a revision the checker passes; where the revision broke a passing first answer, keep the first answer; drop inputs where neither passes.</li>
+      <li><b>Why the same mistake comes back.</b> Our reading: with greedy decoding (temperature 0, Day 71: always the likeliest token) the same input gives nearly the same first answer (on a shared server, batching can still flip a near-tie, <a href="0040-the-zero-that-still-changed-its-mind.html">guide 40</a>), so the mistake sits in the weights: a bias error, as in <a href="0065-the-reruns-that-agreed-on-the-wrong-number.html">guide 65</a>, that reruns repeat. The rewrite step patches it after the fact, on every call and at a price; fine-tuning on verified fixes moves the fix into the first answer.</li>
+      <li><b>Collect again after each round.</b> SCoRe found that training on correction traces gathered from an earlier model suffers from distribution shift: gains “do not transfer to self-correction under the learned model's own mistakes”. A retrained model makes different mistakes, so gather and check fresh outputs from it.</li>
+      <li><b>Measure before shipping.</b> On held-out inputs: first-pass accuracy against the old pipeline with reflection, the share of right answers turned wrong, and tokens per request (our checklist).</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> 1,000 requests; 600 right at the first attempt. The rewrite step fixes 120 of the 400 wrong ones (the 30%) and breaks 60 of the right ones.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Training set</th><th>Right labels</th><th>Wrong labels</th></tr></thead>
+        <tbody>
+          <tr><td>Every revised output</td><td class="num">660</td><td class="num">340</td></tr>
+          <tr><td>Checker-filtered</td><td class="num">720</td><td class="num">0 (280 dropped)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Revised, accuracy reads 66%, a 6-point gain that hides 60 breakages. Unfiltered, a third of the labels are wrong. Filtered, the 60 broken answers go back to their right originals.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">What if the task has no checker?</p><p>Then don't treat the corrections as truth. Have people label a sample, or use a separate judge whose false-pass rate you have measured against people first. Kamoi et al.'s survey found self-correction works where “reliable external feedback” exists, not where the model judges itself.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why does one input keep producing the identical error?</p><p>With greedy decoding (temperature 0, always the likeliest token) the same input gives nearly the same output (<a href="0040-the-zero-that-still-changed-its-mind.html">guide 40</a>); the mistake lives in the weights (our reading). The rewrite step can patch it after the fact, as its 30% shows, but pays on every call; fine-tuning on verified fixes moves the fix into the first answer. Sampling several answers and checking them gives other chances too.</p></div>
+      <div class="fu" id="fu-3"><p class="q">After one round of training, can we reuse the same correction data?</p><p>Better to collect fresh from the new model. SCoRe found that training on correction traces gathered from an earlier model suffers from distribution shift: the gains “do not transfer to self-correction under the learned model's own mistakes”. The new model makes different mistakes.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What did SCoRe measure when Gemini 1.5 Flash was prompted to correct its own MATH answers?</summary><p>Accuracy fell from 52.6% to 41.4%: the model fixed 4.6% of problems but broke 15.8% of problems, turning right answers wrong.</p></details>
+      <details class="cy" id="cy-2"><summary>With an external checker, which outputs go into the fine-tuning set?</summary><p>Revisions the checker passes, plus first answers that passed when the revision broke them. Inputs where neither passes are dropped. This is rejection-sampling fine-tuning, as in STaR.</p></details>
+      <details class="cy" id="cy-3"><summary>Why can't the model's own critique serve as the checker?</summary><p>Huang et al. (ICLR 2024) found models “cannot properly judge the correctness of their reasoning”: without oracle labels, self-correction lowered accuracy, and the gains earlier studies reported came from those labels.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2310.01798">Large Language Models Cannot Self-Correct Reasoning Yet</a> (Huang et al., ICLR 2024).</li>
+      <li><a href="https://arxiv.org/abs/2409.12917">Training Language Models to Self-Correct via Reinforcement Learning</a> (SCoRe; Kumar et al., 2024): section 4, why SFT on correction traces falls short.</li>
+      <li><a href="https://arxiv.org/abs/2406.01297">When Can LLMs Actually Correct Their Own Mistakes?</a> (Kamoi et al., TACL 2024).</li>
+      <li><a href="https://arxiv.org/abs/2203.14465">STaR: Bootstrapping Reasoning With Reasoning</a> (Zelikman et al., 2022).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-40">AI Interview Prep, AI Agent Engineering Interview #40</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

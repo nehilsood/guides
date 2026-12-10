@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Optimizer That Only Saw the Scores</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 70 · extra · Day 61 · about 10 minutes</div>
+    <h1>The optimizer that only saw the scores</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-39-1ed">AI Agent Engineering Interview #39 · The Zero-Gradient Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “There's no gradient through an agent's harness: its prompts, tools, memory rules and workflow code. So how do you optimise it at all? And if an LLM proposes the changes, what does it need to be shown so that its next version is better, not just different?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>The <b>harness</b> is everything around the model's weights (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>): prompts, tools, the memory logic that decides what is stored, retrieved and shown to the model, and the code that runs the steps. In training, a <b>gradient</b> tells every weight which way to move to lower the error. Prompts and code have none: you can't nudge a sentence by 0.01.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Have a stronger model rewrite the prompt, run the evals, and keep the rewrite if the number goes up.”</p>
+      <p><strong>Trap B:</strong> “No gradient, no optimisation. Tune it by hand.”</p>
+      <p>Trap A's score says how often the agent failed, not why, so each rewrite is a guess, and keeping lucky ones fits the eval set (<a href="0032-the-score-that-only-went-down.html">guide 32</a>). Trap B ignores that a model can read failures and aim a fix.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“As a search, with an LLM as the optimizer: it proposes a new version of the harness, I run it on a set of tasks, and keep what does better. What makes proposals better rather than different is what the optimizer sees. A score says how often the harness failed; execution traces say why: which tool returned junk, where a fact fell out of context, what the checker said.</p>
+      <p>GEPA calls a rewrite driven by traces reflective mutation; tuning prompts for Qwen3 8B, it beat GRPO reinforcement learning by 6% on average with up to 35 times fewer runs. For whole harnesses, Meta-Harness tested it directly: an optimizer reading raw traces reached 50.0% median accuracy, against 34.6% with scores only and 34.9% with summaries. So I'd show it its past versions, their scores and the raw traces, keep several strong candidates, not just the best, and judge the winner on held-out tasks.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A restaurant's cooks are good, but a quarter of plates come back. There's no dial marked “quality”. The owner can change the system around the cooks: the ticket format, which station does what, the prep list, when orders are fired.</p>
+    <p>Her first consultant sees only the monthly review score. He tries a change: up a tenth, keep it; down, undo. The score's wobble decides what stays. Her second consultant stands at the pass on a busy night and reads the ticket rail and the notes on returned plates. Most returns are medium-rare steaks; the grill gets tickets late because the printer is at the far end. He moves the printer.</p>
+    <p>The cooks are the fixed weights; the kitchen's system is the harness. The consultant is the <b>optimizer LLM</b> (also called the proposer): a model that reads past versions and their results and writes the next one. Each version is a <b>candidate</b>. The ticket rail is the <b>execution trace</b>: a run's step-by-step record of prompts, outputs, tool calls and results, and the checker's messages. A change written after reading traces and pinning a failure on a part of the harness is a <b>reflective mutation</b>, GEPA's term.</p>
+    <div class="flows" aria-label="The outer loop that optimises a harness">
+      <div class="flow">
+        <div class="flow-label">One round of the outer loop</div>
+        <div class="strip"><span class="box">Optimizer reads past code, scores, traces</span><span class="arrow">→</span><span class="box">Writes a new candidate</span><span class="arrow">→</span><span class="box">Run it on search tasks</span><span class="arrow">→</span><span class="box">Store score and traces</span><span class="back">↺ repeat</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> After a rewrite, the score drops from 62% to 58%. With only the score, you know roughly one task in 25 got worse, not which or why. The newly failed tasks' traces might show they all time out at the same tool call.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what the optimizer sees, and what it keeps</h2>
+    <ol>
+      <li><b>Scores only.</b> <a href="https://arxiv.org/abs/2309.03409">OPRO</a> (Yang et al., ICLR 2024) put past solutions and their scores in the optimizer's prompt and asked for better ones. Its best prompts beat human-written ones by up to 8% on GSM8K (school maths) and 50% on Big-Bench Hard. It sees how good each attempt was, not what went wrong.</li>
+      <li><b>Traces, reflected on.</b> <a href="https://arxiv.org/abs/2507.19457">GEPA</a> (Agrawal et al., ICLR 2026) runs the system on a few tasks and asks an LLM to read the traces and outcomes, blame each success or failure on part of a prompt (“implicit credit assignment”), and write a new prompt. It also feeds in the checker's own text, such as compiler errors, which it calls the <b>evaluation trace</b>. Tuning prompts for Qwen3 8B across six tasks, it beat GRPO, a reinforcement-learning method that updates the weights, by 6% on average and up to 20%, using up to 35 times fewer runs. GEPA changes prompts only.</li>
+      <li><b>Raw traces, read freely.</b> <a href="https://arxiv.org/abs/2603.28052">Meta-Harness</a> (Lee et al., 2026) lets a coding agent, Claude Code with Opus 4.6, browse every earlier candidate's code, scores and raw traces as files, and rewrite whole harnesses: what to store, retrieve and show. It read a median of 82 files per round, 41% code and 40% traces. One harness it found ranked first among Claude Haiku 4.5 agents on TerminalBench-2, per the paper. On the same classification search, GEPA, reflecting on one candidate at a time, reached a 32.6% median, below the scores-only optimizer's 34.6%.</li>
+      <li><b>Keep more than the best.</b> Always mutating the top scorer got stuck: GEPA keeps every candidate that scores best on at least one training example, and that beat always-pick-the-best by 6.4 points across four benchmarks. And picking by score fits the set you pick on (guide 32), so Meta-Harness held its test sets out until the end.</li>
+    </ol>
+    <p><b>Worked example, with Meta-Harness's ablation</b> (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>) on online text classification:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What the optimizer could see</th><th>Median candidate</th><th>Best candidate</th></tr></thead>
+        <tbody>
+          <tr><td>Code and scores</td><td class="num">34.6%</td><td class="num">41.3%</td></tr>
+          <tr><td>Code, scores and LLM-written summaries of traces</td><td class="num">34.9%</td><td class="num">38.7%</td></tr>
+          <tr><td>Code, scores and raw traces</td><td class="num">50.0%</td><td class="num">56.7%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>With raw traces, even the median candidate (50.0%) beat the best one found without them (41.3%). Summaries recovered almost nothing; the authors suspect they compress away the details that explain a failure.</p>
+    <p><b>Where the premise outruns the evidence.</b> The head-to-head is one ablation on one task, and raw traces cost much context. That traces beat scores for every harness is our extrapolation.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not summarise the traces to save context?</p><p>In Meta-Harness's ablation on online text classification, LLM-written summaries gave a 34.9% median candidate, no better than scores alone (34.6%), while raw traces gave 50.0%; the authors suspect summaries drop the details that explain a failure.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How is this different from fine-tuning the model with reinforcement learning?</p><p>The weights never change; only the prompts or harness code do, so the result is text you can read and review. GEPA, which evolves prompts from traces, beat GRPO on Qwen3 8B by 6% on average across six tasks while using up to 35 times fewer runs.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How do you stop it overfitting the tasks it searches on?</p><p>Hold a test set out until the end, as Meta-Harness did: choosing among many candidates by one set's score fits that set. And keep several strong candidates: GEPA's rule of keeping any candidate best on some training example beat always mutating the top scorer by 6.4 points.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is a reflective mutation in harness or prompt optimisation?</summary><p>A new candidate written by an optimizer LLM after it reads execution traces of the current one, with their outcomes, and blames each failure on a specific part of the prompt or harness. The term is from the GEPA paper.</p></details>
+      <details class="cy" id="cy-2"><summary>In Meta-Harness's ablation, what did the optimizer gain from raw traces?</summary><p>On online text classification its median candidate reached 50.0% accuracy with raw traces, against 34.6% with code and scores only and 34.9% with trace summaries; the median even beat the best candidate found without traces (41.3%).</p></details>
+      <details class="cy" id="cy-3"><summary>Why does GEPA keep candidates other than the top scorer?</summary><p>Always mutating the current best got stuck on one strategy. Keeping any candidate that scores best on at least one training example preserves different winning ideas, and beat always-pick-the-best by 6.4 points across four benchmarks.</p></details>
+    </div>
+  </section>
+
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2507.19457">GEPA: Reflective Prompt Evolution Can Outperform Reinforcement Learning</a> (Agrawal et al., ICLR 2026).</li>
+      <li><a href="https://arxiv.org/abs/2603.28052">Meta-Harness: End-to-End Optimization of Model Harnesses</a> (Lee et al., 2026): Table 3, the ablation.</li>
+      <li><a href="https://arxiv.org/abs/2309.03409">Large Language Models as Optimizers</a> (Yang et al., ICLR 2024): OPRO.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-39-1ed">AI Interview Prep, AI Agent Engineering Interview #39</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1517,7 +1517,7 @@
           "Day 7 · a heap is a binary tree kept in a plain list",
           "Day 54 · the Trees topic opens: the three DFS orders on real tree problems",
           "Day 86 · the Graphs topic opens, starting with a grid seen as a graph",
-          "Day 98 · Advanced Graphs opens: graphs whose edges carry costs"
+          "Day 97 · Advanced Graphs opens: graphs whose edges carry costs"
         ]
       },
       {
@@ -1799,8 +1799,8 @@
         ],
         "next": [
           "Day 79 · the Heap / Priority Queue topic opens on real problems",
-          "Day 101 · 1-D Dynamic Programming opens: state, choice and base case on real problems",
-          "Day 110 · 2-D Dynamic Programming: when the state needs two numbers"
+          "Day 100 · 1-D Dynamic Programming opens: state, choice and base case on real problems",
+          "Day 109 · 2-D Dynamic Programming: when the state needs two numbers"
         ]
       },
       {
@@ -3761,23 +3761,13 @@
         "track": "ai",
         "title": "Regularisation: L1, L2 and early stopping",
         "minutes": 45,
-        "builds_on": "Day 14 · overfitting and the training–validation gap, and Day 7 · gradient descent on a loss",
-        "points": [
-          "Regularisation fights overfitting (Day 14) by making complexity cost something. Training minimises loss + λ × a penalty on the weights.",
-          "L2 (ridge) adds λ × the sum of the squared weights. Big weights cost a lot, so every weight shrinks toward 0, but almost never reaches exactly 0.",
-          "L1 (lasso) adds λ × the sum of the absolute weights. It pushes many weights to exactly 0, so it also picks the features for you.",
-          "λ (lambda, the regularisation rate) sets the strength. 0 means no penalty; too large squeezes every weight toward 0 and the model underfits. Choose λ on the validation set, never on test (Day 10).",
-          "In gradient descent (Day 7), L2 adds 2λw to each weight's slope, so every step also shrinks w a little. That is why L2 is also called weight decay.",
-          "Scale the features first (Day 10's StandardScaler), so the penalty treats every weight fairly. The bias b is usually not penalised.",
-          "Early stopping: track the validation loss while training, and stop when it hasn't improved for a few rounds (the patience), keeping the best weights. Training loss keeps falling; validation loss turns back up once the model starts memorising."
-        ],
         "say": "Regularisation adds a weight penalty to the loss: L2 shrinks every weight, L1 sets some to zero and so picks features, and early stopping halts training when validation loss stops improving; I tune the strength on the validation set.",
         "example": [
-          "Day 14's degree-12 fit (seed 5), with x scaled to −1…1: training MSE 0.03, validation 0.95. Its biggest weight is 373, which lets the curve swing wildly between the training points.",
-          "Add L2 with scikit-learn's Ridge. Its alpha plays the role of λ, but it is added to the total squared error, not the average (and Lasso scales its loss another way), so alpha values don't carry over from λ or from Deep-ML #43. At alpha = 0.01: training 0.04, validation 0.13, and the biggest weight is 2.5. Same 12 features, a calmer curve.",
-          "Too strong, at alpha = 100: training 0.43, validation 0.67. Every weight is squeezed near 0, so now it underfits.",
-          "L1 (Lasso) at alpha = 0.001: validation 0.13, and 7 of the 12 weights are exactly 0. It chose its own features.",
-          "Early stopping in a training loop: validation loss by epoch is 0.50, 0.31, 0.22, 0.20, 0.21, 0.23, 0.26. With patience 3, training stops after epoch 7 and keeps the epoch-4 weights."
+          "Two fits of the same data, each with two scaled features. Fit A: training MSE 0.20, weights 6 and −5. Fit B: training MSE 0.26, weights 1.5 and −0.5. Plain training keeps A, with the lower loss, but two big weights pulling against each other look like Day 14's overfitting.",
+          "Add L2 at λ = 0.01. A: 0.20 + 0.01 × (36 + 25) = 0.81. B: 0.26 + 0.01 × (2.25 + 0.25) = 0.285. The penalty makes the calmer fit, B, the winner.",
+          "L1 at the same λ: A costs 0.20 + 0.01 × (6 + 5) = 0.31 and B 0.26 + 0.01 × (1.5 + 0.5) = 0.28. B still wins. Now say dropping B's −0.5 weight raises its MSE by 0.003. L1 saves 0.01 × 0.5 = 0.005, more than that, so it sets the weight to 0. L2 would save only 0.01 × 0.25 = 0.0025, less, so it keeps a small weight there.",
+          "In gradient descent, B's first weight, 1.5, has a loss slope of 0.4. With λ = 0.01 and learning rate 0.1, L2 adds 2 × 0.01 × 1.5 = 0.03 to the slope, so the step is 0.1 × 0.43 and w goes to 1.457, not the 1.46 it would reach with no penalty. That extra 0.003 is the decay.",
+          "Or stop early instead. Validation loss by epoch: 0.50, 0.31, 0.22, 0.20, 0.21, 0.23, 0.26. The best is 0.20 at epoch 4, and epochs 5, 6 and 7 don't beat it, so with patience 3 I stop after epoch 7 and keep epoch 4's weights."
         ],
         "tasks": [
           {
@@ -3786,15 +3776,15 @@
           },
           {
             "id": "d15-ai-2",
-            "text": "Fit `LinearRegression`, then `Ridge` with alpha 0.0001, 0.01, 1 and 100, then `Lasso(alpha=0.001, max_iter=100_000)`, all from sklearn.linear_model. `m.predict(Z)` gives a model's predictions and `m.coef_` its weights. For each, print training and validation MSE, the biggest absolute weight and how many weights are exactly 0."
+            "text": "Fit `LinearRegression`, then `Ridge` with alpha 0.0001, 0.01, 1 and 100, then `Lasso(alpha=0.001, max_iter=100_000)`, all from sklearn.linear_model. `m.predict(Z)` gives a model's predictions and `m.coef_` its weights. For each, print training and validation MSE, the biggest absolute weight (`np.abs(m.coef_).max()`) and how many weights are exactly 0 (`(m.coef_ == 0).sum()`)."
           },
           {
             "id": "d15-ai-3",
-            "text": "Run it with `uv run --with scikit-learn python d15.py`. Check: no penalty gives 0.03 / 0.95, Ridge 0.01 gives 0.04 / 0.13, and Lasso zeroes 7 weights."
+            "text": "Run it with `uv run --with scikit-learn python d15.py`. Check: no penalty gives 0.03 / 0.95, Ridge 100 gives 0.43 / 0.67, and Lasso zeroes 7 weights. Which Ridge alpha would you keep, and on which set did you choose it?"
           },
           {
             "id": "d15-ai-dml",
-            "text": "Optional, about 15 min (if it doesn't fit today, do it in Sunday's review). Code it on Deep-ML: #43 Implement Ridge Regression Loss Function: MSE plus the L2 penalty. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
+            "text": "Optional, about 15 min (if it doesn't fit today, do it in Sunday's review). Code it on Deep-ML: #43 Implement Ridge Regression Loss Function: MSE plus the L2 penalty. Its X has a column of ones, so b is one of the weights in w (as on Day 7's Deep-ML task), and here the penalty covers every weight in w, b too: leave b out and the first test gives 1.804, not 2.204. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
             "url": "https://www.deep-ml.com/problems/43"
           }
         ],
@@ -3819,6 +3809,88 @@
             "source": "StatQuest",
             "views": 732043
           }
+        ],
+        "why": "\"Your model overfits and you can't get more data. What now?\" is the usual follow-up to Day 14's question, and \"L1 or L2?\" is one of the most asked questions in ML interviews. Regularisation answers both, and its gradient-descent form, weight decay, is a setting in nearly every neural network you will train.\n\nToday you keep Day 14's bendy degree-12 curve and tame it, instead of throwing it away.",
+        "builds_on": "Day 14 · overfitting and the training–validation gap, Day 7 · gradient descent on a loss, and Day 10 · StandardScaler and choosing settings on the validation set",
+        "recall": {
+          "q": "From Day 14: a model's training error is low and its validation error far higher. Which problem is that, and which fixes did Day 14 give for it?",
+          "a": "Overfitting, or high variance. Day 14's fixes: more training data, or less freedom, with a simpler model or fewer features. Today adds two fixes that keep the flexible model: a cost on big weights, and stopping training in time."
+        },
+        "goals": [
+          "Write the regularised loss, and say what L2 and L1 each do to the weights.",
+          "Choose the strength λ on the validation set, and tell from the two errors when it is too weak or too strong.",
+          "Stop training early from the validation loss, and say which weights you keep."
+        ],
+        "lesson": [
+          {
+            "lead": "Make big weights cost something",
+            "text": "Telegrams used to be charged by the word, so people sent \"ARRIVING MONDAY 6 PM\" and left out every word that didn't carry the message. Regularisation charges a model the same way, for the size of its weights, so it keeps only the bends the data really pays for.\n\nTraining normally minimises the loss, such as Day 3's MSE. With regularisation it minimises loss + λ × penalty: the penalty measures how big the weights are, and λ (lambda, the regularisation rate) sets how much it counts. Why weights? Day 14's degree-12 curve is Day 3's linear regression on x, x², …, x¹². To pass through every noisy point it needs huge weights that pull against each other; small weights can only draw a calm curve.",
+            "check": {
+              "q": "With λ = 0, what does training minimise, and what do you get on Day 14's degree-12 fit?",
+              "a": "Just the loss, as before, since λ × penalty is 0. You get Day 14's overfit curve back."
+            }
+          },
+          {
+            "lead": "L2: the sum of the squared weights",
+            "text": "L2 regularisation, also called ridge, uses the sum of the squared weights: w1² + w2² + … . Squaring makes big weights very expensive and small ones nearly free: a weight of 10 costs 100, a weight of 0.1 costs 0.01. So training shrinks every weight toward 0, the big ones hardest.\n\nIt almost never makes a weight exactly 0. Once a weight is small, its square is tiny, so there is almost nothing left to save by shrinking it further. Every feature keeps a little say.",
+            "check": {
+              "q": "Three weights: 0.2, −0.5 and 5.0. What is the L2 penalty before multiplying by λ, and about what share of it comes from the 5.0?",
+              "a": "0.04 + 0.25 + 25 = 25.29, and the 5.0's 25 is about 99% of it. L2 cares mostly about the biggest weights."
+            }
+          },
+          {
+            "lead": "L1: the sum of the weights' sizes",
+            "text": "L1 regularisation, also called lasso, uses the sum of the weights' sizes, ignoring their signs: |w1| + |w2| + … . Now a small weight isn't nearly free: 0.1 costs 0.1, not 0.01.\n\nThat changes where the weights end up. Under L1 the push toward 0 is the same size however small a weight already is, so a weight that doesn't lower the loss by at least that much is pushed all the way to exactly 0 and stays there. Under L2 the push shrinks with the weight and fades out before 0. So L1 sets many weights to exactly 0, and a feature whose weight is 0 has dropped out of the model: L1 picks the features for you.",
+            "check": {
+              "q": "λ = 0.1. How much penalty does setting a weight of 0.1 to 0 save under L2, and under L1?",
+              "a": "L2: 0.1 × 0.1² = 0.001. L1: 0.1 × 0.1 = 0.01, ten times as much. Under L2 a small weight is nearly free, so it stays; under L1 it still costs, so it goes unless it earns its keep."
+            }
+          },
+          {
+            "lead": "λ: how strong a penalty",
+            "text": "λ is a dial, like Day 14's degree. At 0 there is no penalty, and the flexible model overfits. Turn it up and the weights shrink, the curve calms down and the validation error falls. Turn it too far and the penalty outweighs the data: every weight is squeezed near 0, the curve goes almost flat, and the model underfits, with both errors high.\n\nSo choose λ the way Day 14 chose the degree: try values a factor of 10 or so apart, and keep the one with the lowest validation error, never the lowest training error, and never on the test set (Day 10). In scikit-learn, LinearRegression has no penalty, Ridge(alpha=…) adds L2 and Lasso(alpha=…) adds L1, with alpha in λ's place. Ridge adds its penalty to the total squared error rather than the average, and Lasso to half the average, so an alpha that works for one doesn't carry over to the other, or to a λ worked by hand.",
+            "check": {
+              "q": "λ = 0, 0.1, 1 and 10 give training errors 0.02, 0.06, 0.15 and 0.50, and validation errors 0.40, 0.12, 0.18 and 0.55. Which λ do you keep, and what is wrong at each end?",
+              "a": "0.1, with the lowest validation error. λ = 0 overfits: the best training error with a big gap. λ = 10 underfits: both errors high."
+            }
+          },
+          {
+            "lead": "In gradient descent: weight decay",
+            "text": "Day 7's update steps each weight against its slope. The slope of λ × w² is 2λw, so L2 adds 2λw to each weight's slope. Every step now has two parts: the loss's own push, and an extra push of 2λw that always points toward 0 and is bigger for bigger weights.\n\nWhere the loss's own slope is 0, the step is w − learning_rate × 2λw = w × (1 − 2 × learning_rate × λ): the weight loses the same small share every step. That is why L2 in gradient descent is also called weight decay, the name you will meet in neural-network training.",
+            "check": {
+              "q": "One weight w = 2, the loss's own slope for it is 0, the learning rate is 0.1 and λ = 0.05. What is w after one step, and after two?",
+              "a": "Each step multiplies w by 1 − 2 × 0.1 × 0.05 = 0.99: 1.98, then about 1.96. It decays by 1% a step."
+            }
+          },
+          {
+            "lead": "First scale the features, and leave b alone",
+            "text": "The penalty compares weights by size, but a weight's size depends on its feature's units (Day 3). Predict a loan amount from income in rupees and age in years: one rupee changes the prediction very little, so the income weight is tiny, while the age weight is far bigger. The penalty would squeeze age hard and barely touch income, for no reason but the units. So scale the features first, with Day 10's StandardScaler fitted on the training rows only, and the penalty treats every weight alike.\n\nThe bias b, Day 3's prediction when every feature is 0 (not Day 14's bias, the error from too simple a model), is usually left out of the penalty. Moving the whole curve up or down doesn't make it bendier, so charging for b would only drag every prediction toward 0. Ridge and Lasso leave it out for you.",
+            "check": {
+              "q": "Unscaled, a model uses distance in metres (values in the thousands) and number of rooms (1 to 5). Which weight would L2 squeeze harder, and why is that wrong?",
+              "a": "The rooms weight: one room moves the prediction far more than one metre does, so its weight is far bigger. The penalty would hit it for its units, not because it matters less. Scale first."
+            }
+          },
+          {
+            "lead": "Early stopping: stop when validation stops improving",
+            "text": "A different fix, with no penalty at all. Day 7's gradient descent runs epoch after epoch. The training loss keeps falling, but the validation loss falls, flattens, then turns back up once the model starts memorising noise: Day 14's overfitting, happening while you watch.\n\nSo after each epoch, compute the validation loss, and remember the best one so far and the weights that gave it. If it hasn't improved for a set number of epochs in a row, the patience, stop and go back to those best weights. A patience of a few epochs stops one noisy bump from ending training too soon. It is quick but rarely as good as a well-chosen λ, so many training loops use both.",
+            "check": {
+              "q": "Validation loss by epoch: 0.80, 0.55, 0.41, 0.38, 0.39, 0.37, 0.40, 0.42, 0.45. With patience 3, after which epoch do you stop, and which epoch's weights do you keep?",
+              "a": "Epoch 6's 0.37 beats epoch 4's 0.38, so the count starts again. Epochs 7, 8 and 9 don't beat 0.37, so you stop after epoch 9 and keep epoch 6's weights."
+            }
+          }
+        ],
+        "mistakes": [
+          "Choosing λ by training error. Training error is always lowest at λ = 0; choose on validation.",
+          "Penalising unscaled features. The penalty then hits weights for their units; scale first, fitted on the training rows.",
+          "Expecting L2 to drop features. It shrinks every weight but keeps them all; use L1 when you want exact zeros.",
+          "Stopping early but keeping the last epoch's weights. By then validation has been worse for the whole patience; go back to the best epoch's weights."
+        ],
+        "next": [
+          "Day 22 · decision trees: max_depth limits a tree the way λ limits the weights, chosen on validation",
+          "Day 24 · gradient boosting: today's early stopping decides how many trees to add",
+          "Day 35 · cross-validation: choosing λ (LogisticRegression's alpha, C = 1 ÷ alpha in older code) from several validation scores",
+          "Day 42 · training loops: reading the loss curves that tell you when to stop",
+          "Day 43 · dropout: regularisation for neural networks"
         ]
       }
     ],
@@ -4093,29 +4165,18 @@
         "track": "ai",
         "title": "Classification metrics: precision, recall, F1",
         "minutes": 45,
-        "builds_on": "Day 8 · the threshold that turns a probability into yes or no, and Day 10 · scoring on the validation set, where only 5% of loans defaulted",
-        "points": [
-          "A confusion matrix counts four outcomes: true positives (said yes, was yes), false positives (said yes, was no), false negatives (said no, was yes) and true negatives (said no, was no).",
-          "Accuracy = correct ÷ all. With rare positives it misleads: if 1% of payments are fraud, a model that always says \"not fraud\" is 99% accurate and catches nothing.",
-          "Precision = TP ÷ (TP + FP): of the items you flagged, how many were right. Low precision means many false alarms.",
-          "Recall = TP ÷ (TP + FN): of the real positives, how many you caught. Low recall means many misses.",
-          "The threshold (Day 8) trades them. Raise it and you flag fewer, so precision usually rises and recall falls; lower it for the reverse.",
-          "Pick by what each mistake costs. A spam filter that bins a real email hurts, so favour precision. Cancer screening or fraud alerts: a miss hurts more, so favour recall.",
-          "F1 = 2 × P × R ÷ (P + R), the harmonic mean. It is high only when both are: P = 1.0 and R = 0.1 give F1 ≈ 0.18, not 0.55.",
-          "Measure on the validation set (Day 10), for the class you care about, and say which mistake matters more."
-        ],
         "say": "Precision is how many of my flags were right and recall is how many real positives I caught; I trade them with the threshold by the cost of a false alarm versus a miss, and use F1 when I need one number that reflects both.",
         "example": [
-          "A fraud model checks 1,000 payments, of which 40 are fraud. It flags 50, and 30 of those are fraud.",
-          "TP = 30, FP = 20, FN = 40 − 30 = 10, and TN = 1,000 − 30 − 20 − 10 = 940.",
-          "Accuracy = (30 + 940) / 1,000 = 97%. A model that always says \"no\" scores 96% and catches nothing, so accuracy says little here.",
-          "Precision = 30 / 50 = 0.60. Recall = 30 / 40 = 0.75. F1 = 2 × 0.6 × 0.75 / 1.35 ≈ 0.67.",
-          "Lower the threshold: it now flags 120 and catches 38. Precision = 38 / 120 ≈ 0.32, recall = 38 / 40 = 0.95. Fewer misses, far more false alarms."
+          "A fraud model checks 1,000 payments, of which 40 are fraud. At its threshold it flags 50, and 30 of those are fraud. Fraud is what I'm hunting, so it is the positive.",
+          "TP = 30 (flagged, fraud). FP = 50 − 30 = 20 (flagged, honest). FN = 40 − 30 = 10 (missed fraud). TN = 1,000 − 30 − 20 − 10 = 940.",
+          "Accuracy = (30 + 940) ÷ 1,000 = 97%. But always saying \"not fraud\" scores 960 ÷ 1,000 = 96% and catches nothing, so accuracy tells me almost nothing here.",
+          "Precision = 30 ÷ 50 = 0.60: 6 in 10 flags are real. Recall = 30 ÷ 40 = 0.75: I catch 3 frauds in 4. F1 = 2 × 0.6 × 0.75 ÷ 1.35 ≈ 0.67.",
+          "Lower the threshold: it now flags 120 and catches 38. Precision = 38 ÷ 120 ≈ 0.32, recall = 38 ÷ 40 = 0.95, F1 = 0.475. Fewer misses, far more false alarms. F1 weighs a miss and a false alarm alike, so it prefers the first threshold; if a missed fraud costs far more than a blocked payment, the second may still be the one to ship."
         ],
         "tasks": [
           {
             "id": "d17-ai-1",
-            "text": "In plain Python, write `confusion(y_true, y_pred)` returning `(tp, fp, fn, tn)`, plus `precision`, `recall` and `f1`. Check them on the example: 0.6, 0.75 and 0.67."
+            "text": "In plain Python, write `confusion(y_true, y_pred)` returning `(tp, fp, fn, tn)`, plus `precision`, `recall` and `f1`. Check them on the example, with `y_true = [1] * 40 + [0] * 960` and `y_pred = [1] * 30 + [0] * 10 + [1] * 20 + [0] * 940`: 0.6, 0.75 and 0.67."
           },
           {
             "id": "d17-ai-2",
@@ -4123,11 +4184,11 @@
           },
           {
             "id": "d17-ai-3",
-            "text": "For thresholds 0.3, 0.5 and 0.7 on validation, print your confusion counts and scikit-learn's `precision_score`, `recall_score` and `f1_score`. Run it with `uv run --with scikit-learn python d17.py`. Check: 32 of the 85 validation rows are malignant; at 0.3 recall is 1.0 with 4 false alarms; at 0.7 precision is about 0.97."
+            "text": "For thresholds 0.3, 0.5 and 0.7 on validation, print your confusion counts and scikit-learn's `precision_score`, `recall_score` and `f1_score` (from sklearn.metrics). Run it with `uv run --with scikit-learn python d17.py`. Check: 32 of the 85 validation rows are malignant; at 0.3 recall is 1.0 with 4 false alarms; at 0.7 precision is about 0.97."
           },
           {
             "id": "d17-ai-dml",
-            "text": "Optional, about 15 min (if it doesn't fit today, do it in Sunday's review). Code it on Deep-ML: #91 Calculate F1 Score from Predicted and True Labels: count the true positives, false positives and false negatives first. If there are no true positives, return 0.0 (a float): one test has none and expects 0.0; there recall is 0 ÷ 0 (no real positives), and so is F1. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
+            "text": "Optional, about 15 min (if it doesn't fit today, do it in Sunday's review). Code it on Deep-ML: #91 Calculate F1 Score from Predicted and True Labels: count the true positives, false positives and false negatives first. If there are no true positives, return 0.0 (a float): one test has none, and no real positives either, so its recall is 0 ÷ 0, and it expects 0.0. It runs in the browser and numpy is fine. Pass its tests, then read its Learn tab.",
             "url": "https://www.deep-ml.com/problems/91"
           }
         ],
@@ -4151,6 +4212,85 @@
             "source": "StatQuest",
             "views": 1003134
           }
+        ],
+        "why": "\"The model is 99% accurate. Is it good?\" is a favourite interview trap: when positives are rare, the honest answer is \"not necessarily, let's look at precision and recall\". Those two scores are how every yes-or-no model is judged, from fraud alerts to cancer screening, and an interviewer will ask you which one a product should favour, and why.",
+        "builds_on": "Day 8 · the threshold that turns a probability into yes or no, and Day 10 · scoring on the validation set, where only 5% of loans defaulted",
+        "recall": {
+          "q": "From Day 10: in the loan example, 5% of 10,000 loans defaulted. About how many defaults should each 1,500-row validation and test set hold, and why stratify the split?",
+          "a": "About 75 each. Stratifying keeps the 5% in every split; a plain random cut could leave a split with too few defaults to score. Today: how to score a model on those 75, which accuracy can't do."
+        },
+        "goals": [
+          "Build a confusion matrix from a model's predictions, and say why accuracy misleads when positives are rare.",
+          "Work out precision, recall and F1, and say in plain words what each one measures.",
+          "Decide whether to favour precision or recall from what each mistake costs, and move the threshold to get it."
+        ],
+        "lesson": [
+          {
+            "lead": "Accuracy can lie",
+            "text": "A smoke alarm with a flat battery never goes off. It is \"right\" on every day without a fire, which is nearly every day, and useless on the one day that matters. Accuracy, the share of all predictions that are correct, has the same blind spot. If 1% of payments are fraud, a model that always says \"not fraud\" is 99% accurate and catches nothing.\n\nAccuracy works when the classes are about equally common. When the class you care about is rare, like Day 10's loans where 5% defaulted, you need scores that look at that class on its own.",
+            "check": {
+              "q": "10,000 emails, of which 200 are phishing. A model always says \"safe\". What is its accuracy, and how many phishing emails does it catch?",
+              "a": "9,800 ÷ 10,000 = 98%, and it catches none. The high score comes entirely from the common class."
+            }
+          },
+          {
+            "lead": "Four outcomes: the confusion matrix",
+            "text": "Call the class you are hunting the positive: fraud, phishing, a tumour. At a threshold (Day 8), every prediction lands in one of four boxes. A true positive (TP) is a yes that was right: you flagged fraud, and it was fraud. A false positive (FP) is a yes that was wrong: a false alarm. A false negative (FN) is a no that was wrong: a miss. A true negative (TN) is a no that was right.\n\nThe table of those four counts is the confusion matrix. Read each name in two halves: true or false says whether the model was right, positive or negative says what it predicted. Every score today is built from these four numbers.",
+            "check": {
+              "q": "200 phishing emails among 10,000. A filter flags 250 emails, and 180 of them are phishing. What are TP, FP, FN and TN?",
+              "a": "TP = 180. FP = 250 − 180 = 70. FN = 200 − 180 = 20. TN = 10,000 − 180 − 70 − 20 = 9,730."
+            }
+          },
+          {
+            "lead": "Precision: how many of your flags were right",
+            "text": "Precision = TP ÷ (TP + FP): of everything you flagged, the share that was really positive. A fire brigade called out 10 times for 2 real fires has a precision of 0.2. Low precision means many false alarms, and people learn to ignore the alarm.",
+            "check": {
+              "q": "A filter flags 250 emails, and 180 of them are phishing. What is its precision?",
+              "a": "180 ÷ 250 = 0.72: 72% of the flags were phishing, and 28% were false alarms."
+            }
+          },
+          {
+            "lead": "Recall: how many real positives you caught",
+            "text": "Recall = TP ÷ (TP + FN): of all the real positives, the share you flagged. Of 10 real fires, a brigade that reached 9 has a recall of 0.9. Low recall means many misses.\n\nThe two look at different boxes: precision ignores the misses, and recall ignores the false alarms. A model that flags only the one case it is surest of can have perfect precision and tiny recall; one that flags everything has perfect recall and poor precision. That is why you report both.",
+            "check": {
+              "q": "There are 200 phishing emails. A filter catches 180 of them and also flags 70 safe ones. What is its recall, and do the 70 change it?",
+              "a": "180 ÷ 200 = 0.90. No: recall counts only the real positives, caught or missed. The 70 false alarms show up in precision instead."
+            }
+          },
+          {
+            "lead": "The threshold trades one for the other",
+            "text": "Day 8's threshold turns a probability into yes or no. Raise it and you flag fewer, only the cases you are surest of: false alarms drop, so precision usually rises, but more real positives slip under it, so recall falls. Lower it for the reverse.\n\nSo which should you favour? Ask what each mistake costs. A spam filter that bins a real email (a false alarm) can lose you a job offer, while a spam left in the inbox is a nuisance: favour precision. In cancer screening or fraud alerts a miss is far worse than a second look: favour recall.",
+            "check": {
+              "q": "A screening model sends flagged patients for a cheap follow-up test. Do you lower or raise the threshold, and which score are you favouring?",
+              "a": "Lower it. A missed cancer is far worse than an extra test, so you favour recall and accept more false alarms."
+            }
+          },
+          {
+            "lead": "F1: one number that needs both",
+            "text": "Sometimes you need one number, to compare models or tune a threshold. F1 = 2 × P × R ÷ (P + R), the harmonic mean of precision and recall. Unlike the plain average, it is high only when both are high, and it sits near the worse of the two. P = 1.0 and R = 0.1 have a plain average of 0.55 but an F1 of about 0.18, the honest verdict on a model that misses 90% of the positives.\n\nIn counts, F1 = 2TP ÷ (2TP + FP + FN). There is no TN in it: F1 ignores the easy, common class.",
+            "check": {
+              "q": "Model A has precision 0.9 and recall 0.5; model B has 0.7 and 0.7. Which has the higher F1?",
+              "a": "A: 2 × 0.9 × 0.5 ÷ 1.4 ≈ 0.64. B: 2 × 0.7 × 0.7 ÷ 1.4 = 0.70. B, although both plain averages are 0.7: F1 rewards balance."
+            }
+          },
+          {
+            "lead": "Where and how to measure",
+            "text": "Measure on the validation set (Day 10), where you also choose the threshold, and score the test set once at the end. Give precision and recall for the class you care about, and say which mistake matters more, so the numbers mean something to the listener.\n\nIn scikit-learn, precision_score, recall_score and f1_score (from sklearn.metrics) take the true labels first and the predictions second, such as `recall_score(y_va, p >= 0.5)`, and they score the class labelled 1. So make the class you hunt 1. If nothing is flagged, precision is 0 ÷ 0: scikit-learn warns and reports 0.",
+            "check": {
+              "q": "Your labels are 1 = benign and 0 = malignant, and you want to know how many malignant cases you catch. What does recall_score give you as it is?",
+              "a": "The recall of the benign cases, since it scores label 1. Flip the labels with 1 − y, so 1 means malignant, and score again."
+            }
+          }
+        ],
+        "mistakes": [
+          "Reporting accuracy alone when positives are rare. Always saying no scores high; give precision and recall for the rare class.",
+          "Mixing up FP and FN. The second word is what the model said, the first whether it was right: a false negative is a missed positive.",
+          "Taking the plain average of precision and recall. Use F1, which stays low when either one is low.",
+          "Scoring the wrong class. scikit-learn scores label 1, so make the class you hunt 1."
+        ],
+        "next": [
+          "Day 21 · ROC curves and AUC: every threshold at once, and how to pick the one to ship",
+          "Day 31 · imbalanced data: class weights and resampling, judged by today's precision, recall and F1"
         ]
       }
     ],
@@ -4431,32 +4571,22 @@
         "track": "cs",
         "title": "Memory: virtual memory, paging and the TLB",
         "minutes": 30,
-        "builds_on": "Day 5 · each process has its own memory, and a process switch costs more because the memory view changes",
-        "points": [
-          "Every process sees its own virtual address space, as if it had the memory to itself. The CPU's memory unit (MMU) and the OS translate each virtual address into a physical one.",
-          "Why: isolation (one process can't read another's memory), and every program can be written as if it starts at address 0 with plenty of room.",
-          "Paging cuts memory into fixed-size pages, usually 4 KB. Each virtual page maps to a physical frame of the same size, so any free frame will do.",
-          "A virtual address splits into a page number and an offset. The page table, one per process, maps page number → frame number; the offset stays the same.",
-          "The page table lives in memory, so every access would need an extra memory read. The TLB is a small, fast cache of recent translations inside the CPU. Most lookups hit it, because programs keep touching the same pages (locality).",
-          "A page fault: the page isn't in memory (never loaded, or moved out to disk). The OS loads it and the instruction runs again. Disk is thousands of times slower than memory, so a machine that faults constantly (thrashing) crawls.",
-          "Switching to another process changes the address space, so the TLB's entries no longer apply: they are flushed or tagged by process. That is part of why Day 5's process switch costs more than a thread switch."
-        ],
         "say": "Each process gets its own virtual address space; a page table maps its pages to physical frames, the TLB caches recent translations so most lookups are fast, and a page fault loads a missing page from disk.",
         "example": [
-          "The reading's tiny machine: 16-byte pages, and a page table that maps virtual page 0 → frame 3, 1 → 7, 2 → 5 and 3 → 2.",
-          "Virtual address 21: page = 21 // 16 = 1, offset = 21 % 16 = 5.",
-          "Page 1 is in frame 7, so the physical address is 7 × 16 + 5 = 117.",
-          "The TLB now holds 1 → 7. The next access, address 26 (page 1, offset 10), hits the TLB: 7 × 16 + 10 = 122, with no page-table read.",
-          "If page 2 had been moved out to disk, address 40 (page 2, offset 8) would cause a page fault: the OS loads the page into a free frame, updates the table, and the access runs again."
+          "The reading's tiny machine: 16-byte pages, and a page table mapping virtual page 0 → frame 3, 1 → 7, 2 → 5 and 3 → 2. The TLB starts empty.",
+          "Virtual address 21: page = 21 // 16 = 1, offset = 21 % 16 = 5. In binary, 21 is 01 0101: the top two bits are the page and the low four the offset, the same split.",
+          "Page 1 isn't in the TLB, a miss, so I read the page table: page 1 is in frame 7. Physical address = 7 × 16 + 5 = 117, and the TLB now holds 1 → 7.",
+          "Next, address 26: page 1, offset 10. A TLB hit: 7 × 16 + 10 = 122, with no page-table read.",
+          "Say the OS had moved page 2 out to disk. Address 40 (page 2, offset 8) is then a page fault: the OS loads the page into a free frame, say frame 4, updates the table to 2 → 4, and runs the access again, which lands at 4 × 16 + 8 = 72."
         ],
         "tasks": [
           {
             "id": "d19-cs-1",
-            "text": "Write translate(vaddr, page_table, page_size=4096), which returns the physical address or raises a PageFault exception, plus a TLB dict in front of it that counts hits and misses. Map pages 0 to 19 to frames 100 to 119, then translate 10,000 addresses that walk a list of 8-byte numbers from address 0 (k × 8). Check the hit rate is 99.8%: each 4 KB page holds 512 numbers, so only 20 accesses miss."
+            "text": "Write translate(vaddr, page_table, page_size=4096), where page_table is a dict from page number to frame number. It returns the physical address, or raises a PageFault exception (`class PageFault(Exception): pass`) when the page isn't in the table. Put a TLB dict in front of it that counts hits and misses. Map pages 0 to 19 to frames 100 to 119, then translate 10,000 addresses that walk a list of 8-byte numbers from address 0 (k × 8). Check the hit rate is 99.8%: each 4 KB page holds 512 numbers, so only 20 accesses miss."
           }
         ],
         "primary": {
-          "title": "Operating Systems: Three Easy Pieces · Paging: Introduction (PDF): read §18.1 A Simple Example And Overview and §18.4 Paging: Also Too Slow",
+          "title": "Operating Systems: Three Easy Pieces · Paging: Introduction (PDF): read §18.1 A Simple Example And Overview",
           "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/vm-paging.pdf",
           "kind": "article",
           "source": "OSTEP"
@@ -4475,6 +4605,79 @@
             "source": "BitLemon",
             "views": 189019
           }
+        ],
+        "why": "\"What is virtual memory?\" is a staple of OS interview rounds, and it explains things you will meet in real systems: why one process can't corrupt another, why a server that runs out of RAM suddenly crawls, and what really makes Day 5's process switch dearer than a thread switch.",
+        "builds_on": "Day 5 · each process has its own memory, and a process switch costs more because the memory view changes, and Day 13 · a cache and its hit rate",
+        "recall": {
+          "q": "From Day 5: what do the threads of one process share that two processes don't, and what extra does a process switch change?",
+          "a": "Threads share their process's memory; two processes each have their own. A process switch also changes the memory view, so it costs more. Today: what that memory view is, and how it is built."
+        },
+        "goals": [
+          "Explain virtual memory, and why each process gets its own address space.",
+          "Translate a virtual address into a physical one by hand: page number, offset, page table.",
+          "Say what the TLB and a page fault are, and why thrashing makes a machine crawl."
+        ],
+        "lesson": [
+          {
+            "lead": "Every process thinks it has the memory to itself",
+            "text": "Two companies share an office tower, and each numbers its meeting rooms from 1. \"Room 3\" on your calendar means a different real room for each company, and reception keeps the list that turns each company's room 3 into a floor and a door.\n\nMemory works the same way. Each process sees its own virtual address space: addresses from 0 upwards, as if it had the machine's memory to itself. A virtual address isn't where the byte really sits. On every access, the CPU's memory management unit (MMU), set up by the operating system, translates it into a physical address, a real place in RAM. That buys two things. Isolation: a process can only name its own addresses, so it can't read or overwrite another's (Day 5's walls). And simplicity: every program is written as if it starts at address 0 with plenty of room, wherever it really lands in RAM.",
+            "check": {
+              "q": "Two processes both read virtual address 5,000. Do they read the same byte of RAM?",
+              "a": "No, unless the OS chose to share that memory. Each process has its own translation, so the same virtual address leads to different physical places."
+            }
+          },
+          {
+            "lead": "Paging: fixed-size pages and frames",
+            "text": "Translating each byte separately would need a list bigger than memory itself. So the OS cuts each virtual address space into fixed-size pages, usually 4 KB (4,096 bytes), and RAM into frames of the same size. Any page fits any free frame, like a car park where every space takes every car, so there's never a hunt for a gap of the right size.\n\nEach process has a page table: a list, kept by the OS, of which frame each of its pages sits in. This is not Day 18's pagination, which hands a long list of results over one screen at a time: same word, different idea.",
+            "check": {
+              "q": "A process uses 10 KB of memory, with 4 KB pages. How many pages does it need, and must their frames sit next to each other in RAM?",
+              "a": "3 pages (4 + 4 + 2 KB, the last only partly used). No: each page can sit in any free frame, and the page table records where."
+            }
+          },
+          {
+            "lead": "Translating an address: page number and offset",
+            "text": "A virtual address splits in two. The page number is address // page_size, and the offset, address % page_size, is how far into that page the byte sits. Look the page number up in the page table to get the frame number. The offset doesn't change, because a page and its frame are the same size. So physical address = frame × page_size + offset.\n\nPage sizes are powers of 2, so the hardware never divides: the high bits of the address are the page number and the low bits are the offset. The reading does it that way, in binary.",
+            "check": {
+              "q": "Pages are 4,096 bytes and the page table maps page 3 → frame 7. What physical address does virtual address 13,000 become?",
+              "a": "Page = 13,000 // 4,096 = 3, offset = 13,000 − 12,288 = 712. Frame 7 gives 7 × 4,096 + 712 = 29,384."
+            }
+          },
+          {
+            "lead": "The TLB: a cache for translations",
+            "text": "The page table lives in memory too. So, done plainly, every memory access becomes two: one read of the page table, then the read of the data. Every program would run about half as fast.\n\nThe fix is a cache, like Day 13's. The TLB (translation lookaside buffer) is a small, fast cache inside the CPU that holds recent page → frame translations. On a hit the translation costs almost nothing; on a miss the CPU reads the page table and keeps the answer in the TLB. A small cache works because programs keep touching the same pages, which is called locality: reading a buffer byte by byte touches each 4 KB page 4,096 times in a row, so one miss is followed by 4,095 hits.",
+            "check": {
+              "q": "A program reads 40,000 bytes one after another from address 0, with 4 KB pages and an empty TLB. How many TLB misses?",
+              "a": "10. The bytes run from address 0 to 39,999, which is pages 0 to 9 (39,999 // 4,096 = 9): one miss per page, and 39,990 hits."
+            }
+          },
+          {
+            "lead": "Page faults, and thrashing",
+            "text": "A page-table entry can also say \"not in memory\": the page was never loaded, or the OS moved it out to disk to free a frame. Touching such a page is a page fault. The CPU stops and hands over to the OS, which finds a frame (moving another page out if none is free), loads the page, updates the page table and runs the instruction again. The program never notices, except for the wait.\n\nThe wait is long: disk is thousands of times slower than memory. A few faults are fine. But when the running processes need more pages than RAM can hold, every page loaded pushes out one that is needed again soon, and the machine spends its time moving pages instead of working: thrashing. The fix is more memory or less running, not a faster CPU.",
+            "check": {
+              "q": "A server's CPU is mostly idle, its memory is full, its disk is busy all the time, and everything is very slow. What is likely happening?",
+              "a": "Thrashing. The pages in use don't fit in RAM, so the OS keeps moving pages to and from disk, and every process waits on page faults."
+            }
+          },
+          {
+            "lead": "Why a process switch costs more",
+            "text": "Day 5 said a process switch costs more because the memory view changes. Now you can say what changes: the CPU moves to the new process's page table, and the entries in the TLB describe the old process's pages, so they no longer apply. They are either flushed, so the new process starts with a run of misses, or each entry is tagged with its process, so the old ones are simply ignored. Threads of one process share one page table, so a thread switch keeps the TLB as it is.",
+            "check": {
+              "q": "After a switch to another process, the TLB was flushed. Why are its next memory accesses slower, even though all its pages are in RAM?",
+              "a": "Every first touch of a page is now a TLB miss and needs a page-table read. The TLB fills up again as the process runs."
+            }
+          }
+        ],
+        "mistakes": [
+          "Translating the offset too. Only the page number changes; the offset is copied across.",
+          "Thinking the page table makes translation fast. It lives in memory and costs an extra read; the TLB is what makes it fast.",
+          "Treating every page fault as an error. Most are routine: the OS loads the page and the program carries on. Only an address the process doesn't own is a real error, and that crashes it.",
+          "Blaming the CPU when a machine thrashes. It is waiting on the disk; add memory or run less."
+        ],
+        "next": [
+          "Day 26 · race conditions: threads share one address space, so two can change the same data at once",
+          "Day 47 · Python concurrency: processes have separate address spaces, so data passed between them is copied",
+          "Day 68 · B+ tree indexes: a database also reads data in fixed-size pages and keeps the busiest ones in memory",
+          "Day 131 · rapid-fire revision of processes, threads, scheduling and memory"
         ]
       }
     ],
@@ -4970,36 +5173,26 @@
         "track": "ai",
         "title": "ROC curves, AUC and picking a threshold",
         "minutes": 45,
-        "builds_on": "Day 17 · the confusion matrix, precision and recall, and Day 8 · the threshold",
-        "points": [
-          "Every threshold gives a different confusion matrix. A ROC curve shows them all at once: one point per threshold.",
-          "Its axes: the true positive rate (TPR, which is recall: TP ÷ (TP + FN)) going up, and the false positive rate (FPR = FP ÷ (FP + TN), the share of negatives wrongly flagged) going across.",
-          "A threshold above every score flags nothing: point (0, 0). Flagging everything gives (1, 1). A good model bows toward the top-left corner (0, 1); the diagonal is random guessing.",
-          "AUC is the area under the curve: 1.0 is perfect and 0.5 is a coin flip. It also means the chance that a random positive gets a higher score than a random negative.",
-          "AUC compares models without choosing a threshold, and depends only on the order of the scores. It doesn't tell you which threshold to ship.",
-          "With very rare positives, FPR stays tiny even with many false alarms, because the negatives are so many, so the ROC curve looks great. A precision–recall curve shows the false alarms better there.",
-          "To pick the threshold, use the validation set (Day 10). Minimise the cost, FP × cost of a false alarm + FN × cost of a miss, or meet a target such as \"recall at least 0.95\" with the best precision."
-        ],
         "say": "A ROC curve plots recall against the false-positive rate across all thresholds, AUC is the chance a positive outranks a negative, and I pick the threshold to ship on validation data by the cost of false alarms versus misses.",
         "example": [
-          "Six validation emails, scored and labelled: 0.9 spam, 0.8 spam, 0.7 not, 0.6 spam, 0.4 not, 0.2 not. That is 3 spam and 3 not.",
-          "Flag scores ≥ the threshold. At 0.8: FPR 0, TPR 2/3. At 0.7: FPR 1/3, TPR 2/3. At 0.6: FPR 1/3, TPR 1. At 0.2: everything is flagged, FPR 1, TPR 1.",
+          "Six validation emails, scored and labelled: 0.9 spam, 0.8 spam, 0.7 not, 0.6 spam, 0.4 not, 0.2 not. That is 3 spam and 3 not, and I flag scores ≥ the threshold.",
+          "At 0.8: two spam flagged, no false alarms, so FPR 0 and TPR 2/3. At 0.7: FPR 1/3, TPR 2/3. At 0.6: FPR 1/3, TPR 1. At 0.2: everything flagged, FPR 1, TPR 1.",
           "Joining the points (FPR, TPR) = (0, 0), (0, 1/3), (0, 2/3), (1/3, 2/3), (1/3, 1), (2/3, 1) and (1, 1) draws the ROC curve.",
-          "AUC by pairs: of the 3 × 3 = 9 (spam, not) pairs, the spam scores higher in 8; only 0.6 vs 0.7 is the wrong way round. AUC = 8/9 ≈ 0.89.",
-          "Costs: binning a real email (FP) costs 5, a missed spam (FN) costs 1. Threshold 0.8: 1 FN and 0 FP, cost 1. Threshold 0.6: 0 FN and 1 FP, cost 5. Ship 0.8."
+          "AUC by pairs: of the 3 × 3 = 9 (spam, not) pairs, the spam scores higher in 8; only 0.6 against 0.7 is the wrong way round. AUC = 8/9 ≈ 0.89.",
+          "Costs: binning a real email (a false alarm) costs 5, a missed spam 1. At 0.9: 2 misses, cost 2. At 0.8: 1 miss, cost 1. At 0.7: a miss and a false alarm, cost 6. At 0.6: 1 false alarm, cost 5. I ship 0.8."
         ],
         "tasks": [
           {
             "id": "d21-ai-1",
-            "text": "Copy d17.py to d21.py (Day 10's split, with 1 = malignant). Print `roc_auc_score` on validation: about 0.998, because the model ranks nearly every malignant case above every benign one."
+            "text": "Copy d17.py to d21.py (Day 10's split, with 1 = malignant). Print `roc_auc_score(y_va, p)` (from sklearn.metrics), with p the validation probabilities from `predict_proba`, not 0/1 predictions: about 0.998, because the model ranks nearly every malignant case above every benign one."
           },
           {
             "id": "d21-ai-2",
-            "text": "For thresholds 0.05, 0.10, … 0.95, compute cost = 10 × FN + FP on validation and keep the cheapest, taking the lowest threshold on a tie. Expect about 0.25."
+            "text": "For thresholds `[i / 20 for i in range(1, 20)]` (0.05, 0.10, … 0.95), count FN and FP on validation with your Day 17 `confusion`, compute cost = 10 × FN + FP and keep the cheapest, taking the lowest threshold on a tie. Expect about 0.25."
           },
           {
             "id": "d21-ai-3",
-            "text": "At that threshold, report precision and recall on test, once: both near 0.94. Run it with `uv run --with scikit-learn python d21.py`."
+            "text": "At that threshold, report precision and recall on test, once, from `p_te = model.predict_proba(scaler.transform(X_te))[:, 1]`: both near 0.94. Run it with `uv run --with scikit-learn python d21.py`."
           },
           {
             "id": "d21-ai-4",
@@ -5020,6 +5213,84 @@
             "source": "StatQuest",
             "views": 2009838
           }
+        ],
+        "why": "\"What does an AUC of 0.9 mean?\" and \"How did you pick the threshold?\" come up whenever you present a classifier in an interview. A ROC curve and its AUC judge a model before any threshold is chosen, and a threshold chosen from what each mistake costs turns a model into a product decision you can defend.",
+        "builds_on": "Day 17 · the confusion matrix, precision and recall, Day 8 · the threshold, and Day 10 · choosing settings on the validation set",
+        "recall": {
+          "q": "From Day 17: you raise a model's threshold. What usually happens to precision and to recall, and why?",
+          "a": "You flag fewer, only the cases you're surest of. False alarms drop, so precision usually rises; more real positives slip under the threshold, so recall falls. Today: every threshold's trade in one picture."
+        },
+        "goals": [
+          "Draw a ROC curve from a handful of scores, and read where a model sits on it.",
+          "Explain AUC as the chance a positive outranks a negative, and work it out by counting pairs.",
+          "Pick the threshold to ship on validation, from the cost of each mistake or from a recall target."
+        ],
+        "lesson": [
+          {
+            "lead": "Every threshold at once",
+            "text": "An airport metal detector has a sensitivity dial. Turned up, it beeps at belt buckles and coins; turned down, it lets a knife through. You could judge the detector at one setting, but a better question is how well it does across the whole dial.\n\nA classifier's threshold (Day 8) is that dial, and each setting gives a different confusion matrix (Day 17). A ROC curve (receiver operating characteristic, a name from wartime radar) draws them all at once: one point per threshold. Only the order of the scores matters, so with n different scores there are n + 1 different ways to cut the list, from flagging nothing to flagging everything.",
+            "check": {
+              "q": "A model gives 4 validation rows the scores 0.9, 0.7, 0.4 and 0.1. How many different sets of flags can thresholds produce?",
+              "a": "5: flag none, the top 1, the top 2, the top 3, or all 4. Any threshold between two scores gives the same flags."
+            }
+          },
+          {
+            "lead": "The two axes",
+            "text": "Up the side goes the true positive rate, TPR = TP ÷ (TP + FN): the share of real positives you flag, which is Day 17's recall. Across the bottom goes the false positive rate, FPR = FP ÷ (FP + TN): the share of real negatives you wrongly flag.\n\nBoth are shares of one class, so each has its own denominator: TPR is measured over the positives, FPR over the negatives. FPR is not 1 − precision; precision divides by what you flagged.",
+            "check": {
+              "q": "50 positives and 950 negatives. A threshold gives TP = 45, FN = 5, FP = 30 and TN = 920. Where is its point on the ROC curve?",
+              "a": "TPR = 45 ÷ 50 = 0.90 and FPR = 30 ÷ 950 ≈ 0.03, so it sits near the top-left corner. (Its precision, 45 ÷ 75 = 0.6, is a different number.)"
+            }
+          },
+          {
+            "lead": "Reading the curve",
+            "text": "A threshold above every score flags nothing: TPR 0 and FPR 0, the point (0, 0). A threshold below every score flags everything: (1, 1). As the threshold drops, the curve climbs from one corner to the other.\n\nA good model climbs steeply first, catching positives before it starts flagging negatives, so its curve bows toward the top-left corner (0, 1), the perfect point: every positive caught, no false alarms. A model that guesses at random flags positives and negatives at the same rate, so its curve is the diagonal. A curve below the diagonal is worse than guessing, and flipping its answers would beat chance.",
+            "check": {
+              "q": "Model A's curve passes through (0.1, 0.9), model B's through (0.1, 0.5). At a 10% false positive rate, which catches more positives?",
+              "a": "A: 90% of the positives against B's 50%, for the same share of false alarms. A's curve bows further toward (0, 1)."
+            }
+          },
+          {
+            "lead": "AUC: one number for the whole curve",
+            "text": "AUC is the area under the ROC curve: 1.0 for a perfect model, 0.5 for random guessing. It has a plain meaning too: the chance that a random positive gets a higher score than a random negative. So you can work it out by counting pairs: take every (positive, negative) pair and count the share where the positive scored higher. A tie counts as half.",
+            "check": {
+              "q": "Positives scored 0.8 and 0.5; negatives scored 0.6 and 0.3. What is the AUC?",
+              "a": "4 pairs: 0.8 beats 0.6 and 0.3, 0.5 beats 0.3, but 0.5 loses to 0.6. 3 of 4, so AUC = 0.75."
+            }
+          },
+          {
+            "lead": "What AUC tells you, and what it doesn't",
+            "text": "AUC compares models without choosing a threshold first: the model with the higher AUC ranks positives above negatives more often. It depends only on the order of the scores, not their values, so any change that keeps the order keeps the AUC.\n\nBut it doesn't tell you which threshold to ship. Two models with the same AUC can give quite different precision and recall at the threshold you'd actually use, and a model is always used at one threshold.",
+            "check": {
+              "q": "Model B's scores are model A's scores squared (all between 0 and 1). How do their AUCs compare?",
+              "a": "They're equal. Squaring numbers between 0 and 1 keeps their order, and AUC depends only on the order."
+            }
+          },
+          {
+            "lead": "When positives are very rare",
+            "text": "FPR divides by the number of negatives. When negatives vastly outnumber positives, even a flood of false alarms is a small share of them, so FPR stays tiny and the ROC curve looks wonderful. Precision divides by what you flagged, so it shows the flood. With very rare positives, also look at the precision–recall curve: precision against recall, one point per threshold.",
+            "check": {
+              "q": "100 fraud cases among 100,000 honest payments. A threshold catches 90 frauds and flags 1,000 honest payments. What are its TPR, FPR and precision?",
+              "a": "TPR = 0.90 and FPR = 1,000 ÷ 100,000 = 0.01: a lovely ROC point. Precision = 90 ÷ 1,090 ≈ 0.08: about 11 in every 12 flags are false alarms."
+            }
+          },
+          {
+            "lead": "Picking the threshold to ship",
+            "text": "Choose it on the validation set (Day 10), then score the test set once at that threshold. Two common ways:\n\nBy cost: put a price on each mistake, and pick the threshold with the lowest total, FP × the cost of a false alarm + FN × the cost of a miss. By target: the product sets a floor, such as \"recall at least 0.95\", and among the thresholds that meet it you take the one with the best precision.",
+            "check": {
+              "q": "Thresholds 0.2, 0.4 and 0.6 give recall 0.98, 0.95 and 0.85, and precision 0.40, 0.55 and 0.70. The target is recall at least 0.95. Which do you ship?",
+              "a": "0.4. Only 0.2 and 0.4 meet the target, and 0.4 has the better precision."
+            }
+          }
+        ],
+        "mistakes": [
+          "Passing 0/1 predictions to roc_auc_score. It needs the scores, the probabilities, or it judges one threshold instead of all of them.",
+          "Shipping a model on its AUC alone. AUC says it ranks well; the threshold you pick sets the precision and recall users get.",
+          "Trusting a beautiful ROC curve when positives are very rare. Check precision, or the precision–recall curve.",
+          "Choosing the threshold on the test set. Choose on validation, then score the test set once."
+        ],
+        "next": [
+          "Day 31 · imbalanced data: the precision–recall curve's area (PR-AUC), and moving the threshold instead of resampling"
         ]
       },
       {
@@ -5125,17 +5396,6 @@
         "track": "ai",
         "title": "Decision trees and random forests",
         "minutes": 45,
-        "builds_on": "Day 8 · classification, Day 10 · the validation split, and Day 14 · overfitting and variance",
-        "points": [
-          "A decision tree predicts by asking yes/no questions about the features, one at a time (\"income < ₹30,000 a month?\"). Each leaf gives the answer: the most common class for classification, or the average for regression.",
-          "Training is greedy: at each node, try every feature and threshold, and keep the split whose two groups are purest. Then do the same inside each group.",
-          "Gini impurity measures how mixed a group is: 1 − the sum of each class's share squared. A pure group scores 0; a 50/50 split of two classes scores 0.5. A split is scored by its groups' Gini, weighted by their sizes.",
-          "Trees need no feature scaling, handle yes/no and numeric features together, and are easy to explain: follow the path to the leaf.",
-          "Left to grow, a tree keeps splitting until every leaf is pure, so it memorises the training data: high variance (Day 14). Limit it with `max_depth` or `min_samples_leaf`, chosen on validation (Day 10).",
-          "A random forest trains many deep trees, each on a bootstrap sample (rows drawn at random with repeats) and with a random subset of features tried at each split. It predicts by majority vote.",
-          "The trees make different mistakes, and voting cancels many of them, so variance falls while bias stays about the same. Forests are a strong first model for table data.",
-          "Feature importance (how much each feature cut impurity across the trees) gives a quick first look at what the model uses, but it favours features with many distinct values."
-        ],
         "say": "A decision tree splits greedily on the feature that makes its groups purest, which overfits if it grows deep; a random forest averages many trees built on random rows and features, which cuts the variance.",
         "example": [
           "Ten loan applicants: 4 defaulted and 6 repaid. Gini at the root = 1 − (0.4² + 0.6²) = 0.48.",
@@ -5147,15 +5407,15 @@
         "tasks": [
           {
             "id": "d22-ai-1",
-            "text": "In d22.py, load the data as on Day 10, but set `y = 1 - y` before the two `train_test_split` calls (Day 17 flipped after the splits; flipping first deals the rows out differently, and the numbers below assume it) (1 = malignant, 32 of the 85 validation rows). Train `DecisionTreeClassifier(random_state=0)` with no limit and print training and validation accuracy, `get_depth()` and `get_n_leaves()`: about 1.000 and 0.906, depth 6, 15 leaves. Run it with `uv run --with scikit-learn python d22.py`."
+            "text": "In d22.py, load the data as on Day 10, but set `y = 1 - y` before the two `train_test_split` calls (Day 17 flipped after the splits; flipping first deals the rows out differently, and the numbers below assume it) (1 = malignant, 32 of the 85 validation rows). Train `DecisionTreeClassifier(random_state=0)` (from sklearn.tree) with no limit, on the unscaled `X_tr`: a tree needs no scaling. `model.score(X, y)` gives a model's accuracy. Print training and validation accuracy, `get_depth()` and `get_n_leaves()`: about 1.000 and 0.906, depth 6, 15 leaves. Run it with `uv run --with scikit-learn python d22.py`."
           },
           {
             "id": "d22-ai-2",
-            "text": "Try `max_depth` from 1 to 5 and keep the best on validation: depth 3, about 0.929, with training at 0.975. Write one line on what the unlimited tree was doing."
+            "text": "Try `max_depth` from 1 to 5 (`DecisionTreeClassifier(max_depth=d, random_state=0)`) and keep the best on validation: depth 3, about 0.929, with training at 0.975. Write one line on what the unlimited tree was doing."
           },
           {
             "id": "d22-ai-3",
-            "text": "Train `RandomForestClassifier(n_estimators=200, random_state=0)`: validation about 0.94; print the three largest `feature_importances_` (concave points and radius features). Add Day 10's scaled LogisticRegression on the same split: about 0.95. One row is more than 1 point of 85, so read gaps this small as a tie."
+            "text": "Train `RandomForestClassifier(n_estimators=200, random_state=0)` (from sklearn.ensemble): validation about 0.94. Print its three largest `feature_importances_` with their names: `names = load_breast_cancer().feature_names`, and `np.argsort(forest.feature_importances_)[::-1][:3]` gives the indexes of the three largest (`np.argsort` lists the indexes smallest first, and `[::-1]` reverses them). Expect concave points and radius features. Add Day 10's scaled LogisticRegression on the same split: about 0.95. One row is more than 1 point of 85, so read gaps this small as a tie."
           },
           {
             "id": "d22-ai-dml",
@@ -5196,6 +5456,84 @@
             "source": "StatQuest",
             "views": 1494453
           }
+        ],
+        "why": "Most company data sits in tables: loans, orders, users, payments. On a table, tree models are usually the first thing to try, and interviews ask \"how does a tree choose its split?\" and \"why does a forest beat one tree?\".\n\nToday you grow a tree by hand, see why it overfits, and fix it two ways: by limiting it, and by letting many trees vote.",
+        "builds_on": "Day 8 · logistic regression, a classifier that predicts a probability, Day 10 · choosing a setting on the validation split, and Day 14 · overfitting as high variance",
+        "recall": {
+          "q": "From Day 14: as you turn a model's complexity dial up, what happens to its bias, its variance and its validation error?",
+          "a": "Bias falls and variance rises. Validation error falls at first, then climbs once the model fits noise, so you keep the setting with the lowest validation error. Today a tree's depth is that dial."
+        },
+        "goals": [
+          "Work out the Gini impurity of a group, and score a split by its two groups' Gini, weighted by size.",
+          "Explain why a tree left to grow overfits, and limit it with max_depth chosen on validation.",
+          "Say how a random forest's random rows, random features and vote lower the variance, and what they leave alone."
+        ],
+        "lesson": [
+          {
+            "lead": "A tree is a list of yes/no questions",
+            "text": "Think of a bank clerk's checklist for a loan: is the income under ₹30,000 a month? If yes, is there a guarantor? Each answer sends you down one branch until you reach a decision. A decision tree is that checklist, learned from data.\n\nEach inner node holds one question about one feature, such as \"area < 800 sq ft?\" (a condition, or split). Each leaf holds an answer: for classification, the most common class among the training rows that reached it; for regression, their average. To predict, start at the top, the root, and follow the answers down. That path is also the explanation. Each question compares one feature with a threshold, so a tree needs no scaling (Day 10), and yes/no and numeric features mix freely.",
+            "check": {
+              "q": "A rent tree's leaf holds the training flats that reached it, with rents of 12, 15 and 18 (thousand ₹). What does it predict for a new flat that lands there?",
+              "a": "15, their average: rent is a number, so this is a regression tree."
+            }
+          },
+          {
+            "lead": "Gini impurity: how mixed is a group?",
+            "text": "A good question splits the rows into groups that are each mostly one class. To compare questions you need a number for how mixed a group is. Gini impurity is 1 − the sum of each class's share squared.\n\nA pure group, all one class, scores 1 − 1² = 0. A 50/50 group of two classes scores 1 − (0.5² + 0.5²) = 0.5, the most mixed two classes can be. Read it as the chance of a wrong label if you picked a row from the group and labelled it at random in the group's own proportions.",
+            "check": {
+              "q": "A group holds 7 spam and 3 normal emails. What is its Gini impurity?",
+              "a": "Shares 0.7 and 0.3: 1 − (0.49 + 0.09) = 0.42."
+            }
+          },
+          {
+            "lead": "Choosing a split: greedy, one node at a time",
+            "text": "Training tries every feature and, for each one, every threshold between neighbouring values. Each candidate cuts the node's rows into two groups, and its score is the two groups' Gini, weighted by their sizes. The lowest score wins. Then the tree does the same inside each group, and so on down.\n\nThis is greedy: each node takes the best split it can see now and never looks ahead to whether another split would pay off two levels down. That keeps training fast, and it works well in practice.",
+            "check": {
+              "q": "A node has 10 rows. A split sends 2 rows, both one class, left, and 8 rows, 6 of one class and 2 of the other, right. What is the split's score?",
+              "a": "Left Gini 0, right 1 − (0.75² + 0.25²) = 0.375. Weighted: 0.2 × 0 + 0.8 × 0.375 = 0.3."
+            }
+          },
+          {
+            "lead": "Left alone, a tree memorises",
+            "text": "Nothing in that rule tells the tree to stop while a leaf is still mixed. So it keeps asking questions until every leaf is pure, some holding a single training row. Training accuracy reaches 100%, and the last questions exist only to place one noisy row each: Day 14's bendy curve again. Change a few training rows and the first split can change, and the whole tree below it: high variance.\n\nTwo settings hold it back. max_depth is the most questions on any path; min_samples_leaf is the fewest training rows a leaf may hold. Like any setting, choose them on the validation set (Day 10).",
+            "check": {
+              "q": "A tree of depth 18 scores 1.00 on training and 0.82 on validation. At depth 4 it scores 0.92 and 0.90. Which do you keep, and what was the deep tree doing?",
+              "a": "Depth 4: its validation score is higher. The deep tree was overfitting, with questions that fit single training rows rather than the pattern."
+            }
+          },
+          {
+            "lead": "A random forest: many different trees",
+            "text": "Ask one person to guess the number of sweets in a jar and they may be far off. Average a hundred guesses and the result is often close, because people miss in different directions and the misses cancel. That only works if the guesses are independent: a hundred people copying one guess gain nothing.\n\nA random forest grows many deep trees and makes them different in two ways. Each tree trains on a bootstrap sample: as many rows as the training set, drawn at random with repeats, so each tree sees about 63% of the rows, some of them twice or more. And at each split a tree tries only a random few features: in scikit-learn's classifier, the square root of the number of features, 5 of 30. To predict, the trees vote; scikit-learn averages their class probabilities.",
+            "check": {
+              "q": "Why pick features at random too? Wouldn't random rows be enough?",
+              "a": "If one feature is strong, every tree would split on it first and the trees would come out alike, making the same mistakes. Hiding it from some splits forces different trees, whose mistakes can cancel."
+            }
+          },
+          {
+            "lead": "Why the vote works",
+            "text": "Each deep tree has low bias, since it can fit almost any pattern, and high variance. Its mistakes come from the rows and features it happened to draw, so they differ from tree to tree, and the vote cancels many of them. Variance falls. Bias stays about the same, because a vote can't teach the trees a pattern none of them can express.\n\nSo a forest's trees are grown deep on purpose, and adding trees doesn't make it overfit: more voters only steady the vote, and past a few hundred they mostly cost time. The price is the clear explanation: one tree's path is easy to read; 200 trees' vote is not. A forest is a strong first model on table data, with little tuning.",
+            "check": {
+              "q": "Your forest of 100 trees scores 0.93 on validation. Will 1,000 trees overfit?",
+              "a": "No. More trees only steady the vote, so the score settles rather than falls. They do take longer to train and to predict."
+            }
+          },
+          {
+            "lead": "Feature importance: a first look",
+            "text": "A forest can also say which features it leaned on. A feature's importance adds up how much its splits cut the Gini impurity across all the trees, as a share of the total. It's a quick first look at what the model uses, with two cautions. It favours features with many distinct values, such as a raw amount or an id, because they offer many thresholds to try. And it says what the model used, not what causes the outcome.",
+            "check": {
+              "q": "A forest that predicts which customers will leave ranks customer_id as its most important feature. What do you suspect?",
+              "a": "An id has a different value for nearly every row, so it offers endless thresholds that can pick out single customers: memorising, not a pattern. Drop it and train again."
+            }
+          }
+        ],
+        "mistakes": [
+          "Trusting a tree's 100% training accuracy. Grown without limit it memorises; limit max_depth or min_samples_leaf, chosen on validation.",
+          "Limiting a forest's trees as hard as a single tree's. They are meant to be deep: the vote handles their variance, and shallow trees raise the whole forest's bias.",
+          "Reading feature importance as cause, or trusting it for features with many distinct values such as ids. It is a first look at what the model used."
+        ],
+        "next": [
+          "Day 24 · gradient boosting: small trees built one after another, each fixing what the trees before it got wrong",
+          "Day 35 · cross-validation: choosing settings such as max_depth from five validation scores instead of one"
         ]
       }
     ],
@@ -5474,32 +5812,22 @@
         "track": "ai",
         "title": "Gradient boosting: trees that fix each other's mistakes",
         "minutes": 45,
-        "builds_on": "Day 22 · decision trees and random forests, Day 7 · gradient descent, and Day 15 · early stopping",
-        "points": [
-          "Boosting builds trees one after another, and each new tree fixes the errors left by all the trees before it. A random forest (Day 22) builds deep trees independently and votes; boosting adds small, shallow trees in sequence.",
-          "For regression: start every prediction at one number, the mean. The residual is truth minus prediction, the opposite sign of Day 3's error, so adding a tree's guess moves each prediction toward the truth. Fit a small tree to the residuals, add learning rate × its output to every prediction, and repeat.",
-          "Why \"gradient\": for squared error, the residuals point the way the loss falls fastest, so each tree is one step of gradient descent (Day 7). For other losses, such as log loss (Day 8), the trees fit that loss's gradient instead.",
-          "The learning rate (also called shrinkage), often 0.05 to 0.1, keeps each tree's step small. Smaller steps need more trees but usually do better on new data.",
-          "Every tree lowers the training loss, so with too many trees boosting overfits. Watch the validation loss and stop when it stops falling: Day 15's early stopping.",
-          "Main settings: the number of trees, the learning rate, the tree depth (often 2 to 8) and the share of rows each tree sees. XGBoost, LightGBM and CatBoost are the well-known libraries; scikit-learn has GradientBoostingClassifier and the faster HistGradientBoostingClassifier.",
-          "The interview contrast: a forest mainly lowers variance and is hard to overfit by adding trees; boosting mainly lowers bias, is often the most accurate model on table data, and needs its learning rate and stopping point tuned."
-        ],
         "say": "Gradient boosting adds small trees one at a time, each fitted to the current errors and scaled by a learning rate, which is gradient descent done with trees; I stop adding trees when the validation loss stops falling.",
         "example": [
           "Three flats with rents of 10, 20 and 60 (thousand ₹), smallest flat first. Start every prediction at the mean, 30. Residuals: −20, −10 and +30. MSE ≈ 467.",
           "Tree 1 makes one split, the first two flats against the third, and predicts each side's average residual: −15, −15, +30. With a learning rate of 0.5, the predictions become 22.5, 22.5 and 45. MSE ≈ 129.",
           "New residuals: −12.5, −2.5 and +15. Tree 2's best split is the same one, predicting −7.5, −7.5 and +15. Adding half gives 18.75, 18.75 and 52.5. MSE ≈ 45.",
           "Each tree fixes part of what is left, and the learning rate stops any one tree from over-correcting. Training error keeps falling toward 0; validation error does not.",
-          "In a classifier the trees fit the gradient of log loss instead, and the summed scores go through the sigmoid (Day 8) to become probabilities."
+          "In a classifier the trees fit log loss's downhill direction, y − p, instead, and the summed scores go through the sigmoid (Day 8) to become probabilities."
         ],
         "tasks": [
           {
             "id": "d24-ai-1",
-            "text": "Copy d22.py to d24.py, keeping its split. Train `GradientBoostingClassifier(n_estimators=300, learning_rate=0.1, max_depth=2, random_state=0)`, and use `staged_predict_proba` with `log_loss` to get the validation loss after each tree. Print it after 10, 50, 100 and 300 trees: about 0.31, 0.16, 0.14 and 0.18."
+            "text": "Copy d22.py to d24.py, keeping its split. Train `GradientBoostingClassifier(n_estimators=300, learning_rate=0.1, max_depth=2, random_state=0)` (from sklearn.ensemble). `model.staged_predict_proba(X_va)` gives the validation probabilities after 1 tree, then 2 trees, and so on, so with `from sklearn.metrics import log_loss`, `losses = [log_loss(y_va, p) for p in model.staged_predict_proba(X_va)]` is the validation loss after each tree, and `losses[9]` is after 10 trees. Print it after 10, 50, 100 and 300 trees: about 0.31, 0.16, 0.14 and 0.18."
           },
           {
             "id": "d24-ai-2",
-            "text": "Find the number of trees with the lowest validation loss, about 106: early stopping, chosen by hand. Repeat with `learning_rate=1.0`: its best comes after only about 14 trees (about 0.18 here), and its loss jumps around far more from tree to tree before climbing to about 0.39 at 300. Run it with `uv run --with scikit-learn python d24.py`; with only 85 validation rows, a different split can move these numbers by a few points."
+            "text": "Find the number of trees with the lowest validation loss (`np.argmin(losses) + 1`, with `import numpy as np`), about 106: early stopping, chosen by hand. Repeat with `learning_rate=1.0`: its best comes after only about 14 trees (about 0.18 here), and its loss jumps around far more from tree to tree before climbing to about 0.39 at 300. Run it with `uv run --with scikit-learn python d24.py`; with only 85 validation rows, a different split can move these numbers by a few points."
           },
           {
             "id": "d24-ai-3",
@@ -5526,6 +5854,77 @@
             "source": "StatQuest",
             "views": 1088900
           }
+        ],
+        "why": "Gradient-boosted trees (XGBoost and LightGBM are the best-known libraries) win most competitions on table data and run in production for fraud, ranking and pricing. \"Forest or boosting, and why?\" and \"what does each new tree learn?\" are standard ML interview questions.\n\nToday's idea joins two you already have: Day 22's trees, and Day 7's small steps downhill.",
+        "builds_on": "Day 22 · decision trees and random forests, Day 7 · gradient descent: small steps downhill on the loss, and Day 15 · early stopping on the validation loss",
+        "recall": {
+          "q": "From Day 22: a random forest grows deep trees independently and lets them vote. Which of bias and variance does the vote lower, and which does it leave about the same?",
+          "a": "It lowers variance: the trees' different mistakes cancel. Bias stays about the same. Today's method goes after the other one, bias."
+        },
+        "goals": [
+          "Run boosting by hand on a few numbers: the residuals, a small tree's fix, and the learning rate.",
+          "Explain where the \"gradient\" in gradient boosting comes from, and what the learning rate trades.",
+          "Contrast boosting with a random forest, and choose the number of trees with early stopping."
+        ],
+        "lesson": [
+          {
+            "lead": "Each shot aims at what is left",
+            "text": "In golf, the first shot gets you near the hole, and every putt after it aims at the distance that is left. No single shot has to be perfect.\n\nBoosting builds a model the same way. It starts with a crude guess, then adds small trees one after another, and each new tree is trained on the mistakes the trees so far still make. A random forest (Day 22) grows deep trees independently and lets them vote; boosting grows shallow trees, often 2 to 8 levels deep, in sequence. Each one alone is a weak model, only a little better than a guess. Their sum is strong.",
+            "check": {
+              "q": "Can boosting train all its trees at the same time, on different machines, as a forest can?",
+              "a": "No. Each tree learns from the mistakes of the trees before it, so it has to wait for them. A forest's trees don't depend on each other."
+            }
+          },
+          {
+            "lead": "Residuals: fit each tree to the leftovers",
+            "text": "For regression, start every prediction at one number: the mean of the training labels. A row's residual is truth − prediction, what is left to fix. That is Day 3's error with the sign flipped. Google's reading uses the error, prediction − truth, and subtracts each tree instead of adding it: the same step. It also starts every prediction at 0 instead of the mean; either start works, and the mean only saves the first tree some work.\n\nNow fit a small regression tree to the residuals, not to the labels: each leaf predicts the average residual of its rows. Add the tree's output to every prediction, work out the new residuals, and fit the next tree to those.\n\nFour deliveries take 20, 24, 40 and 44 minutes. Start at the mean, 32: residuals −12, −8, +8 and +12. A one-split tree puts the first two on one side and predicts their average, −10, and +10 for the other two.",
+            "check": {
+              "q": "Add that tree's whole output. What are the new predictions and residuals?",
+              "a": "Predictions 22, 22, 42 and 42; residuals −2, +2, −2 and +2. The big pattern is fixed, and the next tree works on what is left."
+            }
+          },
+          {
+            "lead": "The learning rate: take only part of each fix",
+            "text": "In practice each tree's output is multiplied by a learning rate, also called shrinkage, before it is added: often 0.05 to 0.1. A tree fitted to the leftovers of a few hundred rows fits some of their noise too. Taking only a tenth of its fix leaves room for later trees, each seeing the residuals a little differently, to correct it.\n\nIt's Day 7's learning rate again: small steps take longer but don't overshoot. A smaller rate needs more trees to get as far, and in return it often does better on new data.",
+            "check": {
+              "q": "With a learning rate of 0.1, a tree outputs +20 for a row now predicted at 100. What is the row's new prediction?",
+              "a": "102: the prediction moves by 0.1 × 20 = 2."
+            }
+          },
+          {
+            "lead": "Why it is called gradient boosting",
+            "text": "Write one row's squared error as (y − F)², where y is the truth and F the current prediction. Its slope as F changes is −2(y − F), so the way downhill is 2(y − F): twice the residual. The residual points exactly where the loss falls fastest, and a tree fitted to the residuals, scaled by a learning rate, is one step of gradient descent (Day 7). Day 7 stepped the weights; boosting steps the predictions, with a tree to say how far each row moves. Write the loss as ½(y − F)² and the 2 cancels, which is why you'll read that the residuals are the negative gradient.\n\nFor other losses the trees fit that loss's downhill direction instead. In a classifier the trees add up a score z, the sigmoid (Day 8) turns z into a probability p, and under log loss the downhill direction for z is y − p: Day 8's slope p − y with its sign flipped, the same shape as a residual.",
+            "check": {
+              "q": "A row's label is 1 and its current probability is 0.3. Which way does the next tree push its score z, and why?",
+              "a": "Up: the downhill direction is y − p = 0.7, positive. A higher z gives a higher p, closer to the true 1, so the log loss falls."
+            }
+          },
+          {
+            "lead": "More trees: better on training, then worse on new data",
+            "text": "Every new tree lowers the training loss, since it is fitted to exactly what is left. Keep going and the leftovers are mostly noise, and the trees start fitting that: overfitting (Day 14). On new data the loss falls for a while, then turns up.\n\nSo watch the validation loss after each tree, and keep the number of trees where it was lowest: Day 15's early stopping, with trees in place of epochs. Libraries can do it for you, stopping once the validation loss hasn't improved for some number of trees.",
+            "check": {
+              "q": "After 600 trees the training loss is 0.001 and the validation loss 0.35. It was 0.20 at 150 trees. What happened, and how many trees do you keep?",
+              "a": "The trees after about 150 fitted noise in the training rows: overfitting. Keep the number with the lowest validation loss, around 150."
+            }
+          },
+          {
+            "lead": "The settings, and the interview contrast",
+            "text": "Four settings matter most: the number of trees, the learning rate, each tree's depth, and the share of training rows each tree sees (below 1 adds some of a forest's randomness). Lower the rate and allow more trees together, and pick the number with early stopping. The well-known libraries are XGBoost, LightGBM and CatBoost; in scikit-learn, GradientBoostingClassifier is the plain version and HistGradientBoostingClassifier a much faster one for big tables.\n\nThe contrast interviewers want: a forest averages deep, independent trees, so it mainly lowers variance and is hard to get wrong. Boosting adds shallow trees that each fix the last ones' leftovers, so it mainly lowers bias. It is often the most accurate model on table data, but its learning rate and stopping point need tuning.",
+            "check": {
+              "q": "You lower the learning rate from 0.1 to 0.05. What should you expect?",
+              "a": "More trees before the validation loss bottoms out, so training takes longer. In return that lowest loss is often a little better, though not always: compare the two on validation."
+            }
+          }
+        ],
+        "mistakes": [
+          "Choosing the number of trees by training loss. It falls with every tree; choose by validation loss and stop where it is lowest.",
+          "Raising the learning rate to need fewer trees. Each tree then over-corrects and the model overfits sooner; lower the rate and allow more trees.",
+          "Growing deep trees as in a forest. Each one fits noise in the leftovers and the sum overfits fast; keep them shallow, 2 to 8 levels.",
+          "Mixing up the signs. A tree fitted to residuals (truth − prediction) is added; one fitted to errors (prediction − truth), as in Google's reading, is subtracted."
+        ],
+        "next": [
+          "Day 35 · cross-validation and tuning: choosing settings such as tree depth and the number of trees from k-fold scores, not one split",
+          "Day 42 · training loops: the learning rate and early stopping again, read from a neural network's loss curves"
         ]
       }
     ],
@@ -5799,20 +6198,9 @@
         "track": "cs",
         "title": "Race conditions, critical sections and mutexes",
         "minutes": 30,
-        "builds_on": "Day 5 · threads share their process's memory, and the GIL, and Day 12 · the scheduler can pause a thread when its time slice ends",
-        "points": [
-          "A race condition: the result depends on how the threads' steps happen to interleave. Day 5 said shared memory needs locks; this is why.",
-          "`count += 1` is three steps: read count, add 1, write it back. If two threads both read 5 before either writes, both write 6, and one update is lost.",
-          "The GIL (Day 5) runs one thread at a time, but a switch can fall between the read and the write, so Python threads still race.",
-          "A critical section is the code that touches shared data and must run in one thread at a time.",
-          "A mutex (a lock) guards it: take the lock before, release it after, and any other thread that asks for it waits. In Python: `lock = threading.Lock()` and `with lock:`, which releases the lock even if an exception is raised.",
-          "Check-then-act is a race too: `if key not in cache: cache[key] = load(key)` lets two threads both see the key missing. The check and the act must sit under the same lock.",
-          "Keep critical sections short: everything inside runs one thread at a time, so a slow call inside a lock makes every thread queue.",
-          "Two threads that each hold one lock and wait for the other's are stuck for good: a deadlock. Taking locks in the same order everywhere avoids it; Day 40 covers it properly."
-        ],
         "say": "A race condition happens when threads interleave a read-modify-write on shared data; I put the whole read, check and write in one short critical section guarded by a mutex, in Python `with lock:`.",
         "example": [
-          "Two threads each run `count += 1` once, starting from count = 5. The line is three steps: read count, add 1, write it back.",
+          "Replay step 2's lost update with count = 5:",
           "Thread A reads 5. The scheduler pauses A (Day 12) and runs B, which also reads 5, adds 1 and writes 6.",
           "A resumes with its old 5, adds 1 and writes 6. Two increments ran, but count went up by one: a lost update.",
           "With a lock, A takes it, then reads, adds and writes. B's `with lock:` waits until A releases it, then B reads 6 and writes 7.",
@@ -5821,7 +6209,7 @@
         "tasks": [
           {
             "id": "d26-cs-1",
-            "text": "In d26.py, start with `balance = 500` and 10 threads that each call `withdraw(100)`, which checks `if balance >= amount`, calls `time.sleep(0.001)`, then subtracts. Join the threads and print the balance: −500, because all ten passed the check before anyone subtracted."
+            "text": "In d26.py, `import threading, time` and start with `balance = 500`. Write `withdraw(amount)`: it says `global balance` (it changes a variable made outside the function), checks `if balance >= amount`, calls `time.sleep(0.001)`, then subtracts. Make 10 threads with `threads = [threading.Thread(target=withdraw, args=(100,)) for _ in range(10)]`, call `t.start()` on each, then `t.join()` on each (join waits until that thread has finished). Print the balance: −500, because all ten passed the check before anyone subtracted. Run it with `python3 d26.py`."
           },
           {
             "id": "d26-cs-2",
@@ -5829,11 +6217,11 @@
           },
           {
             "id": "d26-cs-3",
-            "text": "Run 4 threads that each do `count += 1` a million times; a recent Python may print 4,000,000 by luck of where threads switch. Then split the line into `current = count`, `time.sleep(0)`, `count = current + 1` with 1,000 loops each: about 1,010 instead of 4,000, until you add the lock."
+            "text": "Run 4 threads that each do `count += 1` a million times (with `global count`); a recent Python may print 4,000,000 by luck of where threads switch. Then split the line into `current = count`, `time.sleep(0)`, `count = current + 1` with 1,000 loops each: about 1,000 instead of 4,000 (often exactly 1,000, sometimes up to about 1,300, and on a rare run far more, even 4,000, when one thread finishes before the next starts; run it again), until you add the lock."
           }
         ],
         "primary": {
-          "title": "Operating Systems: Three Easy Pieces · Concurrency: An Introduction (PDF): read §26.3 Why It Gets Worse: Shared Data, §26.4 The Heart Of The Problem: Uncontrolled Scheduling and §26.5 The Wish For Atomicity",
+          "title": "Operating Systems: Three Easy Pieces · Concurrency: An Introduction (PDF): read §26.4 The Heart Of The Problem: Uncontrolled Scheduling",
           "url": "https://pages.cs.wisc.edu/~remzi/OSTEP/threads-intro.pdf",
           "kind": "article",
           "source": "OSTEP"
@@ -5851,6 +6239,80 @@
             "kind": "article",
             "source": "Python docs"
           }
+        ],
+        "why": "\"This counter is wrong under load\" and \"two people booked the same seat\" are both race conditions, and concurrency questions turn up in backend, LLD and system design rounds alike. The fix, a lock around the right lines, is short; seeing which lines need it is the skill.",
+        "builds_on": "Day 5 · threads share their process's memory, and the GIL, and Day 12 · the scheduler can pause a thread when its time slice ends",
+        "recall": {
+          "q": "From Day 12: under round robin, what happens to a job whose quantum runs out before it is done?",
+          "a": "The scheduler pauses it, saves where it was (a context switch) and puts it at the back of the ready queue, and another job runs. Today: that pause can land between any two steps of your code, even inside one line."
+        },
+        "goals": [
+          "Trace how two threads lose an update on a shared value, step by step.",
+          "Find the critical section in a piece of code, check-then-act included, and guard it with a lock in Python.",
+          "Keep critical sections short, and say why two locks taken in different orders can freeze a program."
+        ],
+        "lesson": [
+          {
+            "lead": "One shared notebook, two writers",
+            "text": "Two flatmates log the electricity units in a shared notebook. Each one reads the total, works out the new one on a scrap of paper, then writes it back. If both read 40 before either writes, both write 45 for their own 5 units, and 5 units vanish. Neither did anything wrong alone: the trouble is how their steps interleaved.\n\nThreads of one process share its memory (Day 5), so they are the flatmates. A race condition is a bug where the result depends on how the threads' steps happen to interleave. Run the same program twice and you can get two different answers.",
+            "check": {
+              "q": "Two threads each add 1 to a shared value that starts at 7, and it ends at 8. What must have happened?",
+              "a": "Both read 7 before either wrote back. Each wrote 7 + 1 = 8, so one update was lost."
+            }
+          },
+          {
+            "lead": "One line, three steps",
+            "text": "`count += 1` looks like one step, but the machine runs it as three: read count, add 1, write the result back. OSTEP shows them as three machine instructions, with the value held in eax, a register: the CPU's own scratch slot, saved and restored with each thread at a context switch (OSTEP keeps them in the thread's TCB, its thread control block).\n\nThe scheduler (Day 12) can end a thread's time slice between any two of them. Two shop tills each sell a kettle with `stock -= 1`, from 10. Till A reads 10 and is paused. Till B reads 10, subtracts 1 and writes 9. A resumes with its old 10 and also writes 9. Two kettles sold, and the stock went down by one: a lost update.",
+            "check": {
+              "q": "Stock is 10 and three tills each sell one kettle. With the worst timing, what can the stock end at?",
+              "a": "9: all three read 10 before any of them writes, and each writes 9. Two sales are lost."
+            }
+          },
+          {
+            "lead": "The GIL doesn't save you",
+            "text": "Python's GIL (Day 5) lets only one thread run Python code at a time, yet threads still collide: the race needs no two threads running at once, only a switch between the read and the write.\n\nWhere switches fall is luck. A recent CPython may run a tight `count += 1` loop for millions of rounds without a bad switch, and print the right total. Add anything that gives up the CPU between the read and the write, such as a network call or a sleep, and the gap opens wide.",
+            "check": {
+              "q": "Your threaded counter printed the right total ten runs in a row. Is it safe?",
+              "a": "No. The race needs one unlucky switch, so ten lucky runs prove nothing. Threads that read, change and write shared data without a lock can lose updates."
+            }
+          },
+          {
+            "lead": "Critical sections and the mutex",
+            "text": "A critical section is the code that touches shared data and must run in one thread at a time: the read, the change and the write together. A mutex (from mutual exclusion; also simply a lock) guards it, like the single key to a one-person washroom. A thread takes the lock before the critical section and releases it after; any other thread that asks for it meanwhile waits.\n\nIn Python: `lock = threading.Lock()`, created once and shared by every thread, then `with lock:` around the critical section. The with block releases the lock when it ends, even if an exception is raised inside, so an error can't leave it locked for ever. Every piece of code that touches that data must take the same lock.",
+            "check": {
+              "q": "Two functions both change `stock`. One wraps its update in `with lock:`; the other doesn't. Is stock safe?",
+              "a": "No. The second function never waits for the lock, so it can still interleave with the first. Every update to the shared data must take the same lock."
+            }
+          },
+          {
+            "lead": "Check-then-act is a race too",
+            "text": "A race can hide in code where no single line looks risky. `if key not in cache: cache[key] = load(key)` checks, then acts on what it saw. Two threads can both find the key missing before either stores it, so both load it and one result overwrites the other. Booking the last seat goes the same way: both see it free, and both book it.\n\nThe check and the act are one critical section: put both inside the same `with lock:`. A lock around only the act still lets both threads pass the check first.",
+            "check": {
+              "q": "A booking function checks `if seat in free:`, then calls `free.remove(seat)` and records the booking. Where does the lock go?",
+              "a": "Around the check, the remove and the record together. Locking only the remove still lets two threads both pass the check and both believe the seat is theirs."
+            }
+          },
+          {
+            "lead": "Short critical sections, and one order for locks",
+            "text": "Everything inside a lock runs one thread at a time. Put a slow call inside, such as a download, and every other thread queues behind it: safe, and slow. Keep only the shared-data lines inside, and do the slow work before or after.\n\nTwo locks bring a new trap. Thread 1 holds lock A and waits for B; thread 2 holds B and waits for A. Neither can ever move: a deadlock. Taking locks in the same order everywhere, always A before B, prevents it. Day 40 covers deadlock properly.",
+            "check": {
+              "q": "A function takes the lock, downloads a file for 1 second, then adds the result to a shared dict. Eight threads run it. About how long does it take, and what is the fix?",
+              "a": "About 8 seconds: the downloads run one after another. Download outside the lock and take it only to add to the dict; the downloads then overlap, in about 1 second."
+            }
+          }
+        ],
+        "mistakes": [
+          "Trusting a run that came out right. A race needs an unlucky switch, so it can pass a hundred runs and fail in production; reason about which lines touch shared data.",
+          "Locking the write but not the read or the check. The read, the change and the write, or the check and the act, are one critical section.",
+          "Creating the lock inside the function. Each call then gets its own lock and nobody ever waits; create one lock and share it."
+        ],
+        "next": [
+          "Day 33 · semaphores: a lock that lets a set number of threads in, and producer–consumer through a bounded queue",
+          "Day 40 · deadlock: the four conditions behind today's two-lock freeze, and how to prevent it",
+          "Day 47 · Python concurrency: the GIL with threads, processes and asyncio side by side",
+          "Day 82 · isolation levels: today's lost update, between two database transactions",
+          "Day 86 · concurrency for LLD: a lock inside a class, and a thread-safe dict",
+          "Day 102 · contention: locks and optimistic concurrency against double booking"
         ]
       }
     ],
@@ -6272,29 +6734,19 @@
         "track": "ai",
         "title": "Embeddings: things as vectors, cosine similarity",
         "minutes": 45,
-        "builds_on": "Day 1 · features are numbers, and Day 3 · w1 × x1 + w2 × x2 + …, which multiplies two lists of numbers pairwise and adds them up",
-        "points": [
-          "An embedding turns a thing (a word, a sentence, a product, a user) into a list of numbers, a vector, so that similar things get nearby vectors.",
-          "One-hot coding gives each word its own position, so every pair of words is equally far apart and \"cat\" is no closer to \"kitten\" than to \"car\". Embeddings are dense, with a few hundred numbers, and learnt so that distance means something.",
-          "They are learnt from data. word2vec learns from the words around each word; sentence models are trained so that matching pairs, such as a question and its answer, land close together.",
-          "The dot product a · b multiplies matching positions and adds them up. Cosine similarity = a · b ÷ (length of a × length of b): the cosine of the angle between them. 1 means the same direction, 0 unrelated, −1 opposite.",
-          "Cosine looks only at direction, not length. If every vector is first scaled to length 1 (normalised), cosine is just the dot product. With each vector as a row of a matrix E, `E @ E.T` puts the dot product of rows i and j at [i][j]: every similarity at once.",
-          "Semantic search: embed the documents once, embed the query, and return the top k by cosine. This is the retrieval step in RAG and in recommendations; Day 108 builds it properly.",
-          "Checking every stored vector costs O(n × d) per query, for n vectors of d numbers. At millions of vectors, an approximate nearest-neighbour index trades a little accuracy for speed.",
-          "Only compare vectors from the same model: two models' numbers mean different things. And similar is not the same as correct: a close match can still be the wrong answer."
-        ],
         "say": "An embedding maps text or items to vectors so that similar things point the same way; I compare them with cosine similarity, which after normalising is a dot product, and search by taking the top k.",
         "example": [
           "Toy embeddings with 3 numbers (real ones have hundreds): cat = [0.9, 0.8, 0.1], kitten = [0.8, 0.9, 0.2], car = [0.1, 0.2, 0.9].",
           "cat · kitten = 0.72 + 0.72 + 0.02 = 1.46. Lengths: cat = √(0.81 + 0.64 + 0.01) ≈ 1.21, and kitten ≈ 1.22.",
           "cosine(cat, kitten) = 1.46 ÷ (1.21 × 1.22) ≈ 0.99: almost the same direction.",
           "cat · car = 0.09 + 0.16 + 0.09 = 0.34, and car's length ≈ 0.93, so cosine(cat, car) = 0.34 ÷ (1.21 × 0.93) ≈ 0.30: far apart.",
-          "[1.8, 1.6, 0.2] is cat doubled. Its cosine with cat is exactly 1.0: cosine ignores length and compares only direction."
+          "[1.8, 1.6, 0.2] is cat doubled. Its cosine with cat is exactly 1.0, though its raw dot product with cat is 2.92, double cat · cat: cosine ignores length and compares only direction.",
+          "Normalised, cat ≈ [0.74, 0.66, 0.08] and kitten ≈ [0.66, 0.74, 0.16], and their plain dot product is the same 0.99. With all three as the rows of E, `E @ E.T` gives every pair at once."
         ],
         "tasks": [
           {
             "id": "d29-ai-1",
-            "text": "In d29.py, with numpy, write `cosine(u, v)` and `top_k(query, matrix, k)`, which returns the indexes of the k rows most similar to query. Check the example: about 0.99 for cat and kitten, and 0.30 for cat and car."
+            "text": "In d29.py, with numpy, write `cosine(u, v)`: `u @ v` is the dot product and `np.linalg.norm(u)` the length. Then write `top_k(query, matrix, k)`, which returns the indexes of the k rows most similar to query: work out each row's cosine into an array `sims`, and `np.argsort(-sims)[:k]` gives the indexes of the k largest. Make the vectors with `np.array([...])`, since `@` doesn't work on plain lists, and check the example: about 0.99 for cat and kitten, and 0.30 for cat and car."
           },
           {
             "id": "d29-ai-2",
@@ -6302,7 +6754,7 @@
           },
           {
             "id": "d29-ai-3",
-            "text": "Read the table: the refund pair should score about 0.5 while unrelated pairs stay near 0.1. Then encode \"how long does a refund take\" the same way and use your top_k to find its two closest sentences: the refund lines."
+            "text": "Read the table: the refund pair should score about 0.5 while unrelated pairs stay near 0.1. Then encode \"how long does a refund take\" as a plain string, `model.encode(\"how long does a refund take\", normalize_embeddings=True)`, so it is one vector, not a list of one, and use your top_k to find its two closest sentences: the refund lines."
           }
         ],
         "primary": {
@@ -6312,12 +6764,6 @@
           "source": "Google ML Crash Course"
         },
         "extras": [
-          {
-            "title": "Machine Learning Crash Course · Embeddings: Embedding space",
-            "url": "https://developers.google.com/machine-learning/crash-course/embeddings/embedding-space",
-            "kind": "article",
-            "source": "Google ML Crash Course"
-          },
           {
             "title": "Cosine similarity",
             "url": "https://en.wikipedia.org/wiki/Cosine_similarity",
@@ -6331,6 +6777,80 @@
             "source": "StatQuest",
             "views": 615550
           }
+        ],
+        "why": "\"Find me products like this one\", \"search the help pages for what the user meant, not the words they typed\", \"fetch the right paragraphs before the model answers\": each is the same move. Turn every item into a list of numbers so that similar items point the same way, then look for the nearest ones.\n\nInterviewers ask how you would find similar things and why you'd use cosine similarity. Neural network layers (Day 36) and attention (Day 52) are built from today's dot products.",
+        "builds_on": "Day 1 · features are numbers, and Day 3 · w1 × x1 + w2 × x2 + …, which multiplies two lists of numbers pairwise and adds them up",
+        "recall": {
+          "q": "From Day 3: a flat has area 60 and floor 3. The weights are w1 = 2 for area and w2 = 5 for floor, and b = 10. What does the model predict?",
+          "a": "2 × 60 + 5 × 3 + 10 = 145. The first part, multiplying two lists position by position and adding up, has a name of its own: the dot product, today's main tool."
+        },
+        "goals": [
+          "Say what an embedding is, and why it beats one-hot coding for finding similar things.",
+          "Work out a dot product and a cosine similarity by hand, and compare many vectors at once with one matrix product.",
+          "Describe semantic search as the top k by cosine, with its cost and its limits."
+        ],
+        "lesson": [
+          {
+            "lead": "Things as points on a map",
+            "text": "On a map, two shops that are close together have close coordinates. Do the same for food: give every dish two numbers, how much it is like a sandwich and how much like a dessert. A hot dog and a shawarma land near each other; apple strudel lands far away. Today's reading draws exactly this.\n\nAn embedding gives each thing (a word, a sentence, a product, a user) a list of numbers, called a vector, so that similar things get nearby vectors. Two numbers can be drawn on paper; real embeddings use a few hundred, and their positions rarely mean anything as clear as \"dessert\".",
+            "check": {
+              "q": "On the sandwich–dessert map, a hot dog sits at (0.9, 0.0) and a gulab jamun at (0.0, 0.9). Where would a jam sandwich go, roughly?",
+              "a": "High on both, say (0.8, 0.6): near the sandwiches on one number and near the desserts on the other. Each number is one way two dishes can be alike."
+            }
+          },
+          {
+            "lead": "The dot product: multiply and add",
+            "text": "To compare two vectors you need arithmetic, and it starts with Day 3's weighted sum. The dot product a · b multiplies matching positions and adds them up: [1, 2, 3] · [4, 5, 6] = 4 + 10 + 18 = 32. In numpy it is `a @ b`.\n\nA vector's length is the dot product with itself, square-rooted: [3, 4] has length √(9 + 16) = 5, the straight-line distance from 0 to the point, as on a map.",
+            "check": {
+              "q": "What is [2, 1, 2] · [1, 0, 0], and what is the length of [2, 1, 2]?",
+              "a": "2 + 0 + 0 = 2. Length √(4 + 1 + 4) = 3."
+            }
+          },
+          {
+            "lead": "Cosine similarity: same direction, whatever the length",
+            "text": "A raw dot product grows with length, so a long vector looks similar to everything. Divide by both lengths and only the direction is left: cosine similarity = a · b ÷ (length of a × length of b), the cosine of the angle between the two arrows.\n\nTake a = [3, 4]. Against [4, 3] the cosine is 24 ÷ (5 × 5) = 0.96: nearly the same direction. Against [6, 8], which is a doubled, it is exactly 1: same direction, so length doesn't matter. Against [4, −3] it is 0: at right angles, unrelated. Against [−3, −4] it is −1: opposite. Real sentence embeddings mostly score between about 0 and 1.",
+            "check": {
+              "q": "Two reviews are embedded as [1, 2] and [10, 20]. What is their cosine similarity, and why?",
+              "a": "1. The second is the first times 10, so it points the same way; cosine ignores the length."
+            }
+          },
+          {
+            "lead": "Why not one number per word?",
+            "text": "The simplest coding is one-hot: give each word its own position, a 1 there and 0 everywhere else. With three words, tea = [1, 0, 0], chai = [0, 1, 0] and tyre = [0, 0, 1]. Every pair has dot product 0, so tea is no closer to chai than to tyre. And with 10,000 words each vector holds 10,000 numbers, nearly all zeros.\n\nEmbeddings are dense instead: a few hundred numbers, all in use, learnt from data so that distance means something. word2vec learns a word's vector from the words around it: \"rode a horse\" and \"rode a burro\" share neighbours, so horse and burro end up close. That gives one vector per word whatever its sense, so the river bank and the money bank share one. Sentence models, like today's task's, are trained so that pairs that belong together, such as a question and its answer, land close.",
+            "check": {
+              "q": "With one-hot coding over 10,000 words, how many numbers is each vector, and what is the cosine of any two different words?",
+              "a": "10,000 numbers, and the cosine is always 0: no two words share a position, so one-hot can't say which words are alike."
+            }
+          },
+          {
+            "lead": "Normalise, then compare everything at once",
+            "text": "Divide each vector by its length and every vector has length 1 (it is normalised). Then cosine is just the dot product, with no lengths to work out per query.\n\nStack the normalised vectors as the rows of a matrix E, one row per item. `E.T` is E flipped, rows turned into columns, and `@` multiplies matrices: `E @ E.T` puts row i · row j at position [i][j], every pair's similarity in one call. With rows [0.6, 0.8], [0.8, 0.6] and [1, 0], it gives 1 down the diagonal (each row with itself), 0.96 for rows 0 and 1, 0.6 for rows 0 and 2, and 0.8 for rows 1 and 2. For one query q, `E @ q` scores it against every row.",
+            "check": {
+              "q": "Same three rows, and a query q = [0, 1]. What does `E @ q` give, and which row is most similar?",
+              "a": "[0.8, 0.6, 0]: each row's second number. Row 0 is most similar, and row 2 is at right angles to q."
+            }
+          },
+          {
+            "lead": "Semantic search, and what it costs",
+            "text": "Semantic search finds by meaning, not shared words: embed the documents once and store E, then for each query embed it the same way, score `E @ q` and return the top k. That is the retrieval step of RAG (retrieval-augmented generation: fetch the relevant text, then hand it to a language model to answer from), and of \"more like this\" recommendations. Day 108 builds it properly.\n\nChecking every stored vector costs n × d multiply-adds per query, for n vectors of d numbers. At millions of vectors that is slow, so an approximate nearest-neighbour index checks only a small, likely part of them, trading a little accuracy for a lot of speed.\n\nTwo limits. Only compare vectors from the same model: two models' numbers mean different things. And similar is not correct: \"how do I cancel my order\" sits close to \"how do I place an order\", but the answers differ.",
+            "check": {
+              "q": "You store 2 million vectors of 768 numbers. About how many multiply-adds does one exact search take?",
+              "a": "2,000,000 × 768 ≈ 1.5 billion, for every query. That is why large systems use an approximate index."
+            }
+          }
+        ],
+        "mistakes": [
+          "Ranking by raw dot product on vectors that aren't normalised: a long vector wins for its length alone. Normalise first, or use cosine.",
+          "Comparing vectors from two models, or two versions of one model. Re-embed everything when the model changes.",
+          "Normalising the stored vectors but not the query. Encode both the same way, or the scores stop being cosines.",
+          "Taking the nearest match as the right answer. Similar is not correct: check what comes back."
+        ],
+        "next": [
+          "Day 36 · neural network layers: X @ W works out every neuron's weighted sum at once, as E @ E.T did every dot product",
+          "Day 49 · a neural language model learns its own embedding table, one vector per character",
+          "Day 52 · attention scores every pair of tokens with a dot product, Q Kᵀ, today's E @ E.T trick",
+          "Day 108 · RAG 1: chunking documents, embedding them and searching the vectors",
+          "Day 113 · RAG 2: hybrid search and reranking, for when the nearest vector isn't the best answer"
         ]
       }
     ],

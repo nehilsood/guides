@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Swarm That Split What Couldn't Be Split</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 69 · extra · Day 59 · about 10 minutes</div>
+    <h1>The swarm that split what couldn't be split</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-49">AI Agent Engineering Interview #49 · The Agent Swarm Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “On financial-report analysis, our leaderless swarm of agents clearly outscored one agent working alone. So we copied the design to a second product, where the agent plans a job and then carries it out step by step. Same models, equally good prompts, and the swarm now loses to the lone agent. What did we fail to look at before copying it?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>A multi-agent system and its handoffs are from <a href="0020-the-team-built-for-one-shape.html">guide 20</a>; the shape of who talks to whom is its topology (<a href="0021-the-refiners-that-ran-out-of-ideas.html">guide 21</a>). A <b>decentralised</b> swarm has no boss: agents message each other directly and reach agreement. A <b>centralised</b> one has an orchestrator that hands out subtasks and combines results.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It's a new domain, so tune the swarm for it: a coordinator on top, longer discussions.”</p>
+      <p><strong>Trap B:</strong> “Swarms are hype. Go back to one agent everywhere.”</p>
+      <p>Trap A adds coordination to a task that is suffering from coordination. Trap B can't explain why the swarm won at finance. Both skip asking what shape the work has.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd check whether the steps need each other's results, and Kim et al.'s traces show both cases. On their finance benchmark a lone agent searched news, then filings, one at a time; a team took news, filings and operational impact in parallel and combined them. On PlanCraft a lone agent crafted an item in three turns: look up the recipe, move the materials, craft. Teams broke that up and spent the budget on messages, yet each turn acts on the inventory the last one left.</p>
+      <p>With prompts, tools and token budgets matched, a decentralised team beat a single agent by 74.5% on finance and lost 41.5% on PlanCraft, where every team design lost 39 to 70%. So before adding agents I'd draw which steps need which results. A chain that changes shared state stays with one agent; helpers get only read-only lookups.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A small brewery has two jobs this week. The first is the annual stock count: five staff take the five cold rooms, nobody waits for anyone else's tally, and a miscounted stack of kegs in room three is fixed by recounting room three.</p>
+    <p>The second is one batch of beer, handed between five brewers on different shifts who pass notes. How many hops go in depends on the sugar the mash actually reached; when to cool depends on how the yeast is actually doing. Each brewer works from the last shift's note, not the tank, the notes take longer than the work, and if the mash came out thin, every later stage brews on top of it.</p>
+    <p>The stock count is a <b>decomposable</b> task: its parts are independent. The brew has <b>sequential dependency</b>: each step needs the real result of the one before. What the steps read and change, the tank or the agent's current files and inventory, is <b>shared state</b>.</p>
+    <div class="flows" aria-label="Decomposable compared with sequential work">
+      <div class="flow">
+        <div class="flow-label">Decomposable: report analysis</div>
+        <div class="strip"><span class="box">News</span><span class="box">Filings</span><span class="box">Operations</span><span class="arrow">→</span><span class="box">Combine findings</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Sequential: plan and execute</div>
+        <div class="strip"><span class="box">Step 1 changes state</span><span class="arrow">→</span><span class="box">Step 2 needs that state</span><span class="arrow">→</span><span class="box">Step 3 needs step 2's</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A travel agent must find hotel options in three cities, then book a route where each night's booking depends on when yesterday's train actually arrives. Which half would you split across agents, and which would you keep in one?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: same team designs, opposite results</h2>
+    <ol>
+      <li><b>A fair comparison.</b> <a href="https://arxiv.org/abs/2512.08296">Kim et al.</a> (<a href="0022-the-agents-that-stopped-adding-up.html">guide 22</a>; Google and MIT; v3, April 2026) ran 260 configurations across six agentic benchmarks: one single agent and four team designs (independent, centralised, decentralised, hybrid), three model families, “identical task prompts, tools, and computational budgets”.</li>
+      <li><b>Finance splits.</b> On Finance-Agent, a benchmark of multi-step quantitative reasoning and risk assessment over company financials, every team beat the single agent, by 57% to 80.8%: centralised scored 0.631 and decentralised 0.609, against 0.349 alone. Their traces show why: a lone agent searched news, then filings, one after another with too little breadth; a team split news, filings and operational impact, then combined them.</li>
+      <li><b>Planning doesn't.</b> On PlanCraft, crafting items in Minecraft, every team lost, by 39% to 70%. The single agent scored 0.568; decentralised 0.332, centralised 0.282, independent 0.170. A lone agent crafted an item in three turns: look up the recipe, move the materials, craft. Teams split that into “research recipe” and “check inventory” subtasks the authors call redundant, “consuming token budget on coordination rather than reasoning”.</li>
+      <li><b>Errors travel.</b> Teams with no checking between agents amplified errors 17.2 times; an orchestrator held it to 4.4 times. In a sequential task, my reasoning: an early wrong step becomes every later step's starting point, and nothing downstream can undo it short of rerunning the chain.</li>
+      <li><b>It matches practice.</b> Anthropic's research system, with a lead agent and parallel subagents, beat a single agent by 90.2% on breadth-first research, but used about 15 times the tokens of a chat. Its engineers name domains needing a shared context or “many dependencies between agents” as a poor fit, including most coding, as guide 20 said.</li>
+      <li><b>It can be predicted, roughly.</b> Kim et al.'s regression on measured task and coordination properties picked the best design with 87% accuracy on held-out configurations. And once a single agent already scores above about 45%, extra agents tended to cost more than they added.</li>
+      <li><b>Map the dependencies first</b> (our checklist). Draw the steps with an arrow wherever one needs another's output. Steps that change something a later step reads, such as files, an inventory or a booking, form a chain: keep it in one agent. Pieces with no arrows between them can go to parallel agents, provided a wrong one can be checked and redone alone.</li>
+    </ol>
+    <p><b>Worked example, with Kim et al.'s numbers.</b> Change against the single agent:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Design</th><th>Finance-Agent (single: 0.349)</th><th>PlanCraft (single: 0.568)</th></tr></thead>
+        <tbody>
+          <tr><td>Centralised</td><td class="num">+80.8%</td><td class="num">−50.3%</td></tr>
+          <tr><td>Decentralised</td><td class="num">+74.5%</td><td class="num">−41.5%</td></tr>
+          <tr><td>Hybrid</td><td class="num">+73.1%</td><td class="num">−39.1%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Same designs, same budgets; the sign flips with the task. Check: 0.609 ÷ 0.349 ≈ 1.745, and 0.332 ÷ 0.568 ≈ 0.585, a 41.5% drop.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Would adding an orchestrator rescue the planning workload?</p><p>Unlikely. In Kim et al.'s controlled study, a centralised team with an orchestrator lost 50.3% to the lone agent on PlanCraft, worse than the decentralised team's 41.5%. The orchestrator did contain error amplification (4.4 times against 17.2 for unchecked teams), but the loss came from splitting a sequential task at all.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Is there any place for several agents in a planning task?</p><p>For read-only work that feeds one planner: parallel searches or lookups, as in Anthropic's research system, whose subagents search in parallel for a lead agent. Keep every step that changes state in the one agent that holds it (our design).</p></div>
+      <div class="fu" id="fu-3"><p class="q">Can you predict the right design before building it?</p><p>Partly. Kim et al. fitted a model on measured task and coordination properties that picked the best architecture with 87% accuracy on held-out configurations. They also found that once a single agent already scores above roughly 45%, extra agents tend to cost more than they add.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What task property decides whether a swarm beats one agent, and how do you test for it?</summary><p>Whether its steps need each other's results. Draw an arrow wherever one step needs another's output: a chain of steps that change shared state belongs in one agent; pieces with no arrows between them can run in parallel, provided a wrong one can be checked and redone alone.</p></details>
+      <details class="cy" id="cy-2"><summary>In Kim et al.'s Google study, how did a decentralised team do on Finance-Agent and on PlanCraft?</summary><p>On Finance-Agent it scored 0.609 against a single agent's 0.349, 74.5% better. On PlanCraft, a Minecraft crafting-plan benchmark, it scored 0.332 against 0.568, 41.5% worse, with prompts, tools and token budgets matched.</p></details>
+      <details class="cy" id="cy-3"><summary>Why does an early mistake hurt a sequential task more than a decomposable one?</summary><p>In a decomposable task a wrong part touches nothing else, so it can be checked and redone on its own. In a sequential task every later step starts from the state the wrong step left, so the mistake is built on rather than averaged away.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2512.08296">Towards a Science of Scaling Agent Systems</a> (Kim et al., 2025): the Finance-Agent and PlanCraft traces.</li>
+      <li><a href="https://research.google/blog/towards-a-science-of-scaling-agent-systems-when-and-why-agent-systems-work/">Google Research's summary</a> of the same study.</li>
+      <li><a href="https://www.anthropic.com/engineering/multi-agent-research-system">How we built our multi-agent research system</a> (Anthropic, 2025): where parallel agents pay off.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-49">AI Interview Prep, AI Agent Engineering Interview #49</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Update That Rounded to Nothing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 87 · extra · Day 96 · about 15 minutes</div>
+    <h1>The update that rounded to nothing</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-30-the">LLM System Design Interview #30 · The Precision Allocation Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A 40-billion-parameter model won't fit for training on eight H100s, so a teammate converts everything, weights and Adam's state included, to BF16. Training goes wrong straight away. Which rule of mixed-precision training was broken, and why does it matter?”
+      <small>Senior AI Engineer interview, Meta</small>
+    </div>
+    <p>This builds on Day 87, “Quantisation: int8 and int4, and what they cost”, and its step on training number formats, and on <a href="0034-the-optimizer-that-outgrew-the-gpu.html">guide 34</a>, which counted what Adam stores per weight: its momentum <b>m</b> and its average squared gradient <b>v</b>. An H100 has 80 GB of memory in its <a href="https://www.nvidia.com/en-us/data-center/h100/">SXM version</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “BF16 can't hold big or tiny numbers. Use FP16 instead.”</p>
+      <p><strong>Trap B:</strong> “Half precision is touchy. Add gradient clipping and a lower learning rate.”</p>
+      <p>A has it backwards: BF16 covers the same range as FP32, while FP16 covers far less. The problem is how finely BF16 can tell two nearby numbers apart. B lowers the learning rate, which makes each update smaller, and small updates are exactly what BF16 loses.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The rule: compute in 16 bits, but keep anything that accumulates in FP32: the master weights, Adam's m and v, and big sums like the loss and softmax. BF16 has FP32's range but only 8 significant bits, 7 stored plus one implied: two to three decimal digits. An update much smaller than the weight it's added to rounds back to the old weight; at a weight of 0.3, any step under about 0.001 vanishes. Gopher's team found BF16 weights left many layers stale for that reason; on a 417-million-parameter test model, an FP32 copy in the optimizer state matched full FP32.</p>
+      <p>The reason for the cast was memory: mixed-precision Adam needs 16 bytes per parameter, 640 GB for 40B, the whole of eight 80 GB GPUs. I'd keep the FP32 copy and find memory elsewhere, or keep BF16 weights with stochastic rounding or Kahan summation.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A long-distance train has a logbook for its total distance, but the clerk may only write three significant figures. The book says 12,300 km. Today's hop is 40 km: 12,340 rounds back to 12,300, so the book doesn't change. Run 40 km hops all year and the book still says 12,300. Head office keeps a second ledger with every digit; there the hops add up to thousands of kilometres.</p>
+    <p>A computer stores a decimal number like scientific notation: a sign, an <b>exponent</b> that says how big (the range), and a <b>mantissa</b> that holds the digits (the precision). Formats split their bits differently. <a href="https://arxiv.org/abs/1905.12322">Kalamkar et al.</a> give the split as sign, exponent and mantissa bits:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Format</th><th>Bits (sign, exponent, mantissa)</th><th>Largest value</th><th>Gap between 1 and the next number</th></tr></thead>
+        <tbody>
+          <tr><td>FP32</td><td>1, 8, 23</td><td class="num">3.40e38</td><td class="num">about 0.0000001</td></tr>
+          <tr><td>FP16</td><td>1, 5, 10</td><td class="num">65,504</td><td class="num">0.001</td></tr>
+          <tr><td>BF16</td><td>1, 8, 7</td><td class="num">3.38e38</td><td class="num">0.0078</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A normal number's leading 1 isn't stored, so each format holds one more significant bit than its mantissa: BF16 has 8. BF16 is FP32 with its last 16 mantissa bits dropped: the same range, far less precision (the gaps are 2 to the power −23, −10 and −7, our arithmetic). The logbook is a BF16 weight; the head-office ledger is an FP32 <b>master copy</b>. Doing the heavy maths in 16 bits but keeping the running totals in 32 is <b>mixed precision</b>.</p>
+    <div class="think"><b>Think about it.</b> Adam's v is updated each step as 0.999 × v + 0.001 × (new squared gradient). If v is stored in BF16, how big must the change be to register? Say v starts at some value and the squared gradients jump to four times its starting value and stay there: the first step adds 0.001 × 3v, moving v by 0.3%. BF16's gaps are 0.4% to 0.8% of the value, and a change registers only once it passes half a gap, 0.2% to 0.4%. So it depends where v sits. In our simulation (numpy with the ml_dtypes BF16 type, 1,000 steps), v starting at 1.0 never moved, while FP32, from 1.0, reached 2.90; v starting at 1.5 climbed to 2.0 and stuck there, while FP32, from 1.5, reached 4.35. Either way, v stalls near its start.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: which tensors need 32 bits, and why</h2>
+    <ol>
+      <li><b>Range was never the issue.</b> Google's <a href="https://cloud.google.com/tpu/docs/bfloat16">Cloud TPU guide</a> says it plainly: “The dynamic range of bfloat16 and float32 are equivalent.” FP16's narrow range is why FP16 training needs <b>loss scaling</b>: multiply the loss by a constant before the backward pass so small gradients stay above FP16's smallest number, then divide the gradients back down before the update (<a href="https://arxiv.org/abs/1710.03740">Micikevicius et al.</a>, section 3.2). BF16 doesn't need it.</li>
+      <li><b>Small updates vanish.</b> <a href="https://arxiv.org/abs/1710.03740">Mixed Precision Training</a> (Micikevicius et al., ICLR 2018) explains it for FP16: when the weight is at least 2,048 times larger than its update, adding them shifts the update out of the 10-bit mantissa, and it becomes zero. Their other reason for the master copy: about 5% of a speech model's weight gradients were below 2<sup>−24</sup>, FP16's smallest number, and would become zero in the optimizer once multiplied by the learning rate. FP16 weights there lost 80% relative accuracy; an FP32 master copy matched FP32. BF16 has 7 mantissa bits, so by the same reasoning the danger starts near a ratio of 256 (our arithmetic).</li>
+      <li><b>It happened at scale.</b> DeepMind trained <a href="https://arxiv.org/abs/2112.11446">Gopher</a> with BF16 parameters and later found this “resulted in many layers becoming stale”: “Due to the small learning rate and the size of the parameter updates, many parameters did not register updates over many steps”. Their tests on a 417-million-parameter model: BF16 weights did worst, random rounding helped but still underperformed, and an FP32 copy in the optimizer state matched the all-FP32 run.</li>
+      <li><b>Sums need room.</b> PyTorch's <a href="https://docs.pytorch.org/docs/2.15/amp.html">automatic mixed precision</a> (2.15 docs) notes that “reductions, often require the dynamic range of float32”, and runs ops such as softmax, layer_norm, sum and the loss functions in FP32. It also says: “You should not call half() or bfloat16() on your model(s)” when using it. That call is the teammate's mistake.</li>
+      <li><b>So the rule:</b> 16 bits for the big matrix multiplications going forward and backward; FP32 for the master weights, Adam's m and v, and the reductions. Even the study often cited for “BF16 just works”, <a href="https://arxiv.org/abs/1905.12322">Kalamkar et al.</a>, updated an FP32 copy of the weights.</li>
+      <li><b>If the FP32 copy won't fit.</b> Split the FP32 weights and Adam state across more GPUs (ZeRO, <a href="0034-the-optimizer-that-outgrew-the-gpu.html">guide 34</a>), store Adam's state in 8 bits (also guide 34), or keep BF16 weights and fix the rounding: <a href="https://arxiv.org/abs/2010.06192">Zamirai et al.</a> (2020) found nearest rounding “often cancels small updates”, and stochastic rounding (rounding up or down at random, in proportion to closeness) or Kahan summation (carrying the rounding error forward) brought 16-bit-only training to between 0.1% below and 0.2% above 32-bit accuracy across seven applications.</li>
+    </ol>
+    <p><b>Worked example, with our own numbers.</b> Memory first, using guide 34's count. Mixed-precision Adam: 16 bytes × 40 billion = 640 GB, exactly 8 × 80 GB, before any activations. Everything in BF16 (weights, gradients, m, v at 2 bytes each): 8 bytes, 320 GB. That halving is the temptation. Now the cost, from our simulation: start a BF16 weight at 0.3 (stored as 0.30078125) and subtract 0.0001 a thousand times. In FP32 it ends at 0.2. In BF16 every subtraction rounds back, and it ends at 0.30078125, untouched. Near 0.3 the gap between BF16 numbers is about 0.002, so any single step under about 0.001 is lost.</p>
+    <p><b>Where the premise outruns the evidence.</b> The sources show BF16 weights stalling and losing accuracy, not blowing up at once. An instant divergence needs another look: reductions in BF16, the learning rate, and Adam's frozen v. Our reasoning on v: if it can't rise with the gradients, Adam's step, m divided by the square root of v, comes out too large.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">The FP32 copy doesn't fit. What now?</p><p>Options: split the 12 bytes per parameter of FP32 weights and Adam state across more GPUs, as ZeRO does; store Adam's state in 8 bits; or keep BF16 weights and fix the rounding. Zamirai et al. (2020) found stochastic rounding or Kahan summation brought 16-bit-only training to between 0.1% below and 0.2% above 32-bit accuracy on seven applications.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What do stochastic rounding and Kahan summation do?</p><p>Stochastic rounding rounds up or down at random, in proportion to closeness, so a tiny update moves the weight one step some of the time and its average effect survives. Kahan summation keeps a second variable holding the rounding error and adds it back on later steps (our summaries of standard methods Zamirai et al. use).</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why is FP16 the wrong fix?</p><p>FP16 has 10 mantissa bits, so it is more precise than BF16, but its range is narrow: largest value 65,504, smallest about 6 × 10<sup>−8</sup>. Micikevicius et al. found about 5% of a speech model's weight gradients below that smallest value, lost to an FP16 update, which is one of their reasons for the FP32 master copy. FP16 also needs loss scaling to keep small gradients from becoming zero. So it adds work and still needs the master copy.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>BF16 and FP32 have the same exponent bits. What does BF16 give up?</summary><p>Precision: 7 mantissa bits against FP32's 23, so neighbouring BF16 numbers near 1 are about 0.008 apart. An update much smaller than the weight rounds back to the old value.</p></details>
+      <details class="cy" id="cy-2"><summary>In mixed-precision training, which tensors stay in FP32?</summary><p>The master copy of the weights, the optimizer's state (Adam's m and v), and reductions such as sums, softmax, layer norm and the loss. Matrix multiplications in the forward and backward passes run in 16 bits.</p></details>
+      <details class="cy" id="cy-3"><summary>What did Gopher's team find about training with BF16 parameters?</summary><p>Many layers went stale, because small updates at a small learning rate didn't register. On a 417M test model, keeping an FP32 copy of the parameters in the optimizer state matched full FP32 training.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/1710.03740">Mixed Precision Training</a> (Micikevicius et al., 2018): section 3.1, the FP32 master copy.</li>
+      <li><a href="https://arxiv.org/abs/2112.11446">Scaling Language Models: Methods, Analysis &amp; Insights from Training Gopher</a> (Rae et al., 2021): appendix C.2, lessons from BF16.</li>
+      <li><a href="https://arxiv.org/abs/2010.06192">Revisiting BFloat16 Training</a> (Zamirai et al., 2020): stochastic rounding and Kahan summation.</li>
+      <li><a href="https://docs.pytorch.org/docs/2.15/amp.html">torch.amp</a> (PyTorch 2.15): which ops run in FP32.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-30-the">AI Interview Prep, LLM System Design Interview #30</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

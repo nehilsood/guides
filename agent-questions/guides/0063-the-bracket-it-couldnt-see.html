@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bracket It Couldn't See</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 63 · extra · Day 49 · about 10 minutes</div>
+    <h1>The bracket it couldn't see</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-56">AI Agent Engineering Interview #56 · The Line-Range Edit Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your coding agent used to change files through shell one-liners (sed, echo). You hand it a neater tool, <code>edit(path, from_line, to_line, text)</code>, and syntax errors jump: closing brackets turn up twice, indentation breaks. How can an upgrade in tooling make things worse, and what is the smallest change to the harness that fixes it?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on <a href="0004-the-edit-that-missed-its-line.html">guide 4</a>: the tools an agent uses and what they print back are its <b>ACI</b> (agent-computer interface), and a <b>linter</b> is a quick checker that spots syntax errors without running the code. From Day 45: a language model writes its output one token at a time, left to right.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Line numbers confuse models. Use a bigger model.”</p>
+      <p><strong>Trap B:</strong> “Go back to sed. It worked.”</p>
+      <p>Same model, different view: what it sees while editing changed, and nothing tells it when an edit breaks the file. Trap B throws away a tool that works well once those two gaps are closed.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd make every edit pass a syntax check before it's kept. SWE-agent's authors built that for this exact kind of tool, and in their test it was worth three points. If the check fails, the edit is dropped and the agent gets the error, the code its edit would have produced, and the original lines numbered as they now stand, so it retries at once.</p>
+      <p>Why it's needed: if line 43 holds a lone <code>)</code> closing a call that starts on line 40, an agent asked to rewrite lines 40 to 42 most likely writes the call complete, its own <code>)</code> included, and line 43 makes it two. The tool says only that the edit applied. In SWE-agent's runs, once an edit had failed, a successful edit followed only 57.2% of the time, so the slip must be caught on the step that made it.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A band's arranger sends the copyist new music for bars 40 to 42 of the trumpet part, written from memory of the score. He writes the phrase complete, ending with a repeat sign, but bar 43 already has one. The copyist pastes it in exactly as told. Twenty minutes into rehearsal the band repeats twice, falls apart, and nobody can say why, because the mistake is far behind them.</p>
+    <p>The old way, the arranger rewrote the whole page: slow, but he saw every bar he wrote. A better arranger won't help. A copyist who plays the patched passage through straight after pasting will, sending it back with the bars around it if it doesn't work.</p>
+    <p>The bars around the change are its <b>edges</b>: what the model needs in view to join new code to old. Playing it through is the <b>lint gate</b>: a syntax check that runs on every edit before the edit is kept.</p>
+    <div class="flows" aria-label="An unchecked edit by line numbers compared with a checked one">
+      <div class="flow">
+        <div class="flow-label">Unchecked edit</div>
+        <div class="strip"><span class="box">Write lines 40–42 blind to 43</span><span class="arrow">→</span><span class="box">“Edit applied”</span><span class="arrow">→</span><span class="box">Tests fail ten steps later</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Checked before it is kept</div>
+        <div class="strip"><span class="box">Apply to a copy</span><span class="arrow">→</span><span class="box">Syntax check</span><span class="arrow">→</span><span class="box">Fail: error, attempt and original, fresh numbers</span><span class="back">↺ retry now</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Lines 40–43 hold <code>result = compute(</code>, <code>a,</code>, <code>b,</code> and <code>)</code>. The agent replaces lines 40–42 with five lines that add <code>c,</code> and end with their own <code>)</code>. Line 43's <code>)</code> is still there, now a second one. In an editor, a person would get a red underline. What does the agent get? Only “edit applied”, unless the tool checks.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: an edit by line numbers, with its supports</h2>
+    <ol>
+      <li><b>Gate every edit on a syntax check.</b> <a href="https://arxiv.org/abs/2405.15793">SWE-agent</a> applies the edit, then runs flake8 with a short list of codes: E999 (syntax error), E111–E113 (indentation), F821 and F822 (undefined names), F831 (duplicate argument). Any output: the edit is reverted. This assumes the original code is “well-formed”, as the authors say; if yours may not be, lint before and after and reject only errors the edit added (our design).</li>
+      <li><b>Make the rejection teach.</b> Its message shows the error, what the edit would have looked like, and the original code. The authors tried dropping parts: “Without the error type, the agent might misdiagnose what the mistake was. Without a snippet of the changed file content, the agent will re-issue the same command more frequently.”</li>
+      <li><b>Show the edges after every edit.</b> “After edits are applied, the file viewer automatically displays the updated content”, with a line number before each line, so the next edit uses fresh numbers.</li>
+      <li><b>Size the view.</b> SWE-agent shows 100 lines at a time. Showing 30 lines cut its score to 14.3%, and showing the whole file to 12.7%.</li>
+      <li><b>Any language.</b> The check is whatever parses that language fast: a compiler's check-only mode or a linter. <a href="https://aider.chat/docs/usage/lint-test.html">Aider</a>, a coding assistant, “comes with built in linters for most popular languages” and by default lints every file it edits.</li>
+      <li><b>Later, anchor on content.</b> The search-and-replace edit from guide 4 can't point at a stale line number. Keep the lint gate either way (our design).</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> SWE-agent's own edit command is <code>edit &lt;n&gt;:&lt;m&gt;</code>, “Replaces lines n through m (inclusive) with the given text”: the tool in the question. With GPT-4 Turbo on SWE-bench Lite's 300 bugs, guide 4's ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>) gives 18.0% with the lint gate, 15.0% with the same edit command and no gate, and 10.3% with no edit command. Even with the gate, editing stayed hard: across the full SWE-bench test set, 1,185 of 2,294 runs (51.7%) had at least one edit rejected by the linter. Any edit attempt eventually succeeded 90.5% of the time, but only 57.2% after one failed edit, so catching the first slip at once is what matters.</p>
+    <p><b>Where the premise outruns the evidence.</b> The ablation above did compare no edit command (10.3%) with the ungated tool (15.0%); no source counted syntax errors per edit. That the view and the silence cause the spike is our reading of SWE-agent's results; the agent's traces would confirm it.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not switch straight to a search-and-replace edit?</p><p>It's a good next step: an edit anchored on exact old text can't hit a stale line number. But it's a bigger change to the agent's prompt and habits, and an exact match can still leave broken syntax, so the lint gate stays either way.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What if the file had syntax errors before the agent touched it?</p><p>SWE-agent assumes the original code is well formed. If yours may not be, lint before and after, and reject only the errors the edit added (our design).</p></div>
+      <div class="fu" id="fu-3"><p class="q">The repo isn't Python. What's the check?</p><p>Whatever parses that language fast: a compiler's check-only mode or a linter. Aider, a coding assistant, “comes with built in linters for most popular languages” and by default lints every file it edits.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why does an edit tool that takes line numbers make a coding agent duplicate closing brackets?</summary><p>Most likely, the model writes the new lines without seeing the line just after the range, and writes token by token with no going back, so it closes a bracket that the next line already closes. Nothing tells it the file broke.</p></details>
+      <details class="cy" id="cy-2"><summary>What three things should a lint gate return when it rejects an edit?</summary><p>The error, what the edit would have made, and the original lines, numbered as the file now stands. SWE-agent's authors found that without the attempted edit, the agent re-issued the same command more often.</p></details>
+      <details class="cy" id="cy-3"><summary>In SWE-agent's test on SWE-bench Lite, what did the lint gate on its edit-by-line-numbers command add?</summary><p>Three points: 18.0% of bugs fixed with the gate against 15.0% without it, with GPT-4 Turbo. With no edit command at all, it fixed 10.3%.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2405.15793">SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</a> (Yang et al., 2024): the edit command, its linting and the window-size tests.</li>
+      <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/text-editor-tool">Text editor tool</a> (Anthropic docs): content-anchored <code>str_replace</code> and line-numbered views.</li>
+      <li><a href="https://aider.chat/docs/usage/lint-test.html">Linting and testing</a> (Aider docs): linting every edit, in any language.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-56">AI Interview Prep, AI Agent Engineering Interview #56</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

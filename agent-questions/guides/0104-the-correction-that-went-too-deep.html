@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Correction That Went Too Deep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 104 · extra · Day 130 · about 10 minutes</div>
+    <h1>The correction that went too deep</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-64">AI Agent Engineering Interview #64 · The Mid-Session Fine-Tuning Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Partway through a session, a user tells your agent it got something wrong. Should what it learned be kept in the context window, written to a memory file that outlasts the session, or trained into the weights?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>This builds on Day 129, “Fine-tune or not: prompt vs RAG vs fine-tuning, and the data it needs”. The <b>context window</b> is what the model reads on this turn. A <b>memory file</b> is text the agent saves and reads back in later sessions. The <b>weights</b> hold what the model learned in training, sometimes called parametric memory; changing them means fine-tuning.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Save every correction to a memory file, for good.”</p>
+      <p><strong>Trap B:</strong> “Collect corrections and retrain each month, so the model simply knows.”</p>
+      <p>Both pick a place before asking who the lesson is for and how sure we are of it. A memory that keeps everything fills with stale one-off rules. Retraining on one user's sentence changes the model for everyone, with no clean undo.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd settle it with three questions, not a fixed rule. Whose behaviour should change? One task needs only the context the model is already reading; one person needs a memory file stored per user; everybody needs a change to the system prompt, a tool or a default.</p>
+      <p>How much evidence is there? One person's word can adjust their own sessions, not anyone else's; a change for everybody waits for many reports and a passing eval run. And how would we take it back? Context ends with the session, the user can delete a memory line, a harness change can be reverted. Fine-tuned weights roll back only as a whole model, and fine-tuning learns a new fact poorly unless it sees many variations of it. So weights are the last place I'd look, and a single correction is a poor candidate.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A courier depot gets a call: “You keep delivering my parcels to number 41. I'm at 14.” Before anyone writes it down, the depot manager asks three things. Whose deliveries does this change? Do we believe it? And if we're wrong, how do we take it back?</p>
+    <p>The answers point to different places. Telling today's driver fixes this afternoon's drop and is forgotten by tonight. Correcting the caller's entry in the address book fixes their future deliveries, and they can check the entry online. If dozens of callers say the booking form swaps their digits, the depot changes the form, after trying it out. The road maps loaded into every van come from a supplier and are refreshed rarely; nobody asks for a new map of the town because one caller's parcels went astray, and a bad map release can only be swapped out whole.</p>
+    <div class="think"><b>Think about it.</b> Three corrections arrive. “I meant ticket 4512, not 4521.” “I'm vegetarian, never suggest meat.” And, from 400 users in the UK: “Your dates are in US format.” Where does each go? The first stays in this session's context. The second goes in that user's memory. The third is a harness change, for every UK user.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: three questions, four places</h2>
+    <ol>
+      <li><b>Context first, always.</b> Act on the correction now. It reaches this session only, so being wrong costs little (our reasoning).</li>
+      <li><b>A memory file for what recurs.</b> Anthropic's <a href="https://docs.claude.com/en/docs/agents-and-tools/tool-use/memory-tool">memory tool</a> lets the model “create, read, update, and delete files that persist between sessions”; it runs client-side, so your code maps the folder onto storage “such as a per-user directory”. Its advice: “Periodically delete memory files that haven't been accessed in a long time”, and “cap how large a file can grow.” Record the source and date of each entry so it can be checked (guides <a href="0093-the-memory-that-kept-both-employers.html">93</a> and <a href="0094-the-skill-library-that-only-grew.html">94</a>). OpenAI's <a href="https://help.openai.com/en/articles/8590148-memory-faq">memory FAQ</a> shows the user's side: remembered items can be viewed and deleted. Memory is text in the context, so whatever is written there steers the agent; guard what can write to it (<a href="0012-the-comment-that-gave-the-orders.html">guide 12</a>).</li>
+      <li><b>Scope is a choice you make.</b> Claude Code's <a href="https://docs.claude.com/en/docs/claude-code/memory">memory docs</a> show one product with four instruction files: a managed policy file shared with “All users in organization”, a project file shared with “Team members via source control”, a user file for “Only you (all projects)” and a local file, CLAUDE.local.md, for “Only you (current project)”. The same lesson can be written at any of these widths.</li>
+      <li><b>A harness fix for what many users hit.</b> When the same correction comes from many users, change the system prompt, a tool or a default, and run it through your eval set (Day 99) before release, like any code change.</li>
+      <li><b>Weights last, and only with evidence.</b> As in <a href="0097-the-rulebook-it-learned-by-heart.html">guide 97</a>, <a href="https://arxiv.org/abs/2312.05934">Ovadia et al.</a> (2023) found “LLMs struggle to learn new factual information through unsupervised fine-tuning”, unless shown “numerous variations of the same fact”, and retrieval “consistently outperforms it”. Fine-tuning also costs old skills: in <a href="https://arxiv.org/abs/2405.09673">LoRA Learns Less and Forgets Less</a> (Biderman et al., TMLR 2024; <a href="0046-the-adapter-that-learned-the-accent.html">guide 46</a>), LoRA “better maintains the base model's performance on tasks outside the target domain” than full fine-tuning. And training on facts the model doesn't know can raise hallucination (<a href="0044-the-citations-it-learned-to-invent.html">guide 44</a>).</li>
+    </ol>
+    <p><b>Worked example, an illustration with made-up corrections.</b></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Correction</th><th>Who it's for</th><th>Evidence</th><th>Where it lives</th><th>Undo</th></tr></thead>
+        <tbody>
+          <tr><td>“I meant ticket 4512, not 4521”</td><td>This task</td><td>Said once</td><td>Context</td><td>Session ends</td></tr>
+          <tr><td>“I'm vegetarian, never suggest meat”</td><td>This user, every session</td><td>The user said “never”</td><td>That user's memory file, with source and date</td><td>Delete the line</td></tr>
+          <tr><td>“Your dates are in US format”</td><td>All UK users</td><td>400 reports</td><td>Harness: dates follow the user's locale</td><td>Revert the release</td></tr>
+          <tr><td>Replies written in Welsh read stiffly</td><td>Every Welsh-speaking user</td><td>Many rated conversations; prompt and examples already tried</td><td>A fine-tune is a candidate, tested on tasks outside Welsh too</td><td>Redeploy the previous model</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Read down the table: each row is slower to undo than the one above, so each needs more evidence before it ships.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How do you keep the memory file from turning into junk?</p><p>Store each entry with its source and date, expire entries nobody reads (Anthropic's memory tool docs advise deleting files not accessed in a long time, and capping file size), and let users see and delete what's kept, as ChatGPT's memory controls do.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What if the user's correction is itself wrong?</p><p>That's why it starts narrow. In context it misleads one session; in that user's memory it affects one person, who can see and fix it. It shouldn't reach other users until many reports and an eval run back it. For factual corrections, check a source before saving them.</p></div>
+      <div class="fu" id="fu-3"><p class="q">When would you fine-tune after all?</p><p>When a pattern holds for every user, prompts, tools and retrieval can't fix it cheaply, and there are many varied examples, since Ovadia et al. found models learn new facts by fine-tuning only from numerous variations. Run a regression suite on skills outside the target, because fine-tuning can erode them.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What three questions decide where a correction should live?</summary><p>Whose behaviour it should change (this task, this user, many users, everyone), how much evidence backs it, and how we'd reverse it if it's wrong.</p></details>
+      <details class="cy" id="cy-2"><summary>Why is one user's correction poor fine-tuning data?</summary><p>It changes the model for every user on one person's word, models learn a new fact by fine-tuning only from many varied examples, training can erode other skills, and undoing it means rolling back the whole model.</p></details>
+      <details class="cy" id="cy-3"><summary>Name two things a memory file gives you that weights can't.</summary><p>Scope to a single user, and entries anyone can inspect, change or remove one at a time, each with its source and date. Weights apply to everyone and can't be inspected or edited line by line.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://docs.claude.com/en/docs/agents-and-tools/tool-use/memory-tool">Memory tool</a> (Anthropic docs): file-based memory across sessions, and its prompting and expiry advice.</li>
+      <li><a href="https://arxiv.org/abs/2312.05934">Fine-Tuning or Retrieval?</a> (Ovadia et al., 2023): why fine-tuning is a poor way to add facts.</li>
+      <li><a href="https://arxiv.org/abs/2405.09673">LoRA Learns Less and Forgets Less</a> (Biderman et al., TMLR 2024): what fine-tuning costs outside its target.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-64">AI Interview Prep, AI Agent Engineering Interview #64</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

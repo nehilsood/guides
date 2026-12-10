@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Marker That Failed Right Answers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 83 · extra · Day 90 · about 15 minutes</div>
+    <h1>The marker that failed right answers</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-74-the">LLM System Design Interview #74 · The Verifier False Negative Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your RL pipeline for maths has an automatic answer checker, so you've ruled out reward hacking. Yet accuracy has stalled well below what people reviewing outputs by hand say the model can reach. Where is the ‘verifiable’ reward letting you down?”
+      <small>Senior AI Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 80's step on GRPO and on <a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>: in RL with verifiable rewards (RLVR), a program called the <b>verifier</b> compares each answer with the reference answer and pays 1 for a match, 0 otherwise. GRPO then pushes each attempt up or down by how it scored against its group's average (<a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The model has hit its limit. Scale up RL compute, or add harder problems.”</p>
+      <p><strong>Trap B:</strong> “The checker is too strict, so replace it with an LLM judge.”</p>
+      <p>A never asks whether the checker is right. B swaps one failure for another: a judge the policy can fool.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“A rule-based verifier rarely passes a wrong answer, but it often fails a right one written differently: an interval instead of an inequality, a phrase instead of a number. Those false negatives don't just withhold reward. GRPO pushes a correct answer down when it scores 0 beside others scoring 1, and a hard problem whose only right answers were rejected looks all-wrong, so it teaches nothing. That hits hardest exactly where the model is learning.</p>
+      <p>It's common: TinyV found 38.5% of responses one popular verifier marked wrong were actually right. So I'd relabel a sample of rejections to measure the rate, normalise answer formats, and add a model check only for answers the rules reject. Huang et al.'s 2025 verifier study found that hybrid lifted RL accuracy; I'd still audit the model check, because policies learn to fool it.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A school's maths exam is marked by a clerk who compares each final answer with the key, character for character. The key says “x &gt; 3”. One pupil writes “x &gt; 3” and gets the mark. Another writes “all numbers above 3”, a third writes the interval “(3, ∞)”. Both are right, and both get zero.</p>
+    <p>The clerk almost never gives a mark for a wrong answer. Its mistakes all run one way: failing right answers written in a form the key didn't expect. And it fails them most on the hardest questions, where the pupils who got there wrote their answers in the most varied ways.</p>
+    <p>Grading has two error rates, <a href="0009-the-line-that-picks-the-skill.html">guide 9</a>'s two measures. <b>Precision</b>: of the answers marked right, the share that are right. <b>Recall</b>: of the answers that are right, the share marked right. A <b>false negative</b> is a right answer marked wrong (a false fail, in <a href="0030-the-judge-that-could-be-pleased.html">guide 30</a>'s words); a <b>false positive</b> is a wrong answer marked right. Reward hacking lives in false positives. This question is about false negatives.</p>
+    <div class="think"><b>Think about it.</b> Eight attempts at a hard problem, two of them right. The verifier reads one but not the other. In GRPO, what happens to the right answer it couldn't read? It scores 0 while a sibling scores 1, so it lands below the group's average, and the model is pushed away from it.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: measure the misses, then widen the check</h2>
+    <ol>
+      <li><b>Rule-based checkers trade recall for precision.</b> <a href="https://arxiv.org/abs/2505.22203">Huang et al. (2025)</a> tested three rule-based maths verifiers: all above 99% precision, but recall fell to 0.78 on the hard Skywork-OR1 set. Recall drops as models get stronger: answers from long-reasoning models (DeepSeek-R1-Distill-Qwen 7B and 32B) averaged only 0.92, because the harder problems they solve get misjudged.</li>
+      <li><b>The misses are common.</b> <a href="https://arxiv.org/abs/2505.14625">TinyV</a> (Xu et al., 2025) sampled answers from DeepSeek-R1-Distill-Qwen-7B on the Big-Math-RL-Verified dataset. Of 226,000 well-formatted answers the Prime Verifier marked wrong, 87,000 (38.5%) were correct, and for 42.1% of the problems with a rejected answer it missed a correct one. Two LLMs had to agree before an answer counted as correct; a manual check of 200 found them 99.5% accurate. The top causes: natural language in an answer or the key, formatting, and notation, such as “intervals versus inequalities”.</li>
+      <li><b>Misses starve training of signal.</b> Early in GRPO training on Qwen2.5-7B, the Prime Verifier said 50% of prompts had no correct attempt, where the LLM annotations said 35%. Problems with few right answers give the most useful signal, so the loss falls on what the post's subtitle calls the “learning frontier”.</li>
+      <li><b>Fix the cheap misses first.</b> Our suggestion: group the relabelled misses by cause. Formatting and notation misses can often be fixed in the rules themselves, by normalising spaces, fractions and intervals before comparing. Check the key too: TinyV's two LLM annotators also turned up three problems whose reference answer was wrong.</li>
+      <li><b>Widen the check, carefully.</b> TinyV adds a small LLM verifier that looks only at answers the rules reject: up to 10% higher pass rates, faster convergence, about 6% extra cost. Huang et al.'s hybrid does the same: recall up about 3 points at over 98% precision, and RL accuracy peaking at 57.3, 2.3 points above rules alone. The gap held with more compute: “scaling compute alone is insufficient”.</li>
+      <li><b>Model checks bring hacking back.</b> Huang et al. found model-based verifiers “highly susceptible to reward hacking during RL”: a policy learned to fool a small trained verifier with a single character such as “{” or long strings of gibberish.</li>
+    </ol>
+    <p><b>Worked example, an illustration with our own numbers</b> and GRPO's formula (population spread). A hard problem, eight attempts, two correct; the key reads “x &gt; 3”.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Verifier reads</th><th>Rewards for the 2 correct</th><th>GRPO weight on each correct answer</th></tr></thead>
+        <tbody>
+          <tr><td>Both forms</td><td>1, 1</td><td class="num">+1.73, +1.73</td></tr>
+          <tr><td>Only “x &gt; 3”; one correct answer is “(3, ∞)”</td><td>1, 0</td><td class="num">+2.65, −0.38</td></tr>
+          <tr><td>Neither form</td><td>0, 0</td><td class="num">0, 0 (no signal)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Two correct of eight: mean 0.25, spread 0.433, so a pass gets 0.75 ÷ 0.433 ≈ 1.73. In the middle row the second correct answer is treated like a wrong one.</p>
+    <p><b>Where the premise outruns the evidence.</b> “Verifier means no reward hacking” is roughly true for maths answer rules, where in Huang et al.'s tests over 99% of the answers the rules passed were right (precision). It isn't true of code checks in general: instruction-following checks get gamed (<a href="0082-the-checklist-that-replaced-the-judge.html">guide 82</a>), and so do test-based rewards (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>). And widening a maths check with a model reopens hacking. And a plateau can have other causes, such as problems the model never solves (guide 29). Measure the false-negative rate before blaming it.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not replace the rules with an LLM judge outright?</p><p>Precision falls and hacking becomes possible. Huang et al. found model-based verifiers highly susceptible to reward hacking during RL; a policy fooled a small trained verifier with a lone “{” or gibberish. Keeping the rules first and asking the model only about rejected answers kept precision above 98% in their tests.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How do you measure the false-negative rate cheaply?</p><p>Sample answers the verifier rejected and relabel them. TinyV counted an answer correct only when two different LLMs agreed, then hand-checked 200 of those calls and found 99.5% right. The share of rejected answers that were correct is your false-negative rate on rejections.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why does the problem grow as the model improves?</p><p>Stronger models solve harder problems, whose answers come in more varied forms. Huang et al. measured rule-based recall averaging only 0.92 on answers from long-reasoning models, lower than for weaker models, and falling below 0.6 on general science questions.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How does a verifier false negative hurt GRPO training?</summary><p>A correct answer scored 0 beside a sibling scored 1 falls below the group's average, so it is pushed down. If every correct answer in a group is rejected, the group looks all-wrong and gives no signal, which hits the hard problems the model is learning on.</p></details>
+      <details class="cy" id="cy-2"><summary>What did TinyV find about the Prime Verifier on Big-Math-RL-Verified?</summary><p>Of 226,000 answers it marked wrong, 87,000 (38.5%) were correct, and it missed a correct answer for 42.1% of the problems where it rejected any; natural language, formatting and notation differences were the main causes.</p></details>
+      <details class="cy" id="cy-3"><summary>What is a hybrid verifier, and what did Huang et al.'s 2025 verifier study find with one?</summary><p>Rules check first; a model judges only the answers the rules reject. It raised recall about 3 points at over 98% precision, and RL accuracy peaked 2.3 points higher than with rules alone.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2505.14625">TinyV: Reducing False Negatives in Verification Improves RL for LLM Reasoning</a> (Xu et al., 2025): sections 3 and 4.</li>
+      <li><a href="https://arxiv.org/abs/2505.22203">From Accuracy to Robustness: A Study of Rule- and Model-based Verifiers in Mathematical Reasoning</a> (Huang et al., 2025): recall, the hybrid, and hacking.</li>
+      <li><a href="https://arxiv.org/abs/2311.07911">IFEval</a> (Zhou et al., 2023): section 2.2, why a “loose” score exists, the same problem outside maths.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-74-the">AI Interview Prep, LLM System Design Interview #74</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

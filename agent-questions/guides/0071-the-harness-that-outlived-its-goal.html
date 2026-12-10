@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Harness That Outlived Its Goal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 71 · extra · Day 63 · about 10 minutes</div>
+    <h1>The harness that outlived its goal</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-61">AI Agent Engineering Interview #61 · The Evolved Harness Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “The product is moving from goal A to goal B. For the last three months an optimizer has been rewriting the agent's harness to score on A. Is that work an asset for B, or should B start from the harness you began with?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>The <b>harness</b> is the code around the model: prompts, tools, memory, workflow (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>). An <b>evolved harness</b> comes from an optimizer loop, as in <a href="0070-the-optimizer-that-only-saw-the-scores.html">guide 70</a>: an LLM reads the harness's code, scores and <b>execution traces</b> (logs of what the agent did), proposes an edit, and keeps it if the score rises.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The scores rose for three months, so it is simply a better harness. It starts B ahead.”</p>
+      <p><strong>Trap B:</strong> “Aim the optimizer at B and it will clear out whatever no longer fits.”</p>
+      <p>Both let the loop's record stand in for a test on B. Every edit was kept for one reason: it helped on A.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd test it, not pick a side: the evidence points both ways. In the Darwin Gödel Machine study, a coding agent evolved on SWE-bench solved 28.9% of the tasks in a benchmark it never trained on, Polyglot, against 14.2% for its starting agent. So some of what evolution builds carries. But in the Hyperagents study, agents evolved for paper review and robot reward design scored 0.0 on maths grading, no better than an untuned agent.</p>
+      <p>Nothing in the harness says which edit is which: each was kept because it helped on A. So I'd diff it against the original, keep what never mentions A's tasks or data and confirm that set on held-out B tasks, and add each A-specific edit back only if it raises a score on held-out B tasks. Then I'd evolve on B. The optimizer's own machinery, such as score tracking, transferred in Hyperagents, so I'd keep that too.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>For three summers a farmer has grown strawberries in one field and kept a watering notebook. Each line went in because it helped that year's crop: the north corner drains fast, so water it first; water daily through June.</p>
+    <p>This year the field goes to asparagus. Lines about the field still hold. Lines about strawberries don't: daily June watering would rot asparagus crowns. And the notebook doesn't say which line is which, because every line earned its place the same way, by helping strawberries.</p>
+    <p>Using what was learned on one task for another is <b>transfer</b>; when that does worse than starting fresh, it is <b>negative transfer</b>: Wang et al. (CVPR 2019) describe it as transfer from a less related source that “may inversely hurt the target performance”.</p>
+    <div class="flows" aria-label="Three kinds of edit in an evolved harness">
+      <div class="flow">
+        <div class="flow-label">What three months of edits contain</div>
+        <div class="strip"><span class="box">General tools and plumbing</span><span class="arrow">+</span><span class="box">Edits fitted to goal A</span><span class="arrow">+</span><span class="box">The optimizer's own machinery</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The optimizer added “Always run pytest before you submit” because A's tasks were Python repositories. B has no test suite. General or fitted? Both: the habit of checking is general, the wording fits A. Some edits need rewriting (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: sort the edits, then test them</h2>
+    <ol>
+      <li><b>Expect three kinds.</b> The <a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a> (DGM; Zhang et al., 2025), a coding agent that rewrites its own harness, found tool edits: viewing a file “by lines” and editing “by string replacement”. And workflow edits: several attempts, another model picking the best. Fitted edits don't always look fitted: in <a href="https://arxiv.org/abs/2607.12227">Rethinking the Evaluation of Harness Evolution</a> (Wang et al., 2026), evolution on Terminal-Bench 2.1 (89 tasks done in a command-line terminal) wrote general-sounding rules, such as rechecking task constraints, yet gained nothing on average on held-out tasks. The authors' reading: the edits “encode task-specific shortcuts rather than genuinely better harness design principles”.</li>
+      <li><b>General parts carry over.</b> The DGM's best agent from SWE-bench (real GitHub bugs, guide 1) solved 28.9% of Polyglot's tasks, coding exercises in several languages, unseen in evolution, against 14.2% for the starting agent; the agent evolved on Polyglot itself reached 30.7%.</li>
+      <li><b>Some parts don't carry at all.</b> In <a href="https://arxiv.org/abs/2603.19461">Hyperagents</a> (Zhang et al., 2026), agents evolved for paper review and robot reward design scored 0.0 when moved to grading olympiad maths solutions, scored as the share of grades matching human experts. That ties the untuned starting agent, which also scored 0.0, lacking the required output format: no gain, not negative transfer.</li>
+      <li><b>The optimizer's machinery is the surprise keeper.</b> Those agents' self-improvement code, grown with performance tracking and persistent memory, took maths grading from 0.0 to 0.630 in 50 rounds. Agents from a fixed, hand-built optimizer improved by 0.0.</li>
+      <li><b>Don't just aim the optimizer at B.</b> Our reasoning: these loops mostly add code, and an A edit that is merely useless on B never shows up as a failure to remove. An earlier archived version, which the DGM keeps, is another start.</li>
+      <li><b>Rebuild, then evolve again.</b> Our procedure: diff against the original; label each edit general, fitted or machinery; start B from the original plus general and machinery edits; add fitted edits one at a time, keeping each only if it raises a held-out B score; then evolve on B.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> One held-out set of 100 goal-B tasks, scored once per harness:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Harness</th><th>Solved on B</th></tr></thead>
+        <tbody>
+          <tr><td>Original</td><td class="num">40</td></tr>
+          <tr><td>Fully evolved for A</td><td class="num">37</td></tr>
+          <tr><td>Original + tool edits</td><td class="num">47</td></tr>
+          <tr><td>… + several attempts, best one picked</td><td class="num">50</td></tr>
+          <tr><td>… + A's task rules and remembered fixes</td><td class="num">46</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Keeping everything loses to the original; resetting throws away ten tasks. Evolve for B from the fourth row, and re-run close calls: on 100 tasks a gap of two or three can be noise (<a href="0032-the-score-that-only-went-down.html">guide 32</a>).</p>
+    <p><b>Where the premise outruns the evidence.</b> The transfer evidence is a few small studies, and gains are not always large: moved to Claude 3.5 Sonnet, the DGM's Polyglot agent rose only from 32.0% to 33.3% of the benchmark's tasks.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How do you tell a general edit from one fitted to the old goal?</p><p>Read it: an edit naming the old goal's data, paths, wording or particular bugs is fitted. Reading isn't enough, though: in Wang et al.'s 2026 study, edits written as general rules still didn't help on held-out tasks. So test each alone on the original harness, on held-out new-goal tasks.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why not just point the optimizer at goal B and let it fix the evolved harness itself?</p><p>Our reasoning: optimizer loops mostly add code, and an old edit that is merely useless on the new goal never shows up as a failure to remove. Start from the original plus the parts that carry, or an earlier archived version.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Which part of an evolved harness transfers best?</p><p>In the Hyperagents study, the self-improvement machinery: agents evolved on paper review and robot rewards scored 0.0 on maths grading, but their evolved performance tracking and memory took maths grading to 0.630, the share of grades matching human experts, in 50 rounds, while transferred agents from a fixed optimizer managed 0.0.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is negative transfer?</summary><p>Carrying what was learned on one task into another and doing worse than starting fresh. Wang et al. (CVPR 2019) describe it as transfer from a less related source that hurts the target task.</p></details>
+      <details class="cy" id="cy-2"><summary>What evidence says the general parts of an evolved coding harness transfer?</summary><p>In the Darwin Gödel Machine study, the agent evolved on SWE-bench solved 28.9% of the tasks in Polyglot, a benchmark it never saw, against 14.2% for the starting agent; the agent evolved on Polyglot itself reached 30.7%.</p></details>
+      <details class="cy" id="cy-3"><summary>Your evolved harness meets a new goal. What do you do with it, in order?</summary><p>Diff it against the original; label each edit general, fitted to the old goal, or optimizer machinery; start from the original plus general and machinery edits; add fitted edits one at a time only if they raise a held-out score on the new goal; then evolve on the new goal.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a> (Zhang et al., 2025): Section 4.4, transfer across models, benchmarks and languages.</li>
+      <li><a href="https://arxiv.org/abs/2603.19461">Hyperagents</a> (Zhang et al., 2026): Section 5.2, what transferred to maths grading.</li>
+      <li><a href="https://arxiv.org/abs/2607.12227">Rethinking the Evaluation of Harness Evolution for Agents</a> (Wang et al., 2026): Section 4.4, the held-out test, and Appendix A.2, what the edits contained.</li>
+      <li><a href="https://arxiv.org/abs/1811.09751">Characterizing and Avoiding Negative Transfer</a> (Wang et al., CVPR 2019).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-61">AI Interview Prep, AI Agent Engineering Interview #61</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

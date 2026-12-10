@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Deleted Node That Kept the Roads Open</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 91 · extra · Day 110 · about 15 minutes</div>
+    <h1>The deleted node that kept the roads open</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/rag-interview-questions-11-the-zombie">RAG Interview Questions #11 · The Zombie Hub Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your production vector search runs on an HNSW index, and a document is deleted every few seconds. On each delete, do you take its node out of the graph and fix up the links around it?”
+      <small>Senior AI Engineer interview, Meta</small>
+    </div>
+    <p>This builds on Day 108, “RAG 1: chunking, embeddings, vector search”, and on <a href="0051-the-index-that-wouldnt-fit-in-ram.html">guide 51</a>, which introduced HNSW as a graph index and measured <b>recall</b>: the share of the true nearest neighbours a search finds, compared with checking every vector.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Remove it, and point the nodes that linked to it at the nodes it linked to, like unlinking an item from a list.”</p>
+      <p><strong>Trap B:</strong> “Just mark it deleted and filter it out of results. Done.”</p>
+      <p>A is the shortcut FreshDiskANN tested: recall kept falling round after round, and each repair edits the live graph while searches run. B is the right first move but not the end: marked nodes pile up, and someone has to clear them.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“No. I'd mark it deleted, a tombstone: the node stays in the graph so searches can still route through it, but it's filtered out of results. Repairing on every delete means rewriting the links of every node that points at it while queries run, and just cutting it out loses paths: FreshDiskANN's authors saw HNSW's recall fall cycle after cycle when they did that.</p>
+      <p>Tombstones aren't free, though. Dead vectors still take memory and search work, and hnswlib-style in-place replacement of them left 3 to 4% of points unreachable in one study. So I'd repair in batches: rebuild the links around tombstones once they reach a set share, as Qdrant does once a segment's deleted share passes a threshold you set (its docs' example is 20%). And I'd make the tombstone ratio an alerting metric, next to recall on fixed test queries and p99 latency.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A town demolishes a big roundabout to build flats. Half the town's quickest routes went through it. The council has two choices tonight: redraw every affected road at once, with diggers working while traffic flows, or leave the junction open as a through-route with a sign: “No stopping. Nothing here.”</p>
+    <p>They put up the sign. Journeys still work. But every month another place closes the same way, and drivers spend more of each trip passing through places they can't stop at. Eventually the council closes the roads one night a quarter and redraws the map properly.</p>
+    <p>That is an HNSW index under deletes. HNSW (<a href="https://arxiv.org/abs/1603.09320">Malkov and Yashunin</a>) links each vector to a few dozen near neighbours, in layers: a sparse top layer with long links, denser layers below. A search starts at the top, hops greedily to whichever neighbour is closest to the query, drops a layer, and repeats; at the bottom it keeps a list of the best candidates, of size <b>ef</b>. Some well-connected nodes, <b>hubs</b>, sit on many routes: the HNSW paper notes that in its predecessor, NSW, greedy search “tends to go through the same hubs”. A <b>tombstone</b> is the sign: the node is marked deleted, still used for routing, never returned.</p>
+    <div class="think"><b>Think about it.</b> A node is deleted, and it was the only node linking to one of its neighbours. Cut it out without repair, and can any search reach that neighbour again? No: a node no other node links to is never visited, unless the search happens to start there. Xiao et al. call these unreachable points.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: three ways to delete, and what each costs</h2>
+    <ol>
+      <li><b>Cut it out without repair.</b> <a href="https://arxiv.org/abs/2105.09613">FreshDiskANN</a> (Singh et al., 2021) tested this on SIFT1M (a million image vectors): delete 5% of points, reinsert them, repeat. Removing a node's edges, even with its in- and out-neighbours linked to each other, gave “a consistently deteriorating trend” in recall for HNSW and two other graph indexes. The graph got sparser and harder to navigate.</li>
+      <li><b>Repair on every delete.</b> Each node that pointed at the deleted one needs new neighbours, chosen from the deleted node's own neighbours. FreshDiskANN notes an eager delete costs one rewrite per incoming link, and that number “can be very large”, most of all for hubs (our reading). And the README of <a href="https://github.com/nmslib/hnswlib">hnswlib</a>, a common HNSW library, says adding or replacing elements is “Thread-safe with other add_items calls, but not with knn_query”, so live repairs need coordinating with search.</li>
+      <li><b>Tombstone, then consolidate.</b> hnswlib's <code>mark_deleted</code> hides an element from results. FreshDiskANN keeps deleted points in a DeleteList, uses them “for navigation, but filters them out from the result set”, and repairs in a batch after deletions reach something like 1 to 10% of the index. <a href="https://docs.weaviate.io/weaviate/concepts/vector-index">Weaviate's docs</a> describe the same: deleted objects stay “connected to the HNSW graph” until an asynchronous cleanup reassigns the edges. Rebuilding the whole graph instead avoids repairs but is slow at scale: the <a href="https://arxiv.org/abs/2401.08281">Faiss</a> authors (Douze et al., 2024) write that beyond 10M vectors a graph's construction time “typically becomes the limiting factor”.</li>
+      <li><b>Tombstones cost too.</b> <a href="https://qdrant.tech/documentation/ops-optimization/optimizer/">Qdrant's docs</a>: marked points “can build up, wasting memory and slowing down the system”; its vacuum optimizer rebuilds a segment once its deleted share passes <code>deleted_threshold</code>, for example 0.2. Our reasoning on the slowdown: searches still compute distances to dead nodes, and with many tombstones near a query, its candidate list holds fewer live results.</li>
+      <li><b>Replacing tombstones in place is risky.</b> hnswlib can reuse a deleted slot for a new vector. <a href="https://arxiv.org/abs/2407.07871">Xiao et al.</a> (2024) deleted and reinserted 5% of SIFT per round: after about 3,000 rounds, 3 to 4% of points were unreachable and recall had fallen about 3%.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> An index of 10 million 768-number vectors with 32 links each: guide 51's sum gives 3,328 bytes per vector. One delete every 3 seconds is 28,800 a day, 0.29% of the index. Tombstones reach 10% in about 35 days and 20% in about 69, at which point 2 million dead vectors hold about 6.7 GB of RAM. So the delete rate in the question is slow enough for batch repair, and the ratio is what tells you when.</p>
+    <p><b>Where the premise outruns the evidence.</b> Whether a repair locks the whole index depends on the library: FreshDiskANN locks one node's neighbour list at a time, briefly, while inserting, and repairs deletions in a separate batch pass. And a tombstoned hub still carries traffic, which is why tombstones keep recall up at first (our reading); the trouble comes from letting them accumulate unwatched.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">What would you put on the dashboard?</p><p>The tombstone ratio per index or segment, with consolidation triggered at a threshold (Qdrant's example is 20%); recall@k on a fixed set of test queries against brute-force search; and p99 search latency. Xiao et al. also count unreachable points, nodes with no incoming links, which rose to 3 to 4% under repeated delete-and-reinsert on SIFT.</p></div>
+      <div class="fu" id="fu-2"><p class="q">The delete is a user's legal request to erase their data. Is a tombstone enough?</p><p>It stops the vector being returned, but the vector itself is still in memory and on disk until consolidation or a segment rebuild removes it (Weaviate, Qdrant and FreshDiskANN all delete for good only at cleanup). So set a deadline for cleanup that meets the legal one (our reasoning).</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why not rebuild the whole index every night instead?</p><p>Fine for a small index. For a large one, building is slow: the Faiss authors say that beyond 10M vectors a graph's construction time “typically becomes the limiting factor”. Batch repair around tombstones touches only their neighbourhoods, which is why FreshDiskANN and Qdrant work per batch or per segment.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is a tombstone in an HNSW index, and why keep the node in the graph?</summary><p>A marker saying the vector is deleted. The node keeps its links, so searches can still route through it, but it is filtered out of results. Keeping it preserves the paths it was on, which matters most for well-connected hub nodes.</p></details>
+      <details class="cy" id="cy-2"><summary>What happened to recall when FreshDiskANN's authors deleted and reinserted 5% of SIFT1M repeatedly in a standard HNSW index?</summary><p>It fell with every cycle, because removing nodes' edges left the graph sparser and harder to navigate, even when the deleted node's neighbours were linked to each other.</p></details>
+      <details class="cy" id="cy-3"><summary>What is an unreachable point, and how did Xiao et al. find them arising?</summary><p>A node with no incoming links in any layer, so searches never visit it. They arose when hnswlib-style updates reused deleted slots: after about 3,000 rounds of deleting and reinserting 5% of SIFT, 3 to 4% of points were unreachable.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2105.09613">FreshDiskANN</a> (Singh et al., 2021): section 3.3 on delete policies, section 4 on lazy deletes and consolidation.</li>
+      <li><a href="https://arxiv.org/abs/2407.07871">Enhancing HNSW Index for Real-Time Updates</a> (Xiao et al., 2024): unreachable points.</li>
+      <li><a href="https://qdrant.tech/documentation/ops-optimization/optimizer/">Qdrant optimizer</a>: the vacuum optimizer and its threshold.</li>
+      <li><a href="https://arxiv.org/abs/1603.09320">Efficient and robust approximate nearest neighbor search using HNSW graphs</a> (Malkov and Yashunin).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/rag-interview-questions-11-the-zombie">AI Interview Prep, RAG Interview Questions #11</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

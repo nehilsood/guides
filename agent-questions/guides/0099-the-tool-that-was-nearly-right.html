@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Tool That Was Nearly Right</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 99 · extra · Day 122 · about 10 minutes</div>
+    <h1>The tool that was nearly right</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-41b">LLM Inference Interview Questions #12 · The Top-k Distractor Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your agent can reach any of 3,000 registered APIs. For each request you search for the k tool descriptions that best match it and put only those in the prompt. Lately the agent picks a wrong tool and calls it without any sign of doubt. Where is it failing, and why shouldn't a larger k be your first fix?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 120, “Agents 1: tool calling and the agent loop”. A <b>tool description</b> is the name, purpose and parameters the model reads before it calls a tool. Finding the best k is Day 108's vector search over the descriptions.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Raise k from 5 to 20, so the right tool is always in the list.”</p>
+      <p><strong>Trap B:</strong> “The model chooses badly. Move to a bigger model.”</p>
+      <p>Both treat it as one failure. There are two steps, finding and choosing, and a bigger k helps one and usually hurts the other.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Two steps can fail. Retrieval: is the right tool among the k shown? Selection: does the model pick it, or say none fit? A bigger k helps the first and usually hurts the second, because the tools it adds are the next most similar ones, the hardest look-alikes. And when the right tool is missing, the model still calls something, so it calls the nearest look-alike, confidently.</p>
+      <p>So I'd measure the two apart on labelled requests: how often the right tool is in the top k, and how often the model picks it when it is. Then I'd fix whichever fails: descriptions or a reranker for retrieval, fewer near neighbours for selection. And I'd add a way out, a ‘none of these fit’ path that searches again or asks the user, and track how often it fires.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A mechanic asks at a factory's parts counter for a bolt. The clerk searches the catalogue, and the screen lists the five closest part numbers. Usually the right bolt is there. But when its catalogue entry is worded oddly, it isn't in the five, and the clerk, who never says “not here”, hands over the closest-looking bolt.</p>
+    <p>The manager's fix: show twenty. The right bolt appears more often, but the extra fifteen are the next closest bolts, same thread, slightly different length. More nearly-right bolts to tell apart, and still no button for “none of these”.</p>
+    <p><b>Retrieval</b> is the catalogue search, finding candidate tools. <b>Selection</b> is the clerk, the model choosing one. A <b>distractor</b> looks right and isn't. A <b>silent substitution</b> is calling the nearest distractor because the right tool was never offered.</p>
+    <div class="flows" aria-label="Two steps between a request and a tool call">
+      <div class="flow">
+        <div class="flow-label">Two steps, two ways to fail</div>
+        <div class="strip"><span class="box">Request</span><span class="arrow">→</span><span class="box">Retrieve top k (is it there?)</span><span class="arrow">→</span><span class="box">Model picks one, or none</span><span class="arrow">→</span><span class="box">Call</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The right tool is in the top 5 for 80 of 100 requests, and the model can't say “none fit”. Choosing perfectly otherwise, how many requests end in a wrong call? At least 20: every one whose tool was never offered.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: measure two steps, then fix the one that fails</h2>
+    <ol>
+      <li><b>Measure the steps apart.</b> Label a few hundred real requests with their right tool. <b>Recall at k</b> (<a href="0096-the-recall-that-rose-while-answers-fell.html">guide 96</a>) is the share whose right tool is in the top k. <b>Selection accuracy</b> is, of those, the share where the model picked it. A wrong call when the tool wasn't shown is a retrieval failure: a bigger model can't pick a tool it was never shown (our reasoning).</li>
+      <li><b>Know what a bigger k adds.</b> The retriever ranks by similarity, so tools 6 to 20 are the closest look-alikes. Gan and Sun's <a href="https://arxiv.org/abs/2505.03275">RAG-MCP</a> paper (2025) notes that many tools have “overlapping functionalities with only nuanced differences”, so with too many in the prompt “the functions may start to blur together”. Anthropic's <a href="https://www.anthropic.com/engineering/advanced-tool-use">advanced tool use</a> post (Nov 2025) names the commonest failures: “wrong tool selection and incorrect parameters, especially when tools have similar names”, as <a href="0010-the-skills-that-looked-alike.html">guide 10</a> found for skills. Its Tool Search Tool loads 3 to 5 tools on demand; in Anthropic's internal tests, Opus 4's accuracy rose from 49% to 74%, but tokens also fell 85%, so the test can't separate better choosing from a shorter prompt.</li>
+      <li><b>Give the model a way out.</b> The Berkeley Function Calling Leaderboard tests this as <a href="https://gorilla.cs.berkeley.edu/blogs/8_berkeley_function_calling_leaderboard.html">relevance detection</a>: scenarios “where none of the provided functions are relevant”, and “We expect the model's output to be no function call.” Yours can be a search-again tool that rewrites the query, or a question to the user; count how often it fires.</li>
+      <li><b>Fix retrieval where it fails.</b> Write each description to say what the tool does and when not to use it. A trained retriever beats keywords, but isn't perfect: <a href="https://arxiv.org/abs/2307.16789">ToolLLM</a> (Qin et al., 2023) collected 16,464 real REST APIs across 49 categories, and its trained retriever scored 84.2 on NDCG@1 for single-tool requests (a ranking score where 100 means the right APIs always come first), against 18.4 for keyword search. A reranker (Day 113) lets you search wide, show few. And a poor list does harm: the <a href="https://arxiv.org/abs/2305.15334">Gorilla</a> authors found, for a model fine-tuned without retrieval, that “adding a non-optimal retriever at test time will sometime misguide the model”.</li>
+    </ol>
+    <p><b>Worked example, an illustration with my own numbers</b>, as shares of all requests (“Picks it when shown”: of requests whose tool was shown). The last row assumes the model never declines when the right tool is shown.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Setup</th><th>Right tool shown</th><th>Picks it when shown</th><th>Right calls</th><th>Wrong calls</th><th>“None fit”</th></tr></thead>
+        <tbody>
+          <tr><td>k = 5</td><td>80%</td><td>95%</td><td>76%</td><td>24%</td><td>0%</td></tr>
+          <tr><td>k = 20</td><td>92%</td><td>82%</td><td>75%</td><td>25%</td><td>0%</td></tr>
+          <tr><td>k = 5, way out used on 15 of 20 misses</td><td>80%</td><td>95%</td><td>76%</td><td>9%</td><td>15%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Going to 20 found the tool more often and chose worse, so wrong calls didn't move. The way out turned most misses into a delay, not a wrong action. Real evidence that showing fewer helps: in RAG-MCP's test (one model, qwen-max, on MCPBench web-search tasks), showing every tool picked the right one in 13.62% of trials; showing only the top retrieved one, in 43.13%.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">So should k never go up?</p><p>It can, once measured: if recall at 5 is the bottleneck and selection accuracy holds at 10 on labelled requests, raise it. Better, retrieve 30 and let a reranker pass the model only the best few.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you catch silent substitution in production?</p><p>Log each request with the retrieved list and the tool chosen, and have a person or a judge model check a sample: can that tool do what was asked? Track the decline rate too; near zero while complaints rise means the way out is ignored.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why not put all 3,000 tools in the prompt?</p><p>Too many tokens and look-alikes. Anthropic's Tool Search Tool loads 3 to 5 relevant tools on demand: in Anthropic's internal tests Opus 4's accuracy rose from 49% to 74%, though token use also fell 85%.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Name the two steps between a request and a tool call, and the number you'd measure for each.</summary><p>Retrieval, measured by recall at k: the share of requests whose right tool is among the k shown. Selection, measured by selection accuracy: of those requests, the share where the model picked the right tool.</p></details>
+      <details class="cy" id="cy-2"><summary>Why does going from k = 5 to k = 20 add the hardest distractors?</summary><p>The retriever ranks tools by how similar they are to the request, so the 15 added tools are the next most similar ones: near look-alikes of the right tool, the ones easiest to confuse with it.</p></details>
+      <details class="cy" id="cy-3"><summary>The right tool is in the top 5 for 80% of requests, and the agent has no way to say “none fit”. What's the lowest possible wrong-call rate?</summary><p>20%. Every request whose tool wasn't shown still ends in some call, and it can only be a wrong one, even if the model chooses perfectly on the other 80%.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2505.03275">RAG-MCP: Mitigating Prompt Bloat in LLM Tool Selection</a> (Gan and Sun, 2025): retrieving tools before the model chooses, Table 1.</li>
+      <li><a href="https://www.anthropic.com/engineering/advanced-tool-use">Introducing advanced tool use</a> (Anthropic, Nov 2025): the Tool Search Tool and when to use it.</li>
+      <li><a href="https://gorilla.cs.berkeley.edu/blogs/8_berkeley_function_calling_leaderboard.html">Berkeley Function Calling Leaderboard</a> (Gorilla team, 2024): relevance detection, testing that a model calls nothing.</li>
+      <li><a href="https://arxiv.org/abs/2307.16789">ToolLLM</a> (Qin et al., 2023): 16,464 real APIs and a trained API retriever.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-41b">AI Interview Prep, LLM Inference Interview Questions #12</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

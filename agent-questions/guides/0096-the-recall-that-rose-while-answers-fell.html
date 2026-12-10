@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Recall That Rose While Answers Fell</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 96 · extra · Day 117 · about 10 minutes</div>
+    <h1>The recall that rose while answers fell</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-54">AI Agent Engineering Interview #54 · The Top-K Memory Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Users ask our assistant about things said weeks ago, and it often answers wrong. We now hand it 50 stored memories per question rather than 5. The relevant memory is in that set far more often, yet the answers have got worse. The team wants to swap in a stronger embedding model. What would you tell them?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>This builds on Day 113, where a <b>reranker</b> re-scores search results with a slower, more careful model. <b>Recall at k</b> is how often the needed item is anywhere in the top k. <a href="0043-the-answer-buried-in-the-middle.html">Guide 43</a> showed that a passage in the prompt isn't a passage used.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Add keyword search beside the vectors so exact words rank first.”</p>
+      <p><strong>Trap B:</strong> “Fifty was too many. Go back to five.”</p>
+      <p>Both keep turning the retrieval knob. But recall rose, so retrieval already finds the memories; what got worse is the model reading them. Keyword search only reorders what's found, and going back to five just brings back the misses.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Before touching the embedder, I'd sort the wrong answers into two piles: the needed memory never arrived, or it arrived and the model still got it wrong. Going to 50 mostly moves errors from the first pile to the second. LoCoMo saw that shape with memories stored as short observations: at 50 instead of 5, the right one was present 71% of the time instead of 50%, yet the answer score dropped.</p>
+      <p>A stronger embedder only shrinks the first pile, and likely grows the second, because the closest match to a question is often an old version of its answer. So I'd fix what the model reads: store only facts that are still true, pass a few reranked memories in date order, and track accuracy on the questions where the memory was found.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A family leaves notes for the babysitter on the fridge. With five notes, the one about Tuesday's piano lesson was sometimes missing, so now everything goes up: fifty. The piano note is always there, beside last month's note with the old time, the sister's lesson, and a crossed-out summer reminder.</p>
+    <p>The babysitter reads a few, skims the rest, and takes the child to the wrong lesson at the wrong time. A clearer marker pen wouldn't help. Fewer, current notes would.</p>
+    <p>The fridge is the prompt. A question whose needed memory made it into the prompt is a <b>hit</b>; one whose memory didn't is a <b>retrieval miss</b>. Getting a hit wrong anyway is a <b>use miss</b>. Answer accuracy counted over hits alone we'll call <b>accuracy on hits</b> (the original post calls it conditional accuracy). If it drops while k rises, the reader is the bottleneck.</p>
+    <div class="flows" aria-label="Two stages, two kinds of miss">
+      <div class="flow">
+        <div class="flow-label">Two stages, two ways to fail</div>
+        <div class="strip"><span class="box">Retriever: top k</span><span class="arrow">→</span><span class="box">Needed memory in? (recall)</span><span class="arrow">→</span><span class="box">Model reads: used it? (accuracy)</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A better embedder puts memories that closely resemble the question nearer the top. Which stored memory resembles “When is the piano lesson?” more closely than the current note? The old note with the old time: same words, one number changed. Sharper similarity favours exactly that distractor.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: measure the two misses, then change what the model reads</h2>
+    <ol>
+      <li><b>Label and sort.</b> On questions with the needed memory marked, record per k whether each was a hit and whether it was answered right: that gives recall, accuracy and accuracy on hits (our test design).</li>
+      <li><b>The evidence, and its limits.</b> <a href="https://arxiv.org/abs/2402.17753">LoCoMo</a> (Maharana et al., 2024) built 50 conversations of about 300 turns over up to 35 sessions, with questions scored by F1 (word overlap with the right answer); a GPT-3.5-turbo-16k model read the retrieved memories. With memory stored as short observations about the speakers, more memories lowered F1 (table below). With raw dialogue turns as memory, F1 instead rose from 31.7 to 34.8, though it stayed below the observation runs. So the drop depends on how memory is stored.</li>
+      <li><b>Why more can hurt.</b> Each extra memory competes with the needed one, and position matters (guide 43). Memory adds its own distractors: older versions of a fact, and look-alikes from other sessions (our reasoning). LoCoMo's adversarial questions, built to trick the model and meant to be declined, fell furthest: more memories, more material for a confident wrong answer.</li>
+      <li><b>Even a hit can go wrong.</b> <a href="https://arxiv.org/abs/2410.10813">LongMemEval</a> (Wu et al., ICLR 2025) found that “even with perfect memory recall, accurately utilizing retrieved items is non-trivial”. Having the model first note what each item says (Chain-of-Note) and passing items in a structured format raised accuracy by up to 10 points.</li>
+      <li><b>Change what the model reads,</b> starting upstream. When writing, keep outdated facts out of the store of current truths (<a href="0093-the-memory-that-kept-both-employers.html">guide 93</a>). When reading, show dates and keep time order; LongMemEval sorts retrieved items by timestamp “to help the reader model maintain temporal consistency”. Choose how many to pass from your own sweep, and let a cross-encoder reranker (Day 113) pick those few from a wider fetch. Or give the agent search as a tool: in <a href="https://arxiv.org/abs/2310.08560">MemGPT</a> (Packer et al., 2023) the model calls functions to search stored history and can chain calls for multi-step retrieval.</li>
+    </ol>
+    <p><b>Worked example, with real numbers</b> from LoCoMo's Table 3 (memory stored as observations, GPT-3.5-turbo-16k):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Memories fetched</th><th>Recall at k</th><th>Answer F1, all questions</th><th>Answer F1, adversarial</th></tr></thead>
+        <tbody>
+          <tr><td>5</td><td class="num">49.6</td><td class="num">41.4</td><td class="num">44.7</td></tr>
+          <tr><td>10</td><td class="num">57.1</td><td class="num">38.8</td><td class="num">36.2</td></tr>
+          <tr><td>25</td><td class="num">66.0</td><td class="num">38.0</td><td class="num">27.7</td></tr>
+          <tr><td>50</td><td class="num">71.1</td><td class="num">37.8</td><td class="num">27.7</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>An illustration, with our own numbers.</b> Of 200 questions, at k = 5 there are 100 hits, 80 answered right, plus 10 of the 100 misses: 90 right, 45%. At k = 50 there are 142 hits but 82 right, plus 4 of the 58 misses: 86 right, 43%. Recall rose from 50% to 71%; accuracy on hits fell from 80% to 58%.</p>
+    <p><b>Where the premise outruns the evidence.</b> LoCoMo tested one 2023 reader, scored word overlap rather than accuracy, and saw the drop with observations only. Sweep k on your own system.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How would you pick k?</p><p>On labelled questions, sweep k and plot overall accuracy and accuracy on hits (questions whose needed memory reached the prompt) against it; take the point where accuracy stops rising. With a reranker there are two knobs: how many to fetch (wide) and how many to pass to the model (narrow).</p></div>
+      <div class="fu" id="fu-2"><p class="q">When would a stronger embedding model be worth it?</p><p>When retrieval misses dominate: the needed memory is often absent even at large k, while accuracy on hits stays high. Then the reader copes and the retriever is the limit (our reasoning).</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why let the agent search its own memory instead of handing it a set number of memories?</p><p>It can ask a narrower follow-up query when results conflict. MemGPT gives the model functions to search stored history and lets it chain calls for multi-step retrieval. The cost is extra model calls per question.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Memory recall rises and answer accuracy falls as you fetch more memories. What does that tell you?</summary><p>The needed memory reaches the model more often, but the model uses it less well. The bottleneck has moved towards the reader, so a better retriever won't be the main fix, though it can still help with the remaining misses.</p></details>
+      <details class="cy" id="cy-2"><summary>What did LoCoMo measure going from 5 to 50 retrieved memories stored as observations, with GPT-3.5-turbo-16k?</summary><p>Recall at k rose from 49.6 to 71.1, while overall answer F1 fell from 41.4 to 37.8, and on adversarial questions from 44.7 to 27.7. With raw dialogue turns as memory, F1 rose slightly instead, 31.7 to 34.8.</p></details>
+      <details class="cy" id="cy-3"><summary>What is accuracy on hits, and why track it alongside recall?</summary><p>Answer accuracy counted only over questions whose needed memory reached the prompt. Recall measures the retriever; accuracy on hits measures the reader. If it drops as more memories are passed, the extra ones are hurting the reader.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2402.17753">Evaluating Very Long-Term Conversational Memory of LLM Agents</a> (Maharana et al., 2024): Table 3, the retrieval results.</li>
+      <li><a href="https://arxiv.org/abs/2410.10813">LongMemEval</a> (Wu et al., ICLR 2025): section 5.5, reading strategies.</li>
+      <li><a href="https://arxiv.org/abs/2310.08560">MemGPT: Towards LLMs as Operating Systems</a> (Packer et al., 2023): memory the model pages through with function calls.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-54">AI Interview Prep, AI Agent Engineering Interview #54</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

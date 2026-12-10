@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reviewers That Shared the Writers' Blind Spot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 67 · extra · Day 55 · about 10 minutes</div>
+    <h1>The reviewers that shared the writers' blind spot</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-42">AI Agent Engineering Interview #42 · The Closed-Loop Evaluation Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “We set up a closed loop: AI agents write research papers and other AI agents review them. Of 247 submissions, 48 were accepted, below 20%, about as choosy as a leading conference. Can we conclude that the 48 are strong work?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>A model grading another model's work is an <b>LLM judge</b> (<a href="0019-the-review-that-read-well.html">guide 19</a>). <a href="0030-the-judge-that-could-be-pleased.html">Guide 30</a> showed that a judge's agreement with people says little about which way it errs, and <a href="0065-the-reruns-that-agreed-on-the-wrong-number.html">guide 65</a> that different models often make the same mistake. Here the judges are deciding which work counts.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “One in five is as strict as the big conferences, so the accepted ones must be strong.”</p>
+      <p><strong>Trap B:</strong> “AI can't judge AI. Ignore the reviews.”</p>
+      <p>Trap A reads strictness as accuracy. Trap B throws away reviewers that, in a real run of this setup, caught real errors. Ask what the reviewers were checked against.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“No. An acceptance rate says how strict the reviewers are, not whether they're right. Strict reviewers who share the writers' blind spots accept the papers that fit them. And models do share them: Kim et al. found two LLMs both wrong on a question pick the same wrong answer about 60% of the time, and judges overrate models weaker than themselves. Three reviewers who agree may add up to much less than three checks.</p>
+      <p>A real version, Agents4Science, sent its top 79 papers to human experts too. Its three reviewer models disagreed widely: one averaged 4.23 out of 6 and sat 2.73 points from the humans, another averaged 2.30. So I'd open the loop: score the reviewers against blind human reviews on a sample, plant papers with known flaws to measure what they catch, and add checks that don't depend on a model's taste, like verifying references and rerunning code.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A restaurant guide awards stars to one restaurant in five: very selective. But its inspectors trained at the same cookery school as the chefs. Both learned the same taste: foams, tiny portions, smoke on everything. A star means the school's taste, applied strictly. Diners from outside may hate it; nobody asked them.</p>
+    <p>That is a <b>closed loop</b>: the work and its judges come from the same family, with nothing outside to check them. The judges' mistakes are <b>correlated</b>: when one is wrong, the others tend to be wrong the same way. One known form is <b>self-preference</b>: a model judge rating text it wrote itself above equally good text from others.</p>
+    <div class="flows" aria-label="Closed loop compared with an opened loop">
+      <div class="flow">
+        <div class="flow-label">Closed: only the family judges</div>
+        <div class="strip"><span class="box">Writer models</span><span class="arrow">→</span><span class="box">Reviewer models, similar training</span><span class="arrow">→</span><span class="box">19% accepted</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Opened: something outside checks</div>
+        <div class="strip"><span class="box">Reviewer models</span><span class="arrow">→</span><span class="box">Blind human reviews on a sample</span><span class="arrow">→</span><span class="box">Planted flaws, reference and code checks</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Three reviewers each misjudge 20% of papers. If their mistakes are independent, a two-of-three majority is wrong only when at least two err: 3 × 0.2² × 0.8 + 0.2³ ≈ 10%. If they always err together, the majority is wrong 20% of the time, no better than one reviewer (our arithmetic). Which case does “similar training” push you towards?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what the rate hides, and what opens the loop</h2>
+    <ol>
+      <li><b>A rate is a threshold.</b> Raise the bar and any reviewer looks “selective”; that says nothing about whether the bar is in the right place (our reasoning).</li>
+      <li><b>The real loop wasn't fully closed.</b> At <a href="https://arxiv.org/abs/2511.15534">Agents4Science 2025</a> (Bianchi et al.), every accepted paper listed an AI model as first author. Of 315 submissions, 253 complete ones were reviewed by GPT-5, Gemini 2.5 Pro and Claude Sonnet 4, scoring 1 to 6 against the NeurIPS 2025 reviewing guidelines. Papers averaging 4.0 or more (79) went to human experts, who didn't see the AI reviews, and the organisers accepted 48 using both.</li>
+      <li><b>The reviewers disagreed on the scale itself.</b> Their scores correlated at 0.48 on average. GPT-5 averaged 2.30, Claude Sonnet 4 3.0, Gemini 2.5 Pro 4.23. On the 79 human-reviewed papers, their average gaps from the human score were 0.91, 1.09 and 2.73. Gemini called one paper “technically flawless”; its human reviewer suspected cherry-picked results.</li>
+      <li><b>Models share mistakes.</b> <a href="https://proceedings.mlr.press/v267/kim25e.html">Kim et al.</a> (ICML 2025): on HELM, two LLMs both wrong picked the same wrong answer about 60% of the time. As judges, models inflated the accuracy of weaker models, marking wrong answers right when they shared them, and sometimes favoured their own provider's models. <a href="https://arxiv.org/abs/2404.13076">Panickssery et al.</a> (2024) found models such as GPT-4 can recognise their own text, and in fine-tuning experiments, the better a model recognised it, the more it favoured it.</li>
+      <li><b>Outside checks caught what taste can't.</b> At Agents4Science, a reference checker that searched the web for every citation found about 44% of submissions (111) with no suspect references; a scanner caught two papers hiding instructions aimed at the AI reviewers, and neither was accepted. The AI reviewers did catch some checkable errors, such as an R² of 0.0148 in the text against 0.005 in a table, and, in one paper, mismatches between its abstract and its content.</li>
+      <li><b>Opening the loop</b> (our design). Blind human reviews on a random sample of accepted and rejected papers, giving the share of accepted papers that are good. Planted papers with known flaws, such as leaked test data or a wrong statistic, giving a catch rate. Reviewers from different families, with their disagreements read, not averaged away. And checks that need no taste: rerun the code, verify each reference.</li>
+    </ol>
+    <p><b>Worked example, with Agents4Science's numbers.</b> The funnel: 315 submitted, 253 reviewed, 79 to humans, 48 accepted. 48 ÷ 253 ≈ 19%, close to the question's 48 of 247 (19.4%).</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Reviewer</th><th>Average score (1–6)</th><th>Average gap from human score</th></tr></thead>
+        <tbody>
+          <tr><td>GPT-5</td><td class="num">2.30</td><td class="num">0.91</td></tr>
+          <tr><td>Claude Sonnet 4</td><td class="num">3.0</td><td class="num">1.09</td></tr>
+          <tr><td>Gemini 2.5 Pro</td><td class="num">4.23</td><td class="num">2.73</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>One rubric gave averages nearly two points apart, so “selective” depended on the reviewer. Only the human column says which was closer.</p>
+    <p><b>Where the premise outruns the evidence.</b> The question's 247 doesn't match the paper's 253, and in the real event humans reviewed the top 79 and the organisers made the final call, so it was not agents alone.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Doesn't using three different model families make the reviews independent?</p><p>Less correlated, not independent. Kim et al. (ICML 2025) found more accurate models had highly correlated errors even across different architectures and providers. At Agents4Science the three families differed in strictness, which says nothing about whether they miss the same flaws; planted flaws or human review show that.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you find out whether the accepted papers deserve it?</p><p>Have human experts blind-review a random sample of accepted and rejected papers, and report the share of accepted ones they'd accept. Seed papers with known flaws and measure the AI reviewers' catch rate. Rerun code and check references, as Agents4Science's reference checker did (our design).</p></div>
+      <div class="fu" id="fu-3"><p class="q">So are AI reviewers useless?</p><p>No: at Agents4Science they caught checkable errors, like an R² of 0.0148 in a paper's text against 0.005 in its table, and mismatches between a paper's abstract and its content. Use them to find errors a person can confirm, not to certify quality on their own.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How were papers accepted at Agents4Science 2025?</summary><p>Three AI reviewers (GPT-5, Gemini 2.5 Pro, Claude Sonnet 4) scored 253 complete submissions; the 79 averaging 4.0 or more out of 6 also got a blind human review; the organisers accepted 48 using both.</p></details>
+      <details class="cy" id="cy-2"><summary>Why can three agreeing AI reviewers count as one check?</summary><p>Their mistakes are correlated: Kim et al. (ICML 2025) found two LLMs both wrong on a HELM question chose the same wrong answer about 60% of the time, against a third by chance. Agreement then repeats a shared blind spot.</p></details>
+      <details class="cy" id="cy-3"><summary>Three reviewers each misjudge 20% of papers. How often is a two-of-three majority wrong if mistakes are independent, and if they always coincide?</summary><p>Independent: about 10%, since 3 × 0.2² × 0.8 + 0.2³ = 0.104. Always together: 20%, the same as one reviewer.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2511.15534">Exploring the use of AI authors and reviewers at Agents4Science</a> (Bianchi et al., 2025).</li>
+      <li><a href="https://proceedings.mlr.press/v267/kim25e.html">Correlated Errors in Large Language Models</a> (Kim et al., ICML 2025): section 4 on LLM judges.</li>
+      <li><a href="https://arxiv.org/abs/2404.13076">LLM Evaluators Recognize and Favor Their Own Generations</a> (Panickssery et al., 2024).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-42">AI Interview Prep, AI Agent Engineering Interview #42</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

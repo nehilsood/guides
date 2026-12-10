@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Scaffolding That Outlived Its Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 60 · extra · Day 46 · about 10 minutes</div>
+    <h1>The scaffolding that outlived its model</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-57">AI Agent Engineering Interview #57 · The Context Reset Paradox</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your agent's loop writes code, runs it and feeds the errors back. Around the fifteenth round it starts to hurry: it skips steps and announces success too soon. You fixed that by summarising the state between rounds. Now you're swapping in a stronger model. Does the summarising stay? And what tells you which parts of a harness to keep for good?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on guides 1–30. The <b>harness</b> is everything around the model: prompts, tools, and code that decides what it sees (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>). <b>Compaction</b> summarises older history so a long run fits (<a href="0007-the-step-it-did-twice.html">guide 7</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It fixed the problem, so it stays. Never touch a working harness.”</p>
+      <p><strong>Trap B:</strong> “A stronger model won't need any of that. Strip the harness back.”</p>
+      <p>Neither answer has looked at the new model yet. Each part of a harness went in for a reason, and whether that reason still holds is something you can measure.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd test it one part at a time, because cutting blind has already failed: Anthropic's harness author cut a harness back radically, couldn't match the original, and couldn't tell which pieces had been load-bearing. The hurrying itself can be probed. Cognition stopped Sonnet 4.5's early wrap-ups by giving it the 1M-token window with use capped at 200,000 tokens, so the cause was context anxiety, a belief that the window is nearly full. Anthropic saw that largely vanish with Opus 4.5 and dropped its resets.</p>
+      <p>So I'd sort each part by what it answers: this model's weakness, or what the job demands of any model, like the sandbox and the tests. With the stronger model I'd switch the first kind off singly on long runs, and keep only what still earns its cost.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A tennis player's old racket had a soft, wobbly frame, so over two seasons her stringer added fixes: lead tape on the head to steady it, strings tightened ten pounds, a dampener against the buzz. Each went on after a bad match, and each helped. Her grip is built up to fit her hand.</p>
+    <p>She switches to a stiff new frame. Copying every fix makes it heavy and harsh; stripping them all, she loses and can't say which fix she missed. Her stringer noted why each went on, so in practice he removes one at a time and counts first serves in. The grip stays: it fits her hand, not the frame.</p>
+    <p>Call the first kind <b>model-shaped</b>: parts that make up for one model's weakness. The second kind is <b>task-shaped</b>: parts the job needs whichever model runs it. Switching parts off one at a time and measuring each is an <b>ablation</b>.</p>
+    <div class="flows" aria-label="Upgrading a model with and without an ablation">
+      <div class="flow">
+        <div class="flow-label">Guessing</div>
+        <div class="strip"><span class="box">New model</span><span class="arrow">→</span><span class="box">Keep it all, or strip it all</span><span class="arrow">→</span><span class="box">Dead weight, or new failures</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Ablating</div>
+        <div class="strip"><span class="box">Note why each part exists</span><span class="arrow">→</span><span class="box">One model-shaped part off</span><span class="arrow">→</span><span class="box">Long evals: same or better?</span><span class="back">↺ next part</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Your harness has “summarise the state every 10 rounds” and “a task is finished only when its tests pass”. Which would you try switching off after the upgrade, and which never? The summary serves one model's habit; the tests define finished for any model (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: why each part exists, then one at a time</h2>
+    <ol>
+      <li><b>Price the part in question.</b> Each summary is one more model call and more waiting per round, and it can drop the precise error text, or which fix was tried and abandoned, so the agent tries it again.</li>
+      <li><b>Ask what each part answers.</b> Anthropic's harness post puts the model-shaped kind plainly: “every component in a harness encodes an assumption about what the model can't do on its own”, assumptions that “can quickly go stale as models improve”. Here that's the summaries, the sprints Anthropic split long builds into. Task-shaped parts answer what the job demands: a task counts as finished only when its tests pass, context is trimmed when a real token limit is near, and Anthropic's <a href="https://www.anthropic.com/engineering/managed-agents">Managed Agents</a> make sure access tokens “are never reachable from the sandbox where Claude's generated code runs”, a “structural fix” rather than a bet on the model's judgement.</li>
+      <li><b>Spot tricks aimed at a model's beliefs.</b> Cognition stopped Sonnet 4.5's early wrap-ups by “enabling the 1M token beta but cap usage at 200k”: the model thought it had room, and behaved normally. That's model-shaped by definition, and first in line to test after an upgrade.</li>
+      <li><b>Remove one at a time.</b> Anthropic's author first “cut the harness back radically”, couldn't match the original or tell which pieces were “load-bearing”, and moved to “removing one component at a time”. For each part, run the same long tasks with it off, and compare tasks solved, tokens per task and time per task.</li>
+      <li><b>Three outcomes.</b> No loss without it: it goes. A loss: it stays, and is tested again at the next upgrade. Or it becomes conditional: Anthropic's end-of-run evaluator “is worth the cost when the task sits beyond what the current model does reliably solo”.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> A <b>context reset</b> clears the window and starts a fresh agent from a written handoff, unlike compaction, which shortens the same agent's history. In <a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Harness design for long-running apps</a> (Anthropic, Mar 2026), Claude Sonnet 4.5 showed context anxiety strongly enough that compaction alone wasn't enough, so resets became essential. Then “Opus 4.5 largely removed that behavior on its own”, and the resets were dropped; the Managed Agents post calls them “dead weight”. With Opus 4.6 the author removed the sprint structure too, and the builder “ran coherently for over two hours” without it. Cognition, rebuilding its Devin agent for Sonnet 4.5 (<a href="https://cognition.ai/blog/devin-sonnet-4-5-lessons-and-challenges">Sep 2025</a>), saw it take shortcuts near what it believed was the end of its window, “even when it had plenty of room left”.</p>
+    <p><b>An illustration, with our own numbers</b>, on 50 long tasks with the stronger model:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Harness after the upgrade</th><th>Tasks solved of 50</th><th>Tokens per task</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td>Everything on</td><td class="num">41</td><td class="num">900,000</td><td>Baseline</td></tr>
+          <tr><td>Summaries off</td><td class="num">42</td><td class="num">700,000</td><td>Delete the summaries</td></tr>
+          <tr><td>Sprint plan off</td><td class="num">35</td><td class="num">650,000</td><td>Keep the plan</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Where the premise outruns the evidence.</b> Rushing at round 15 may not be context anxiety. It could be context rot (guide 7), or a history full of error logs. Read the traces first.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not drop all the model-shaped parts at once with the upgrade?</p><p>Anthropic's harness author tried that, couldn't match the original's results, and couldn't tell which pieces had carried the load. One at a time shows what each does.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Won't a long run need summaries anyway?</p><p>If the window really fills, yes, and then trimming is task-shaped: set off by a token count near the real limit, not by the round number. What can go is summarising on a schedule to calm one model's habit (our design).</p></div>
+      <div class="fu" id="fu-3"><p class="q">How do you tell context anxiety from a model that is simply lost?</p><p>Cognition found that giving Sonnet 4.5 the 1M-token window while capping use at 200,000 tokens stopped its early wrap-ups. Our reasoning: if more apparent room fixes it, it's anxiety; if removing stale content fixes it, it's context rot.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is context anxiety in an agent?</summary><p>A model cutting corners or wrapping up early because it believes its context window is nearly full, even with room left. Cognition and Anthropic both reported it with Claude Sonnet 4.5.</p></details>
+      <details class="cy" id="cy-2"><summary>Name the two kinds of harness parts, with an example of each.</summary><p>Model-shaped parts make up for one model's weakness, such as summaries or resets against context anxiety. Task-shaped parts hold for any model, such as the sandbox, or tests that must pass before a task counts as finished.</p></details>
+      <details class="cy" id="cy-3"><summary>After a model upgrade, what settles whether one harness part stays?</summary><p>Note why it was added, switch it off alone on the same long tasks with the upgraded model, and compare tasks solved and tokens. If nothing is lost without it, remove it.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://www.anthropic.com/engineering/harness-design-long-running-apps">Harness design for long-running application development</a> (Anthropic, Mar 2026): context resets, and simplifying a harness one part at a time.</li>
+      <li><a href="https://www.anthropic.com/engineering/managed-agents">Scaling Managed Agents</a> (Anthropic, Apr 2026): harness assumptions that go stale, and the security boundary that doesn't.</li>
+      <li><a href="https://cognition.ai/blog/devin-sonnet-4-5-lessons-and-challenges">Rebuilding Devin for Claude Sonnet 4.5</a> (Cognition, Sep 2025): context anxiety, seen from outside.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-57">AI Interview Prep, AI Agent Engineering Interview #57</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

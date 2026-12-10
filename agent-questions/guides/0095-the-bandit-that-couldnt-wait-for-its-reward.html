@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bandit That Couldn't Wait for Its Reward</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 95 · extra · Day 116 · about 15 minutes</div>
+    <h1>The bandit that couldn't wait for its reward</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/machine-learning-system-design-interview-26b">Machine Learning System Design Interview #50 · The Delayed Reward Illusion</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “We're about to launch a new version of our recommender. When would you refuse a multi-armed bandit and insist on a plain A/B test? Think about what our systems can support and what the business is risking.”
+      <small>Senior ML interview, Netflix</small>
+    </div>
+    <p>This builds on Day 111's recommendation feed and its online metrics, measured on live users. An <b>A/B test</b> (<a href="0011-the-skill-that-was-never-tried.html">guide 11</a>) splits users at random between the old and new version; each version is an <b>arm</b>. <a href="0050-the-recommender-trained-on-its-own-clicks.html">Guide 50</a> met bandits in passing, as algorithms that mix trying new items with showing known winners; the plan doesn't teach them, so we start from the basics.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “A bandit is always better. It stops wasting traffic on the losing version.”</p>
+      <p><strong>Trap B:</strong> “A bandit is just an A/B test that finishes early, so use it whenever time is short.”</p>
+      <p>Both treat them as rival answers to one question. A bandit earns as much as it can while it learns; an A/B test measures how much better one version is. Which you need depends on how fast the reward arrives and what the launch must decide.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“A bandit shifts traffic towards whichever version looks better as results arrive, to lose as little as possible while learning. An A/B test holds a fixed random split to measure the difference cleanly. I'd insist on the A/B test in three cases.</p>
+      <p>When the reward arrives late, like a subscription kept a month later: the bandit steers on stale data, or on a fast proxy like clicks that may not predict the outcome. When the launch needs a trustworthy effect size and do-no-harm checks on metrics like retention, because averages from adaptively collected data are biased. And when the stack can't log each choice with its probability and join rewards that arrive days later. Bandits fit fast rewards and many short-lived options, such as which article to put first.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A newspaper prints two versions of tomorrow's front page, each with a different headline. By ten the news-stands report which sells faster, and the editor shifts the next print run towards it. Sensible: the answer comes fast, and tomorrow brings new headlines anyway.</p>
+    <p>Now the paper tests two subscription offers. Offer B signs up more readers in week one, but the paper cares about who still pays in a year. Shifting the print run towards B on Monday's sign-ups rewards the offer that converts fast, not the one that keeps readers. And when the board asks “how much better is B?”, the numbers have been bent by all that shifting.</p>
+    <p>The headline case calls for a <b>multi-armed bandit</b>, named after a row of slot machines (“one-armed bandits”) where you must choose which arm to pull. Every choice trades <b>exploring</b>, trying an arm to learn about it, against <b>exploiting</b>, pulling the arm that looks best. The reward lost by not always pulling the truly best arm is <b>regret</b>. The subscription case wants an A/B test.</p>
+    <div class="flows" aria-label="A/B test compared with a bandit">
+      <div class="flow">
+        <div class="flow-label">A/B test: fixed split, then decide</div>
+        <div class="strip"><span class="box">50% A, 50% B</span><span class="arrow">→</span><span class="box">Wait for the outcome</span><span class="arrow">→</span><span class="box">Measure the difference</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Bandit: shift traffic as you learn</div>
+        <div class="strip"><span class="box">Show an arm</span><span class="arrow">→</span><span class="box">Reward comes back</span><span class="arrow">→</span><span class="box">Update beliefs, shift traffic</span><span class="back">↺ every request</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The bandit updates when a reward comes back. If the reward is “still subscribed after 30 days”, what is the bandit learning from during the first 30 days? Nothing about the real goal. Either it waits, becoming a slow fixed split, or it steers on something faster that may point the wrong way.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: two tools, and when the bandit is wrong</h2>
+    <p><b>How a bandit chooses.</b> The simplest rule, ε-greedy, shows the best-looking arm most of the time and a random arm with a small probability ε. Russo et al.'s <a href="https://arxiv.org/abs/1707.02038">Tutorial on Thompson Sampling</a> notes it wastes trials on arms that are almost certainly bad. <b>Thompson sampling</b> does better: keep a belief about each arm's rate, draw one plausible rate from each belief, and show the arm with the highest draw. Each arm is then shown with the probability that it's the best; in the tutorial's three-arm example, about 0.82, 0 and 0.18.</p>
+    <p><b>When the A/B test is the better tool:</b></p>
+    <ol>
+      <li><b>The reward arrives late.</b> Chapelle and Li's <a href="https://papers.nips.cc/paper_files/paper/2011/hash/e53a0a2978c28872a4505bdb51db06dc-Abstract.html">empirical evaluation of Thompson sampling</a> (NeurIPS 2011) simulated 10 news items with feedback arriving only every δ steps. Thompson sampling's regret rose from 9,105 with no delay to 59,256 with δ = 1,000, still well below the other method tested. A month-long subscription is an enormous δ.</li>
+      <li><b>A fast stand-in can point the wrong way.</b> Microsoft's Decision Service paper (<a href="https://arxiv.org/abs/1606.03966">Agarwal et al., 2016</a>) warns that rewards arriving after variable delays “can introduce bias in favor of actions with faster positive feedback”, such as fast clicks on clickbait. Google's <a href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/43887.pdf">Focusing on the Long-term</a> (Hohnhold et al., KDD 2015) found that “the short-term effect is not always predictive of the long-term effect”; their study of how users learn to ignore ads led to halving the ad load on Google's mobile search.</li>
+      <li><b>The launch needs a clean number.</b> <a href="https://arxiv.org/abs/1905.11397">Shin et al.</a> (NeurIPS 2019) show that in a bandit “the sample mean of an arm is typically not an unbiased estimator of its true mean”: optimistic sampling, which favours arms that look good so far, biases it downwards, while stopping once an arm looks good and picking the winner bias it upwards. Do-no-harm metrics (ones a launch must not worsen, such as retention or latency) measured on an arm the bandit starved also rest on few users (our reasoning).</li>
+      <li><b>The world shifts during the test.</b> The Decision Service authors saw breaking news “sway MSN users' interests en masse”. If a bandit moves traffic to B midweek, B's users come from different days than A's, so day effects mix into the comparison (our reasoning). A fixed split gives both arms the same days.</li>
+      <li><b>The plumbing isn't there.</b> A bandit needs, per request, the arm chosen and the probability it was chosen, logged before any downstream rule overrides it, plus rewards joined in from a separate, delayed data path. The Decision Service paper lists getting these wrong among its main failures, and waits a set time for each reward, counting none as 0. An A/B test needs a stable random split and an analysis afterwards.</li>
+    </ol>
+    <p><b>Where a bandit fits.</b> Fast rewards, many short-lived options, and a goal of earning while learning: the Decision Service ordered news articles on the MSN homepage, rewarded by clicks, and its content recommendation deployments raised click-through by 25–30%. Even so, before using it in production MSN “used standard A/B testing” to compare it with the editors' ordering.</p>
+    <p><b>An illustration, with our own numbers.</b> Version B gets more clicks but keeps fewer subscribers:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Per 100,000 users</th><th>Clicks in week 1</th><th>Still subscribed at 30 days</th></tr></thead>
+        <tbody>
+          <tr><td>Version A</td><td class="num">10,000</td><td class="num">3,000</td></tr>
+          <tr><td>Version B</td><td class="num">12,000</td><td class="num">2,600</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A bandit steering on clicks sends B most of the traffic, say 80% of 1 million users: 0.8 × 1,000,000 × 2.6% + 0.2 × 1,000,000 × 3.0% = 20,800 + 6,000 = 26,800 subscribers kept. A 50/50 A/B test keeps 13,000 + 15,000 = 28,000 and, read at day 30, shows A ahead by 0.4 points. The bandit “won” on its metric and lost 1,200 subscribers, and it never measured the real gap.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Can't you fix the delay by rewarding the bandit on clicks instead?</p><p>Only if clicks are proven to predict the real outcome. Hohnhold et al. (Google, KDD 2015) found short-term effects don't always predict long-term ones, and the Decision Service paper warns delayed rewards favour actions with fast positive feedback, such as clickbait. Check the proxy against the long-term outcome with an A/B test first.</p></div>
+      <div class="fu" id="fu-2"><p class="q">After a bandit run, can you report the lift from its data?</p><p>Not from plain averages: Shin et al. (NeurIPS 2019) show an arm's sample mean in a bandit is typically biased. If each choice was logged with its probability, inverse propensity scoring (weighting each reward by one over that probability, as the Decision Service does) gives an unbiased estimate. Otherwise confirm with a held-out A/B test (our suggestion).</p></div>
+      <div class="fu" id="fu-3"><p class="q">So where would you use a bandit in a recommender?</p><p>Inside it, for choices with fast rewards and many short-lived options: which new article or item to try in a slot. Microsoft's Decision Service did this on the MSN homepage with clicks as reward, yet before it went live MSN “used standard A/B testing” to compare it with the editors' ordering. The same goes for a whole new recommender judged on retention: the launch decision is an A/B test.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What question does a bandit answer, and what question does an A/B test answer?</summary><p>A bandit tries to earn as much reward as possible while it learns, shifting traffic to the better-looking arm. An A/B test holds a fixed random split to measure how much better one version is, and how sure we can be.</p></details>
+      <details class="cy" id="cy-2"><summary>In Chapelle and Li's simulation, how did delayed feedback change Thompson sampling's regret?</summary><p>With 10 news items, regret rose from 9,105 when feedback came every step to 59,256 when it came every 1,000 steps, more than six times as much.</p></details>
+      <details class="cy" id="cy-3"><summary>Name three conditions that favour an A/B test over a bandit.</summary><p>The reward arrives late (a month of retention, not a click); the launch needs an unbiased effect size and do-no-harm metrics such as retention; and the system can't log each choice with its probability and join rewards that arrive later.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>Regret</dt><dd>Reward lost compared with always choosing the truly best arm.</dd>
+      <dt>Thompson sampling</dt><dd>Draw a plausible rate for each arm from its belief and show the highest draw.</dd>
+      <dt>Inverse propensity scoring</dt><dd>Weighting each logged reward by one over the probability its arm was chosen, to undo a bandit's uneven sampling.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/1707.02038">A Tutorial on Thompson Sampling</a> (Russo et al., 2018): chapters 1–3, the Bernoulli bandit.</li>
+      <li><a href="https://arxiv.org/abs/1606.03966">Making Contextual Decisions with Low Technical Debt</a> (Agarwal et al., 2016): failures F1 to F4, delayed rewards and logging.</li>
+      <li><a href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/43887.pdf">Focusing on the Long-term: It's Good for Users and Business</a> (Hohnhold et al., KDD 2015).</li>
+      <li><a href="https://arxiv.org/abs/1905.11397">Are sample means in multi-armed bandits positively or negatively biased?</a> (Shin et al., NeurIPS 2019).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/machine-learning-system-design-interview-26b">AI Interview Prep, Machine Learning System Design Interview #50</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

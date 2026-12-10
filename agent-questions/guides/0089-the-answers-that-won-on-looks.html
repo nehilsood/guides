@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Answers That Won on Looks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 89 · extra · Day 98 · about 10 minutes</div>
+    <h1>The answers that won on looks</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-71-the">LLM System Design Interview #71 · The Preference Eval Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “After fine-tuning on a new data mix, raters prefer your model's answers over the old model's 15 points more often. MMLU, GSM8K and the in-house capability tests haven't moved at all. Leadership wants to present it as the model getting more capable. How do you answer?”
+      <small>Senior LLM Post-Training Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 94, “Judging LLM outputs: exact match, similarity, LLM-as-judge and its biases”, and on <a href="0030-the-judge-that-could-be-pleased.html">guide 30</a>, where a judge's errors followed how a run looked. A <b>head-to-head</b> (pairwise) eval shows a rater two answers to one prompt and asks which is better; the <b>win rate</b> is the share of comparisons one model wins. MMLU (knowledge questions) and GSM8K (school maths) are scored against answer keys. <b>Chatbot Arena</b> is a public site where people send a prompt, see two anonymous models' answers and vote for the better one. <b>AlpacaEval</b> is a benchmark where an LLM judge compares a model's answers with a baseline model's on 805 instructions.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Users are the real test. If they prefer it, it's better; benchmarks are stale.”</p>
+      <p><strong>Trap B:</strong> “Benchmarks are flat, so the win rate is noise. Ignore it.”</p>
+      <p>A treats “preferred” as “more capable”. B throws away a real signal. The win rate may be real and still measure presentation.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd say it's a preference gain, not yet a capability gain. Raters, human or model, reward longer, better-formatted answers. When Chatbot Arena added answer length and counts of markdown headers, bold text and lists to its ranking model, ranks moved: one model fell from sixth to eighteenth. Length was the biggest factor; markdown mattered less. And AlpacaEval's judge gave one model a win rate anywhere from 22.9% to 64.3% just by asking it for shorter or longer answers.</p>
+      <p>So before the claim I'd refit the win rate with style as a separate term, the way Arena does. I'd also give the old model a formatting prompt and re-run: if it closes the gap, the fine-tune taught style. With the capability tests flat, I'd report a style gain until the style-controlled number says otherwise.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A railway redesigns its printed timetable: colour bands for each line, bold departure times, neat headings. Shown both versions side by side, 65% of passengers pick the new one. The marketing team drafts a poster: “A faster railway.”</p>
+    <p>Not one train changed. The vote measured which booklet passengers liked holding, and the trains' punctuality figures, the equivalent of the flat benchmarks, already said so.</p>
+    <p>A preference vote mixes <b>substance</b> (is the answer right and useful?) with <b>style</b> (length, headings, bold, lists). To separate them you need a model of the votes that gives style its own term.</p>
+    <div class="think"><b>Think about it</b>, with made-up numbers. You give the old model one extra line in its system prompt, “use headings, bold and bullet lists”, and its win rate against the new model rises from 35% to 48%. What did the fine-tune add that a single sentence couldn't? Most of the 15 points came from formatting.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: separating style from substance</h2>
+    <ol>
+      <li><b>The ranking model.</b> Chatbot Arena turns head-to-head votes into scores with a <b>Bradley–Terry</b> model: each model gets a strength number, and the chance A beats B rises with the gap between their numbers. The numbers come from a logistic regression on all the votes (<a href="https://arxiv.org/abs/2403.04132">Chiang et al., 2024</a>).</li>
+      <li><b>Give style its own term.</b> In <a href="https://lmsys.org/blog/2024-08-28-style-control/">“Does style matter?”</a> (LMSYS, Aug 2024), the Arena team added four style features to the same regression: the difference in answer length (scaled by total length), and the differences in markdown headers, bold elements and list items. Each gets its own coefficient, so the models' strengths are measured with style held equal.</li>
+      <li><b>What it found.</b> With all four controlled, the coefficients were 0.249 for length, 0.031 for lists, 0.024 for headers and 0.019 for bold: “length was the dominant style factor”, markdown “second order”. Ranks moved: grok-2-mini fell from 6th to 18th, gpt-4o-mini from 6th to 11th, and Claude 3 Opus rose from 16th to 10th.</li>
+      <li><b>Model judges do it too.</b> <a href="https://arxiv.org/abs/2404.04475">Length-Controlled AlpacaEval</a> (Dubois et al., 2024) asked models for more or less detail: gpt4_1106_preview's win rate under the judge ranged from 22.9% to 64.3%. Fitting the judge's preferences with a length term and setting the length gap to zero narrowed that to 41.9% to 51.6%, and raised agreement with Chatbot Arena's ranking (Spearman correlation) from 0.94 to 0.98.</li>
+      <li><b>Run the cheap control.</b> Our proposal, following AlpacaEval's prompt test: re-run the old model with a formatting instruction, or render both models' answers to plain text before rating. A gain that survives both is more likely substance.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> Split 1,000 rated pairs by whether the new answer is clearly longer or more formatted. In 300 pairs that look alike, the new model wins 52%. In the other 700 it wins 70%. Overall: 0.3 × 52% + 0.7 × 70% = 64.6%, about the 15-point gain, and nearly all of it sits where the answers look different.</p>
+    <p><b>Where the premise outruns the evidence.</b> Arena's data puts length well ahead of markdown, so measure both rather than blaming markdown alone. And the LMSYS post calls its own analysis “observational”: length can also carry substance, such as a worked explanation, so a style-controlled score can under-credit a real gain.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How does style control work, in one breath?</p><p>Fit the usual Bradley–Terry regression on head-to-head votes, but add features for the style difference between the two answers, such as length and counts of headers, bold and list items. Each model's strength is then estimated with style held equal, and the style coefficients show how much each feature sways raters.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Couldn't the longer answers just be better?</p><p>Sometimes. The LMSYS style-control post calls its analysis observational and gives a worked explanation as a confounder that adds both length and quality. That's why we'd add a direct test: give the old model a formatting prompt, or strip formatting before rating, and see what's left of the gap.</p></div>
+      <div class="fu" id="fu-3"><p class="q">So should training stop rewarding formatting?</p><p>Only if users don't want it; a well-formatted answer can be genuinely easier to read. The point is the label: call it a presentation gain, and claim capability only from tests scored against answers, or from a style-controlled win rate.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Which four style features did Chatbot Arena's style control add, and which mattered most?</summary><p>Answer length, and counts of markdown headers, bold elements and list items. Length dominated: its coefficient was 0.249 against 0.019 to 0.031 for the markdown features.</p></details>
+      <details class="cy" id="cy-2"><summary>What did asking for more or less detail do to AlpacaEval's win rate for gpt4_1106_preview?</summary><p>Its win rate ranged from 22.9% to 64.3%. With length control the range narrowed to 41.9% to 51.6%.</p></details>
+      <details class="cy" id="cy-3"><summary>Name a quick experiment that shows whether a win-rate gain is style.</summary><p>Give the old model an instruction to use the same formatting, or render both models' answers as plain text, and re-run the comparison. If the gap mostly closes, the gain was style.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://lmsys.org/blog/2024-08-28-style-control/">Does style matter? Disentangling style and substance in Chatbot Arena</a> (Li, Angelopoulos and Chiang, LMSYS, 2024).</li>
+      <li><a href="https://arxiv.org/abs/2404.04475">Length-Controlled AlpacaEval</a> (Dubois et al., 2024): the verbosity test and the regression fix.</li>
+      <li><a href="https://arxiv.org/abs/2403.04132">Chatbot Arena</a> (Chiang et al., 2024): Bradley–Terry scores from votes.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-71-the">AI Interview Prep, LLM System Design Interview #71</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

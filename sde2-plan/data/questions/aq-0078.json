@@ -1,0 +1,88 @@
+{
+ "lesson": "aq-0078",
+ "label": "AQ 0078",
+ "track": "ai",
+ "title": "The twin that decoded faster",
+ "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html",
+ "plain": [],
+ "questions": [
+  {
+   "id": "fu-1",
+   "kind": "follow-up",
+   "q": "Why not go all the way to one key and value head?",
+   "a": "Quality and splitting. The GQA paper says multi-query attention “can lead to quality degradation and training instability”. And Llama 2 notes that across 8 GPUs a single head can't be divided, so its cache gets copied to every GPU, which makes it as large as 8-group GQA, unless you split by batch, which complicates serving. Llama 2 chose GQA for its 34B and 70B models.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-2",
+   "kind": "follow-up",
+   "q": "Can you convert an existing multi-head model instead of training a new one?",
+   "a": "Yes, by uptraining. The GQA paper averages (mean-pools) the key and value heads within each group, then continues pre-training for 5% of the original compute. GQA scored reasonably even before that extra training; MQA needed it.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-3",
+   "kind": "follow-up",
+   "q": "Will GQA cut time to first token?",
+   "a": "Barely. Time to first token is set by prefill, which reads a whole prompt at once and is limited by arithmetic, and GQA leaves the arithmetic almost unchanged. Its gains show in decode, where every step reloads the KV cache, and in how many requests fit in memory.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-1",
+   "kind": "check",
+   "q": "How can two models with the same FLOPs per token decode at different speeds?",
+   "a": "Decode steps wait on memory, not arithmetic: each step reads all the weights plus every request's KV cache. A model whose cache is several times larger reads several times more bytes for the same arithmetic.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-2",
+   "kind": "check",
+   "q": "In a Llama-3-70B shape (80 layers, head size 128, 16-bit numbers), how big is the KV cache per token with 8 key/value heads, and with 64?",
+   "a": "2 × 80 × 8 × 128 × 2 = 327,680 bytes (320 KiB) with 8 heads; eight times that, 2.5 MiB, with 64.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-3",
+   "kind": "check",
+   "q": "In Shazeer's 2019 translation experiment, what changed when keys and values were shared, and what didn't?",
+   "a": "Both models had 211 million parameters, and a training step took almost the same time (433 against 425 ms). The parallel encoder barely changed (1.7 to 1.5 µs a token), while decoding went from 46 to 3.8 µs a token.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: same arithmetic, different bytes",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0078-the-twin-that-decoded-faster.html#how-it-works"
+   }
+  }
+ ]
+}

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Penalty That Thinned With Length</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 84 · extra · Day 91 · about 15 minutes</div>
+    <h1>The penalty that thinned with length</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-73-the">LLM System Design Interview #73 · The Reasoning Length Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “After your RL run switched to GRPO, the average reasoning length has risen with every training step, and the team reads it as deeper reasoning. Inference cost is climbing with it. What else could be making responses longer, and how would you tell which it is before the extra length reaches production?”
+      <small>Senior ML Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 80's step on GRPO and on <a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>'s RL with checked rewards. A <b>chain of thought</b> is the reasoning a model writes before its final answer; every token of it is paid for at serving time. A response's <b>advantage</b> is its reward minus its group's average, divided by the group's spread (<a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>): positive for answers that beat the group, negative for ones below it.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Longer reasoning is what RL does; DeepSeek-R1 showed it. Ship it.”</p>
+      <p><strong>Trap B:</strong> “Add a length penalty to the reward and the problem goes away.”</p>
+      <p>A takes the average length as proof of thinking. B treats the symptom. Neither asks which answers are getting longer, or why the loss would reward that.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Another likely reading is a bias in GRPO's loss. As written in DeepSeekMath, each response's loss is averaged over its own tokens, so its push is divided by its length. A wrong answer gets a fixed penalty spread over all its tokens: the longer it is, the less each token is pushed down. Among wrong answers, long ones are punished least, so wrong answers grow. Dr. GRPO's authors found exactly that, and removing the division stopped lengths growing wildly, especially for wrong answers.</p>
+      <p>To check it, I'd plot length separately for correct and wrong answers on a fixed held-out set. If growth sits in the wrong ones while accuracy flattens, it's likely the bias. Then I'd switch to a constant normaliser, as Dr. GRPO does, or DAPO's token-level one, and compare accuracy and tokens per solved problem.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A teacher marks essays with a rule: each wrong essay gets one red mark, spread evenly across its pages. A wrong two-page essay gets half a mark on each page, a heavy smudge. A wrong twenty-page essay gets a twentieth of a mark per page, barely visible.</p>
+    <p>Right essays get one gold star, spread the same way, so a short right essay glows on every page.</p>
+    <p>A pupil studying the marked essays page by page draws two lessons. When you know the answer, be brief. When you don't, keep writing: long wrong essays hardly look wrong at all. Over a term her right essays shrink and her wrong ones swell, and the average length goes up.</p>
+    <p>That is GRPO's <b>length normalisation</b>: each response's loss divided by its number of tokens. <a href="https://arxiv.org/abs/2503.20783">Dr. GRPO</a>'s authors call the effect a <b>response-level length bias</b>.</p>
+    <div class="flows" aria-label="How length normalisation weights tokens">
+      <div class="flow">
+        <div class="flow-label">GRPO as written in DeepSeekMath</div>
+        <div class="strip"><span class="box">Response advantage A</span><span class="arrow">→</span><span class="box">Divide by its own length</span><span class="arrow">→</span><span class="box">Long responses: weak push per token</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Token-level or constant normaliser</div>
+        <div class="strip"><span class="box">Response advantage A</span><span class="arrow">→</span><span class="box">Divide by one number shared by the whole group or batch</span><span class="arrow">→</span><span class="box">Every token pushed equally</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Two wrong answers to one problem, 400 and 2,000 tokens, both with advantage −1. How hard is each token of each pushed down? What does the model learn to do when it is about to be wrong?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: where the length comes from, and the fix</h2>
+    <ol>
+      <li><b>The division.</b> <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath</a> (Shao et al., 2024) writes GRPO's objective as an average over the group's responses of 1/|o<sub>i</sub>| times the sum over that response's tokens, where |o<sub>i</sub>| is the response's length. So each token carries A ÷ length.</li>
+      <li><b>Which way it pushes.</b> Dr. GRPO (Liu et al., 2025): for a correct answer, the division gives “greater gradient updates for shorter responses”, favouring brevity; for a wrong one, “longer responses are penalized less”, so the policy comes “to prefer lengthier responses among incorrect ones”.</li>
+      <li><b>What they saw.</b> GRPO “tends to continually generate longer responses even when the reward improvement slows down”. The growth people call emergent long reasoning, they argue, “is also confounded by the response-level length bias”. Their fix drops the length division (and the division by the spread, which overweights problems nearly always passed or failed). It “prevents the response length from growing wildly”, and wrong answers on benchmarks got substantially shorter. Accuracy held up: their unbiased recipe trained Qwen2.5-Math-7B to 43.3% on AIME 2024 (a US maths competition for school students, now a standard reasoning test), a new state of the art for 7B models, in 27 hours on 8 A100 GPUs.</li>
+      <li><b>It's in the code, not just the paper.</b> Dr. GRPO traces the bias to how libraries average the loss. In their code snippet, OpenRLHF divides each response's summed loss by its own length. trl and verl divide the whole batch's summed loss by the batch's total token count; Dr. GRPO still counts that as biased, since the divisor changes with the lengths generated. Their table lists all three as affected (as of early 2025). Their fix divides by a constant, the maximum number of generated tokens.</li>
+      <li><b>DAPO's version.</b> <a href="https://arxiv.org/abs/2503.14476">DAPO</a> (Yu et al., 2025) found the per-response average let long samples with “gibberish and repetitive words” go under-penalised, causing “an unhealthy increase in entropy and response length”. It averages over all tokens in the group instead, a token-level loss, so every token within a group counts the same. The divisor still varies from group to group, which Dr. GRPO's constant avoids.</li>
+    </ol>
+    <p><b>Worked example, an illustration with our own numbers.</b> One problem, four answers; two right, two wrong, so advantages are +1, +1, −1, −1. The group has 3,300 tokens.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Answer</th><th>Tokens</th><th>Weight per token, per-response average</th><th>Weight per token, token-level</th></tr></thead>
+        <tbody>
+          <tr><td>Right, short</td><td class="num">300</td><td class="num">+0.0033</td><td class="num">+0.0003</td></tr>
+          <tr><td>Right, long</td><td class="num">600</td><td class="num">+0.0017</td><td class="num">+0.0003</td></tr>
+          <tr><td>Wrong, short</td><td class="num">400</td><td class="num">−0.0025</td><td class="num">−0.0003</td></tr>
+          <tr><td>Wrong, long</td><td class="num">2,000</td><td class="num">−0.0005</td><td class="num">−0.0003</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The per-response column leaves out GRPO's average over the group's G = 4 answers (a 1/G factor), which scales every weight equally and doesn't change the comparison. With the per-response average, each token of the long wrong answer is pushed down a fifth as hard as the short wrong one's (0.0005 against 0.0025). With token-level weights both get 1 ÷ 3,300 ≈ 0.0003 per token, so in total the long wrong answer is pushed down five times as hard as the short one, in proportion to its length.</p>
+    <p><b>How to check, before it reaches production (our checklist).</b> On a fixed held-out set at each checkpoint, plot mean length for correct and wrong answers separately, accuracy, the share of answers cut off at the length limit, and a sample read for repetition. Bias looks like wrong answers lengthening while accuracy flattens. Then run a short ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>) with a token-level or constant normaliser and compare accuracy and tokens per solved problem.</p>
+    <p><b>Where the premise outruns the evidence.</b> Length can grow for good reasons too: <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a>-Zero's “thinking time” rose steadily as its AIME accuracy climbed. Dr. GRPO says the growth is “also” confounded, not only. The split by correctness tells you which you have.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not add a length penalty to the reward instead?</p><p>It taxes useful long reasoning along with padding, and leaves the loss still favouring long wrong answers. Our order: fix the normaliser first, as Dr. GRPO and DAPO did, then cap generation length if serving cost still needs it.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What is the other bias Dr. GRPO removed?</p><p>The division by the group's spread. Dr. GRPO calls it a question-level difficulty bias: problems where nearly all answers pass or nearly all fail have a small spread, so they get larger weights. Dr. GRPO keeps only reward minus the group's mean.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Did fixing the bias cost accuracy?</p><p>Not in Dr. GRPO's report: their unbiased recipe trained Qwen2.5-Math-7B to 43.3% on AIME 2024, a state of the art for a 7B model at the time, in 27 hours on 8 A100 GPUs, while keeping wrong answers shorter.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How does dividing each response's loss by its length favour long wrong answers?</summary><p>A wrong answer's negative advantage is spread over its tokens, so each token of a long wrong answer is pushed down less than each token of a short one. Among wrong answers, longer ones are penalised least, so the policy drifts towards them.</p></details>
+      <details class="cy" id="cy-2"><summary>What do DAPO and Dr. GRPO use instead of a per-response average?</summary><p>DAPO averages the loss over all tokens in the group (token-level), so every token counts the same. Dr. GRPO divides by a constant, the maximum generation length, and also drops the division by the group's spread.</p></details>
+      <details class="cy" id="cy-3"><summary>What single plot tells length bias apart from genuinely longer reasoning?</summary><p>Mean response length over training, split into correct and wrong answers on a fixed held-out set. Bias shows as wrong answers lengthening while accuracy flattens; useful reasoning shows length rising with accuracy.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2503.20783">Understanding R1-Zero-Like Training: A Critical Perspective</a> (Dr. GRPO; Liu et al., 2025): section 3.1, the two biases.</li>
+      <li><a href="https://arxiv.org/abs/2503.14476">DAPO: An Open-Source LLM Reinforcement Learning System at Scale</a> (Yu et al., 2025): section 3.3, the token-level loss.</li>
+      <li><a href="https://arxiv.org/abs/2402.03300">DeepSeekMath</a> (Shao et al., 2024): GRPO as first written.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-73-the">AI Interview Prep, LLM System Design Interview #73</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

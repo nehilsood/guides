@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Skill Library That Only Grew</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 94 · extra · Day 115 · about 10 minutes</div>
+    <h1>The skill library that only grew</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-50">AI Agent Engineering Interview #50 · The Skill Library Illusion</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Three months after launch, your agent's library of saved skills holds thousands of entries. Each task now pulls in more past experience than ever, and the success rate keeps falling. Is search failing, is the model getting distracted, or is the library itself going bad? How would you tell, and what would you change?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>The post's free part stops mid-question; the last sentence is our completion. This builds on Day 108's vector search. <a href="0010-the-skills-that-looked-alike.html">Guide 10</a> showed look-alike skills cause wrong picks, and <a href="0011-the-skill-that-was-never-tried.html">guide 11</a> that skills should come from runs that worked. A <b>skill library</b> stores past solutions (code or worked runs) so the agent can fetch similar ones as examples for a new task.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Search is pulling the wrong entries. Upgrade the embedding model.”</p>
+      <p><strong>Trap B:</strong> “Too much is going into the prompt. Fetch fewer entries.”</p>
+      <p>Both tune how the library is read. Neither asks what got written into it, or whether anything ever leaves. The three causes aren't exclusive, so measure each before picking a fix.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It can show up as all three, so I'd measure before fixing, but my first suspect is the library's lifecycle: nothing checked what went in, and nothing comes out. Agents copy what they retrieve. Xiong et al. found that the more a stored task resembles the new one, the more the agent's output resembles the stored output, so a bad entry gets copied, and the copy gets stored too. Storing every run did worse than a small fixed library for all four agents they tested; storing only strictly checked runs did best.</p>
+      <p>So I'd measure three things: was a useful entry retrieved, does success drop when extra entries sit beside it, and which entries lower success whenever they're fetched. Then I'd gate writes on a real check, merge near-duplicates, tag entries with the tool versions they used, and evict entries whose later tasks keep failing.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A branch library never removes a book. Ask the catalogue for “filing a tax return” and the top five matches include the 2009 guide, written under rules long since changed, three copies of the same handbook, and a pamphlet someone shelved there by mistake. The current guide is in the building. It just isn't in the top five any more.</p>
+    <p>Librarians handle this by <b>weeding</b>: regularly removing books that are outdated, duplicated or never borrowed. A library that never weeds gets worse as it grows, because every bad book competes with the good ones for the same shelf space.</p>
+    <p>A skill library that is never pruned collects the same three kinds of dead weight: <b>stale</b> entries, made for tools or data that have since changed; <b>near-duplicates</b>, several entries for one approach; and <b>false-positive writes</b>, runs saved as successes that weren't.</p>
+    <div class="flows" aria-label="How a bad library entry spreads">
+      <div class="flow">
+        <div class="flow-label">Without gates or weeding</div>
+        <div class="strip"><span class="box">Bad run saved</span><span class="arrow">→</span><span class="box">Fetched for a similar task</span><span class="arrow">→</span><span class="box">Agent copies it</span><span class="back">↺ copy saved too</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Fetching a library entry is nearly free. What does a bad one cost? Not its tokens: the agent tends to follow what it's shown, so a wrong example pulls the answer wrong. Then, if that answer is saved too, the library holds two bad entries where it had one.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what the studies show, and what to measure</h2>
+    <ol>
+      <li><b>A library at small scale.</b> <a href="https://arxiv.org/abs/2305.16291">Voyager</a> (Wang et al., 2023), a Minecraft agent, saves a program only after a self-verification step confirms the task was done. Each program is keyed by an embedding of its description, and the top 5 are fetched for each new task. Its exploration runs lasted 160 prompting iterations, and nothing was ever removed.</li>
+      <li><b>Agents copy what they retrieve.</b> <a href="https://arxiv.org/abs/2505.16067">Xiong et al.</a> (arXiv v2, Oct 2025) tested four agents, mostly on GPT-4o-mini, and named this the experience-following property: high similarity between the new task and a retrieved one “often results in highly similar agent outputs”. Two problems follow: <b>error propagation</b>, where a wrong stored run is copied and the copy saved, and <b>misaligned experience replay</b>, where even some correct runs mislead as examples.</li>
+      <li><b>Separate the three causes</b> (our test design). Retrieval: label sample tasks with an entry that would help and check it's in the top k. Distraction: give the agent that entry alone, then with k − 1 others beside it. Library: for each entry, track the success rate of tasks that fetched it.</li>
+      <li><b>Gate writes and weed on evidence.</b> Store a run only if a check outside the agent passed. Xiong et al.'s history-based deletion removes an entry once it has been retrieved at least n times and the tasks that used it averaged below a threshold: later outcomes act as free quality labels. Merging near-duplicates and tagging tool versions are our additions.</li>
+    </ol>
+    <p><b>Worked example, with real numbers</b> from Xiong et al.'s Table 1. EHRAgent answers questions about medical records by writing code, with 4 retrieved past runs as examples. All start from the same 100 correct runs:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>What gets stored</th><th>Accuracy</th><th>Entries at the end</th></tr></thead>
+        <tbody>
+          <tr><td>Nothing new (fixed 100)</td><td class="num">16.75%</td><td class="num">100</td></tr>
+          <tr><td>Every run</td><td class="num">13.05%</td><td class="num">2,411</td></tr>
+          <tr><td>Runs GPT-4o-mini judged good</td><td class="num">26.19%</td><td class="num">1,447</td></tr>
+          <tr><td>Runs a strict check passed (simulated with the true answer)</td><td class="num">38.50%</td><td class="num">1,012</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Size alone isn't the story. For their driving agent, the GPT-4o-mini judge and the strict check left libraries of similar size (1,161 and 1,178 entries) but scored 36.92% and 51.00%. In a separate run (Table 2), history-based deletion on top of the strict check took EHRAgent from 38.67% to 42.06% while cutting entries from 1,012 to 784.</p>
+    <p><b>Where the premise outruns the evidence.</b> These are four research agents, not one production library over three months, and Voyager never reached thousands of skills. The direction is consistent; the size of the effect in your system is yours to measure.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How do you know which entries to evict without labelling all of them?</p><p>Use what happens next. Each time an entry is fetched, record whether that task succeeded. Xiong et al. delete an entry retrieved at least n times (3 for their driving agent) whose tasks averaged below a threshold; they call later task outcomes free quality labels.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Can an LLM judge decide what gets saved?</p><p>Only a good one. In Xiong et al.'s EHRAgent tests, GPT-4o-mini as judge reached 26.19% accuracy against 38.50% with a strict check, and a fine-tuned judge 34.66%. Deleting by a weak judge's verdicts even lowered their driving agent's success, from 36.92% to 34.00%.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why do near-duplicates hurt, beyond wasted tokens?</p><p>They fill the top k with one approach several times, crowding out a different entry that fits better, and a stale copy sits beside the current one with nothing to say which is current (our reasoning). Guide 10 adds that look-alike skills make wrong picks likelier.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is the experience-following property, and why does it make a bad library entry dangerous?</summary><p>Xiong et al. found that when a retrieved past task closely resembles the new one, the agent's output closely resembles the stored output. A wrong entry gets copied, and if the copy is saved, the error spreads.</p></details>
+      <details class="cy" id="cy-2"><summary>In Xiong et al.'s EHRAgent tests, how did saving every run compare with a fixed library and with saving only strictly checked runs?</summary><p>Saving every run scored 13.05% with 2,411 entries, below the fixed 100-entry library's 16.75%. Saving only runs a strict check passed scored 38.50% with 1,012 entries.</p></details>
+      <details class="cy" id="cy-3"><summary>Name three measurements that separate a search failure, distraction and a library gone bad.</summary><p>Whether a helpful entry is in the top k for labelled tasks; success with that entry alone against with extra entries beside it; and, per entry, the success rate of tasks that retrieved it.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2505.16067">How Memory Management Impacts LLM Agents: An Empirical Study of Experience-Following Behavior</a> (Xiong et al., 2025): Tables 1 and 2, adding and deleting.</li>
+      <li><a href="https://arxiv.org/abs/2305.16291">Voyager: An Open-Ended Embodied Agent with Large Language Models</a> (Wang et al., 2023): section 2.2, the skill library.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-50">AI Interview Prep, AI Agent Engineering Interview #50</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Diary That Never Drew a Conclusion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 92 · extra · Day 111 · about 10 minutes</div>
+    <h1>The diary that never drew a conclusion</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-53">AI Agent Engineering Interview #53 · The Vector Memory Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Our assistant agent keeps a running record of its work and, before each step, looks up the records nearest in meaning to the task at hand. Ask it about any past detail and it answers correctly. Yet three months in, its choices are no wiser than on day one. Which would you change, the way it ranks what to look up or the record it keeps, and how?”
+      <small>Senior AI Agent Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 108, “RAG 1”: each text becomes an <b>embedding</b> (a list of numbers), <b>cosine similarity</b> scores how alike two are, and fetching the k best is <b>top-k search</b>. <a href="0007-the-step-it-did-twice.html">Guide 7</a> showed that agent memory needs structure, not just room.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The search is weak. Get a stronger embedding model and fetch twenty entries instead of five.”</p>
+      <p><strong>Trap B:</strong> “Skip the search and put the whole log in the context window.”</p>
+      <p>Both assume the answer sits in the record, just hard to reach. But the record says what happened, never what it meant: nothing for a sharper search to land on.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Both, but they fix different things, and the ranking is the quick one. Nearest in meaning isn't most useful: a note that Mum is allergic to lilies can rank below a visit to the florist's website. Generative Agents adds two more scores, how recently a memory was used and an importance rating the model assigns as it files the memory, so a fact that matters can outrank chatter.</p>
+      <p>The record is the deeper fix, because ranking only picks from what's stored, and this record holds events, not lessons. Forty grocery orders never say the household picks the cheapest slot. So I'd add a periodic step where the model reads its recent memories and writes conclusions back as memories of their own, each linked to its evidence, which I keep, so a wrong belief can be traced. In that study, agents without this step were rated less believable.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A man has kept a diary for twenty years: meals, visitors, weather. His daughter asks which friend he's closest to. He flips through for names, and the one that comes up most is a colleague he greets at the coffee machine each morning. His oldest friend, phoned monthly for an hour, appears far less.</p>
+    <p>The diary has every fact. It lacks one page: “My real friends are the ones I talk to about things that matter.” Nobody wrote it, so no flipping finds it.</p>
+    <p>The diary is an agent's <b>memory stream</b>: every event it noticed, with a timestamp, also called <b>episodic memory</b>. A conclusion drawn from many events is a <b>reflection</b>; the <a href="https://arxiv.org/abs/2309.02427">CoALA</a> survey (Sumers et al., 2024) files such conclusions under semantic memory, knowledge rather than a record of what happened.</p>
+    <div class="flows" aria-label="Two kinds of memory store">
+      <div class="flow">
+        <div class="flow-label">Events only</div>
+        <div class="strip"><span class="box">Each event as it happened</span><span class="arrow">→</span><span class="box">Top-k by similarity</span><span class="arrow">→</span><span class="box">Details, no lesson</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Events plus reflections</div>
+        <div class="strip"><span class="box">Events</span><span class="arrow">→</span><span class="box">Periodic “what follows from these?”</span><span class="arrow">→</span><span class="box">Conclusions stored beside events</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The task “Order flowers for Mum's birthday” sits close to “Opened the florist's website” and “Ordered flowers for Sam's leaving do”. Is it as close to “Mum is allergic to lilies”? Less so: the two florist events share more words and topic. Similarity measures resemblance, not consequence.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: Generative Agents' memory</h2>
+    <p><a href="https://arxiv.org/abs/2304.03442">Generative Agents</a> (Park et al., UIST 2023) ran 25 simulated townspeople, each with a memory stream.</p>
+    <ol>
+      <li><b>Importance is scored once, when a memory is written.</b> The model rates it from 1 (“purely mundane”, such as brushing teeth) to 10 (“extremely poignant”, such as a break-up). Cleaning a room got 2. Rated at write time, it costs no model call at read time.</li>
+      <li><b>Retrieval adds three scores.</b> Recency decays exponentially, by a factor of 0.995 per game hour since its last <em>retrieval</em>, so a memory that keeps being used stays fresh. Relevance is cosine similarity to the current query. Each score is min-max scaled to 0–1 and the three are added, every weight set to 1. The top scorers that fit go into the prompt.</li>
+      <li><b>Reflection runs when enough happens.</b> Once the importance ratings of the newest events add up to more than 150 (two or three times a game day), the model reads the 100 latest memories, poses 3 high-level questions, retrieves memories for each, and writes 5 insights, each citing its evidence. Each insight is stored as a reflection, linked to the memories it cites. Reflections can cite reflections, forming trees: events at the leaves, beliefs higher up.</li>
+    </ol>
+    <p>In the paper, an agent with only observations chose to spend time with the neighbour he saw most but barely spoke to; with a reflection that he loved research, he chose a fellow researcher.</p>
+    <p><b>An illustration, with our own numbers.</b> A household-admin agent must order birthday flowers. Scores are min-max scaled across the store; with its freshest memory minutes old and its oldest a couple of months old, scaled recency is close to the raw 0.995<sup>hours</sup>:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Memory</th><th>Relevance</th><th>Importance</th><th>Recency</th><th>Sum</th></tr></thead>
+        <tbody>
+          <tr><td>“Opened the florist's website” (1 hour)</td><td class="num">0.80</td><td class="num">0.00</td><td class="num">1.00</td><td class="num">1.80</td></tr>
+          <tr><td>“Ordered flowers for Sam's leaving do” (5 hours)</td><td class="num">0.70</td><td class="num">0.11</td><td class="num">0.98</td><td class="num">1.79</td></tr>
+          <tr><td>“Mum is allergic to lilies”, used yesterday (24 hours)</td><td class="num">0.60</td><td class="num">0.89</td><td class="num">0.89</td><td class="num">2.38</td></tr>
+          <tr><td>The same fact, last used 400 hours ago</td><td class="num">0.60</td><td class="num">0.89</td><td class="num">0.13</td><td class="num">1.62</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>By similarity the allergy ranks last, so a top-2 search drops it. With three scores it ranks first if used yesterday, but falls back to last once untouched for about 10 days (240 hours, where recency drops below 0.30): tune the weights on your own traces.</p>
+    <p><b>Where the premise outruns the evidence.</b> In the paper's ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>), human raters ranked agents' interview answers for believability, and the rankings were turned into <b>TrueSkill</b> ratings (a method first built to rate game players from match results): 29.89 for the full design, 26.88 without reflection, 21.21 with no memory, planning or reflection. It never tested the three-part score against similarity alone, or task success: “reflection helped” is measured, the score is a design argument.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How often should the agent reflect, and what does it cost?</p><p>Generative Agents reflected once the importance ratings of the newest events added up to more than 150, which came to two or three times a game day. One reflection takes several model calls: one to pose 3 questions over the 100 latest memories, retrieval per question, and one to write 5 insights with citations.</p></div>
+      <div class="fu" id="fu-2"><p class="q">A reflection turns out to be wrong. Now what?</p><p>Keep the raw events. Generative Agents stores each reflection linked to the memories it cites, so you can trace a wrong conclusion to its evidence, drop it, and reflect again. Deleting the events after summarising them would make that impossible (our reasoning).</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why rate importance at write time rather than at read time?</p><p>Reading happens on every decision and may score thousands of memories; writing happens once per memory. In Generative Agents the importance score “is generated at the time the memory object is created”, so ranking at read time is arithmetic, not more model calls.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why can't a better embedding model fix an agent whose memory holds only raw events?</summary><p>A belief such as “this household always takes the cheapest delivery slot” exists in no stored text, so no search can return it. Something, such as Generative Agents' reflection step, has to write it down as a memory first.</p></details>
+      <details class="cy" id="cy-2"><summary>Name the three scores in Generative Agents' memory retrieval and how each is computed.</summary><p>Recency: 0.995 to the power of game hours since its last retrieval. Importance: a 1–10 rating the model gives at write time. Relevance: cosine similarity to the query. Each is scaled to 0–1 and they are added with equal weights.</p></details>
+      <details class="cy" id="cy-3"><summary>What did the Generative Agents study's ablation measure, and what didn't it?</summary><p>Human raters ranked believability, turned into TrueSkill ratings: 29.89 with the full design, 26.88 without reflection, 21.21 with no memory, planning or reflection. It didn't test the three-part score against similarity alone, or task success.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2304.03442">Generative Agents: Interactive Simulacra of Human Behavior</a> (Park et al., UIST 2023): sections 4.1 and 4.2, the retrieval score and reflection.</li>
+      <li><a href="https://arxiv.org/abs/2309.02427">Cognitive Architectures for Language Agents</a> (Sumers et al., TMLR 2024): episodic, semantic and procedural memory.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-53">AI Interview Prep, AI Agent Engineering Interview #53</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Budget That Forgot the Way Back</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 75 · extra · Day 77 · about 15 minutes</div>
+    <h1>The budget that forgot the way back</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-24-why">LLM System Design Interview #24 · Why Backprop Is 3× Harder Than You Think</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “An intern budgets a training run at 2 × parameters × tokens floating-point operations, on the grounds that going backward costs about what going forward does. Why is that a third of the real figure, and which two gradients make the backward pass the expensive half?”
+      <small>Machine learning systems interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 70, which gave the rule: training costs about 6 × N × D floating-point operations (<b>FLOPs</b>, one addition or one multiplication each), for N parameters and D tokens, because going back “each weight needs two products: its own slope, and the slope it passes back”. Day 38 said a backward pass costs “a forward pass or two”. Today: what those two products are as matrix multiplications, why each costs a full forward pass, and when even 6ND is short.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Backprop just runs the network in reverse, so it costs one more forward pass: 2ND forward plus a little.”</p>
+      <p><strong>Trap B:</strong> “Use 6ND because the scaling-law papers do.”</p>
+      <p>A misses half of the backward work. B gets the number right without being able to say where the 4 comes from, which is the question.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Almost all the work is matrix multiplications, and a multiply-add is two FLOPs, so the forward pass costs about 2N per token. The backward pass does two jobs at every weight layer. It computes the gradient for the layer's input, so the error can keep flowing back to earlier layers, and the gradient for the layer's own weights, so they can be updated. Each is a matrix multiplication the same size as the forward one, so backward is about 4N and training about 6N per token.</p>
+      <p>Megatron-LM's authors put it in one line: backward needs double the FLOPs because it computes gradients ‘with respect to both input and weight tensors’. And if the run recomputes activations to save memory, that's one more forward pass, about 8ND of hardware work.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A metal workshop builds gates on a line of stations: cut, bend, weld, paint. Each station does one job on each gate and passes it on. Call that one unit of work per station.</p>
+    <p>A batch of gates comes back from the customer: they don't latch. Going back down the line, every station has two questions to answer. First: how should the part I was handed have been different? That answer goes to the station before it. Second: how should my own jig be set next time? That answer stays here. Each question takes about as long as the original job, because each means working through the same part again.</p>
+    <p>So the return trip costs two units per station, and the whole cycle three. The <b>forward pass</b> is the trip down the line, the <b>backward pass</b> is the return, and the two questions are the two gradients every weight layer computes.</p>
+    <div class="flows" aria-label="One weight layer, forward and backward">
+      <div class="flow">
+        <div class="flow-label">Forward: one matrix multiplication</div>
+        <div class="strip"><span class="box">Input x</span><span class="arrow">→</span><span class="box">y = W x</span><span class="arrow">→</span><span class="box">2 FLOPs per weight per token</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Backward: two of the same size</div>
+        <div class="strip"><span class="box">Gradient of y</span><span class="arrow">→</span><span class="box">Input gradient: Wᵀ × (gradient of y)</span><span class="arrow">+</span><span class="box">Weight gradient: (gradient of y) × xᵀ</span><span class="arrow">→</span><span class="box">4 FLOPs per weight per token</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The very first weight layer reads the input embeddings. Could it skip its input gradient? Only if the embeddings are frozen: normally the embedding table is trained, and that input gradient is exactly what updates it. Small savings and extras like this are why 6N is “about” (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: counting one layer, then the model</h2>
+    <ol>
+      <li><b>A matrix multiplication costs 2 × m × k × n.</b> Multiplying an m × k matrix by a k × n one takes m × k × n multiply-adds; the Megatron-LM paper (<a href="https://arxiv.org/abs/2104.04473">Narayanan et al., 2021</a>) counts “2m×k×n FLOPs (factor of 2 needed to account for multiplies and adds)”.</li>
+      <li><b>Forward: 2 FLOPs per weight per token.</b> A layer with weights W of size d<sub>out</sub> × d<sub>in</sub> turns one token's input x into y = W x: d<sub>out</sub> × d<sub>in</sub> multiply-adds, which is 2 per weight. Add up the layers and a token costs about 2N. <a href="https://arxiv.org/abs/2001.08361">Kaplan et al.</a> (2020) write C<sub>forward</sub> ≈ 2N + 2 n<sub>layer</sub> n<sub>ctx</sub> d<sub>model</sub>, the second term being attention. Generating text runs only this forward pass, about 2N per token, which is why Day 70's models train smaller and longer: training pays 6N per token once, serving 2N per token for every user.</li>
+      <li><b>Backward job one: the input gradient.</b> Given the gradient of the loss with respect to y, the gradient with respect to x is Wᵀ times it (Day 38's chain rule, a layer at a time). Same size as the forward matrix multiplication: 2 FLOPs per weight per token. It is what lets the error reach earlier layers.</li>
+      <li><b>Backward job two: the weight gradient.</b> The gradient for W is the gradient of y times xᵀ, summed over the tokens in the batch: again d<sub>out</sub> × d<sub>in</sub> multiply-adds per token. This is what the optimizer uses to update W.</li>
+      <li><b>Add it up.</b> 2 + 2 + 2 = 6 FLOPs per parameter per token. <a href="https://arxiv.org/abs/2204.02311">PaLM</a>'s appendix (Chowdhery et al., 2022) says it directly: “6N matmul FLOPs per token seen (2N for forward and 4N for backward)”, because “the backward pass includes two matmuls for each one in the forward pass”.</li>
+      <li><b>Know what 6ND leaves out.</b> Kaplan et al. drop the attention term when d<sub>model</sub> is greater than n<sub>ctx</sub>/12, which keeps it a small share; long contexts make it grow, and PaLM adds it back as 12 × layers × heads × head size × context per token. Elementwise work (activations, normalization) is small and left out too.</li>
+      <li><b>Recomputation adds a forward pass</b> (<a href="0034-the-optimizer-that-outgrew-the-gpu.html">guide 34</a>'s activation checkpointing). To save memory, a run can throw away stored activations and recompute them during backward. Megatron-LM counts that as “an additional forward pass before the backward pass”: 4 forward-sized passes, about 8ND of hardware work. PaLM therefore defines <b>model FLOPs utilization</b> (MFU) with 6N per token, “not rematerialization” (their word for recomputation), so runs with and without it compare fairly: PaLM 540B's MFU was 46.2%, its hardware utilization counting recomputed work 57.8%.</li>
+    </ol>
+    <p><b>Worked example, Day 70's numbers.</b> Llama 2 7B, N = 7 × 10⁹, D = 2 × 10¹² tokens. A100 peak 312 × 10¹² FLOPs a second, assumed run at 40% of that:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Estimate</th><th>FLOPs</th><th>GPU-hours at 40% of peak</th></tr></thead>
+        <tbody>
+          <tr><td>Intern: 2ND</td><td class="num">2.8 × 10²²</td><td class="num">about 62,000</td></tr>
+          <tr><td>6ND</td><td class="num">8.4 × 10²²</td><td class="num">about 187,000</td></tr>
+          <tr><td>8ND, recomputing everything</td><td class="num">1.12 × 10²³</td><td class="num">about 249,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Meta reported 184,320 A100 GPU-hours for it in the <a href="https://arxiv.org/abs/2307.09288">Llama 2 paper</a> (Touvron et al., 2023), close to the 6ND line. The intern's budget would have run out a third of the way through. The arithmetic is ours: hours = FLOPs ÷ (0.4 × 312 × 10¹²) ÷ 3,600.</p>
+    <p><b>An illustration, with our own numbers,</b> of one layer. A 4,096 × 4,096 weight matrix holds about 16.8 million weights. For 1,000 tokens: forward 2 × 16.8M × 1,000 ≈ 3.4 × 10¹⁰ FLOPs, the input gradient the same, the weight gradient the same: about 10¹¹ in all, three times the forward.</p>
+    <p><b>Where the premise outruns the evidence.</b> The post's question calls the 2ND estimate “off by 300%”. That is loose: 2ND is a third of 6ND, so it is short by a factor of three, two-thirds below the truth. And 6ND is itself a floor for planning: attention, recomputation and restarts all add to what a run uses.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">What does generating text cost per token?</p><p>Only the forward pass: about 2N FLOPs per token plus attention, since inference computes no gradients. That is why models today train smaller and longer than Chinchilla's rule (Day 70): training is 6N per token once, serving is 2N per token for every user, for as long as the model runs.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Your profiler says the GPUs did more FLOPs than 6ND. Is the run wasting work?</p><p>Not necessarily: activation recomputation adds an extra forward pass, which Megatron-LM counts as 4 forward-sized passes in all, about 8ND. That's why PaLM reports model FLOPs utilization from 6N per token: its 540B run showed 46.2% MFU but 57.8% hardware utilization counting the recomputed work.</p></div>
+      <div class="fu" id="fu-3"><p class="q">When does 6ND underestimate badly?</p><p>When attention is a large share: Kaplan et al. leave out its 2 × layers × context × width per token only while the width is greater than the context length ÷ 12. With very long contexts relative to model width, add PaLM's attention term, 12 × layers × heads × head size × context per token.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Which two gradients does the backward pass compute at each weight layer, and why both?</summary><p>The gradient for the layer's input, so the error flows back to earlier layers, and the gradient for its weights, so the optimizer can update them. Each is a matrix multiplication the size of the forward one.</p></details>
+      <details class="cy" id="cy-2"><summary>Why is training compute about 6 × parameters × tokens?</summary><p>A multiply-add is 2 FLOPs, so the forward pass costs about 2 per parameter per token; the backward pass does two matrix multiplications of the same size, 4 more; 2 + 4 = 6.</p></details>
+      <details class="cy" id="cy-3"><summary>Training Llama 2 7B on 2 trillion tokens: what do 2ND and 6ND give?</summary><p>2ND = 2.8 × 10²² FLOPs; 6ND = 8.4 × 10²². At 40% of an A100's 312 × 10¹² FLOPs a second that is about 62,000 against 187,000 GPU-hours; Meta reported 184,320.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>FLOP</dt><dd>One floating-point addition or multiplication; a multiply-add is two.</dd>
+      <dt>Activation recomputation</dt><dd>Dropping stored layer outputs and computing them again during backward, trading compute for memory. PaLM calls it rematerialization.</dd>
+      <dt>Model FLOPs utilization (MFU)</dt><dd>Tokens per second achieved, as a share of what the hardware's peak could do at 6N FLOPs per token (plus attention).</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2001.08361">Scaling Laws for Neural Language Models</a> (Kaplan et al., 2020): Section 2.1 and Table 1, counting parameters and FLOPs.</li>
+      <li><a href="https://arxiv.org/abs/2104.04473">Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM</a> (Narayanan et al., 2021): the appendix's FLOP count.</li>
+      <li><a href="https://arxiv.org/abs/2204.02311">PaLM</a> (Chowdhery et al., 2022): Section 4.1 and Appendix B, model FLOPs utilization.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-24-why">AI Interview Prep, LLM System Design Interview #24</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

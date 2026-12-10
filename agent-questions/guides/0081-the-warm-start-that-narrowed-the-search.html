@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Warm Start That Narrowed the Search</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 81 · extra · Day 88 · about 15 minutes</div>
+    <h1>The warm start that narrowed the search</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-b75">LLM Inference Interview Questions #16 · The Warm-Start Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You're training an agent to call tools. Would you first fine-tune it on traces of experts making tool calls and then run reinforcement learning, or start reinforcement learning directly from the base model?”
+      <small>Senior ML Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 80, which ended with one step on GRPO. From <a href="0027-the-bugs-that-looked-planted.html">guide 27</a>: in reinforcement learning (RL) the model being trained is the <b>policy</b>, one full attempt is a <b>rollout</b>, and its score is the <b>reward</b>. A <b>trace</b> is the record of one attempt: the messages, tool calls and results. A <b>base model</b> is fresh from pre-training (Day 70); an <b>instruct model</b> has already had SFT and preference tuning. Starting RL with no SFT step of your own is called a <b>cold start</b>. DeepSeek-R1-Zero (2025) is the famous case: a reasoning model trained with RL straight from a base model, with no SFT at all.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Expert traces are the safe start; RL only polishes what SFT taught.”</p>
+      <p><strong>Trap B:</strong> “R1-Zero proved SFT is unnecessary. Always start RL from the base model.”</p>
+      <p>Both answer before looking at the starting model. Can it already produce a valid tool call, and does it sometimes succeed?</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It depends on what the starting model can already do, so I'd measure that first. GRPO, the usual method here, learns only from differences within a group of attempts: if every attempt at a task fails, or can't even be parsed, there's no signal. A base model that can't follow the format needs a little SFT first; Chu et al. found RL from such a base model failed in every run.</p>
+      <p>But if the model already makes valid calls and sometimes succeeds, I'd go straight to RL. In ToolRL, GRPO from the instruct model beat 400-example SFT then GRPO on all four models tested; the SFT-started runs earned more training reward but generalised worse. And DeepSeek-R1-Zero reached 77.9% on AIME, a hard maths competition, from a base model with only rule-checked rewards. So: probe the pass rate, use the smallest SFT that gets the format right, and judge by held-out tasks, not the reward curve.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>Two pupils prepare for a maths exam. The first copies out 400 of the teacher's worked solutions. She learns the teacher's methods, step by step, and on problems like those she does well. On an unfamiliar problem she reaches for the nearest worked solution, even when it doesn't fit.</p>
+    <p>The second tries problems herself and checks each against the answers at the back of the book. Right answers tell her a method worked; wrong ones tell her to try another. She finds methods the teacher never showed. But this only works if she can write an answer the book can be checked against. If she doesn't yet know how to write a fraction, every attempt looks wrong, and she learns nothing.</p>
+    <p>Copying worked solutions is SFT on expert traces. Trying and checking against the back of the book is <b>RL with verifiable rewards (RLVR)</b>: a program, not a learned model, decides whether each attempt is right.</p>
+    <div class="flows" aria-label="One step of RL with a checked reward">
+      <div class="flow">
+        <div class="flow-label">One step of RLVR with GRPO</div>
+        <div class="strip"><span class="box">A task</span><span class="arrow">→</span><span class="box">Policy makes 8 attempts</span><span class="arrow">→</span><span class="box">Checker: 1 if right, else 0</span><span class="arrow">→</span><span class="box">Above the group's average: up; below: down</span><span class="back">↺ next task</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A task gets 8 attempts and all 8 score 0. Every attempt equals the group's average. What does GRPO push up or down? Nothing. Now suppose the model never closes its tool call properly, so the checker can't parse any attempt. How much does it learn?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: the checked reward, then the choice</h2>
+    <ol>
+      <li><b>The reward is a program.</b> <a href="https://arxiv.org/abs/2411.15124">Tülu 3</a> (Lambert et al., 2024) named RLVR: “the policy only receives a reward when its generated responses are verifiably correct”. Its checker v gave 10 for a correct answer and 0 otherwise, inside the same KL-penalised objective as RLHF (<a href="0045-the-penalty-that-kept-the-reward-honest.html">guide 45</a>), but “with a reward function instead of a learned reward model”. Its checks: extract the final number for maths, and a verification function per constraint for instruction following.</li>
+      <li><b>Why not a learned scorer.</b> For <a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1-Zero</a>, rule-based rewards checked the answer and the output format. The authors skipped neural reward models for reasoning, having observed they “are susceptible to reward hacking during large-scale reinforcement learning” (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>).</li>
+      <li><b>How the update works.</b> GRPO samples a group of attempts (16 per question for R1-Zero) and scores each against the group: its reward minus the group's mean, divided by the spread (<a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>). All-pass and all-fail groups teach nothing, so the starting model must sometimes succeed.</li>
+      <li><b>Straight from a base model can work.</b> R1-Zero started from DeepSeek-V3-Base with no SFT, because “human-defined reasoning patterns may limit model exploration”. Its AIME 2024 pass@1 (AIME is a US maths competition for school students, now a standard reasoning test; pass@1 is the share of problems right on one attempt) rose from 15.6% to 77.9%. But it had “poor readability and language mixing”, so DeepSeek-R1 first fine-tuned on a small amount of long reasoning data, a choice the authors call “primarily product-driven”. Their appendix also compares RL with copying a teacher: a Qwen2.5-32B base model after over 10,000 RL steps scored 47.0% on AIME 2024, while the same size fine-tuned on DeepSeek-R1's outputs scored 72.6% (<a href="0080-the-wrong-answers-that-taught-the-most.html">guide 80</a>).</li>
+      <li><b>Or fail outright.</b> <a href="https://arxiv.org/abs/2501.17161">Chu et al. (2025)</a> ran RL directly on a Llama 3.2 base model (Llama-3.2-Vision-11B) for a card game, making 24 from four numbers: “all end-to-end RL runs fail to improve”. The model wrote “long, tangential, and unstructured responses”, so no reward could be read off them. Their conclusion: “SFT is necessary for RL training when the backbone model does not follow instructions.”</li>
+      <li><b>For tools, SFT can narrow.</b> <a href="https://arxiv.org/abs/2504.13958">ToolRL</a> (Qian et al., 2025) ran GRPO with a format-and-correctness reward on 4,000 tool-use examples. Starting from the instruct model beat SFT on 400 examples followed by GRPO on all four models it tested. The SFT-started models “achieve higher training rewards” yet “generalize worse”; the authors suspect memorisation. A bigger SFT step doesn't always lose, though: in the paper's appendix, Llama-3.2-3B with SFT on all 4,000 examples before GRPO scored 45.5%, slightly above its cold start's 44.1%. The authors call that setting a “theoretical” upper bound, since the same 4,000 examples are used first for SFT and then again for RL.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> ToolRL's overall accuracy on BFCL v3, a public tool-calling benchmark:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Model</th><th>SFT on 400, then GRPO</th><th>GRPO from the instruct model</th></tr></thead>
+        <tbody>
+          <tr><td>Qwen2.5-1.5B-Instruct</td><td class="num">40.9%</td><td class="num">46.2%</td></tr>
+          <tr><td>Qwen2.5-3B-Instruct</td><td class="num">46.4%</td><td class="num">53.0%</td></tr>
+          <tr><td>Qwen2.5-7B-Instruct</td><td class="num">39.3%</td><td class="num">58.4%</td></tr>
+          <tr><td>Llama-3.2-3B-Instruct</td><td class="num">42.5%</td><td class="num">44.1%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><b>Where the premise outruns the evidence.</b> The post's subtitle says SFT first “guarantees a flatlined reward curve”. In ToolRL the SFT-started runs earned more training reward, not less; the cost showed only on held-out benchmarks. And ToolRL's cold start began from instruct models, which already follow instructions; from a true base model, Chu et al.'s runs failed. Our reading: what matters is whether the starting model produces checkable, sometimes-right attempts, not whether you ran SFT.</p>
+    <p><b>An illustration, with our own numbers.</b> Before choosing, sample 8 attempts on each of 500 training tasks. A base model parses on 12% of attempts and passes at least once on 6% of tasks: almost every group is all-fail, so teach the format first with a small SFT set. An instruct model parses 95% of the time, passes at least once on 55% of tasks and every time on 10%: 45% of tasks give mixed groups, enough to start RL directly.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">If you do SFT first, how do you keep it from narrowing the model?</p><p>Keep it small and aimed at format. DeepSeek-R1 used only a small amount of long reasoning data before RL, and ToolRL's GRPO runs after SFT on 400 examples still trailed GRPO from the instruct model. Then judge every run on held-out tasks: ToolRL's SFT-started runs earned more training reward yet generalised worse.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Doesn't RL from scratch waste compute compared with distillation?</p><p>For small models it can. In DeepSeek-R1's appendix, a Qwen2.5-32B base model after over 10,000 RL steps scored 47.0% on AIME 2024, while the same size fine-tuned on DeepSeek-R1's outputs scored 72.6%. With a strong teacher, its traces are a cheap head start.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What makes a good reward for a tool-calling agent?</p><p>A program that checks the call: right tool, valid arguments, and ideally the outcome. ToolRL combined a format reward with a correctness reward that compares tool names and parameters. Anything the program can't see stays unrewarded, so watch for reward hacking on held-out tasks.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is RL with verifiable rewards (RLVR), in one sentence?</summary><p>Reinforcement learning where a program, such as an answer-key match, a test run or a constraint check, decides whether each attempt is correct and pays a fixed reward only when it is, instead of a learned reward model scoring it.</p></details>
+      <details class="cy" id="cy-2"><summary>Why can't GRPO learn from a task where all eight attempts fail?</summary><p>GRPO scores each attempt against its group's average. When all eight score 0, every attempt equals the average, so nothing is pushed up or down. The same happens when the checker can't parse any attempt.</p></details>
+      <details class="cy" id="cy-3"><summary>What did Chu et al. (2025) find when they ran RL directly on a base model that didn't follow instructions?</summary><p>Every run failed to improve: the Llama-3.2-Vision-11B base model wrote long, unstructured answers no reward could be read from, so they concluded SFT is necessary when the starting model can't follow instructions.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2501.12948">DeepSeek-R1</a> (DeepSeek-AI, 2025): sections 2.1–2.2 on GRPO and rule rewards, and appendix B.3.2, the cold start.</li>
+      <li><a href="https://arxiv.org/abs/2411.15124">Tülu 3</a> (Lambert et al., 2024): section 6, RLVR.</li>
+      <li><a href="https://arxiv.org/abs/2504.13958">ToolRL: Reward is All Tool Learning Needs</a> (Qian et al., 2025): Table 1 and “SFT Initialization Impacts”.</li>
+      <li><a href="https://arxiv.org/abs/2501.17161">SFT Memorizes, RL Generalizes</a> (Chu et al., 2025): section 5.4, the role of SFT for RL.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-b75">AI Interview Prep, LLM Inference Interview Questions #16</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

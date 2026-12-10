@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Agreement That Was Mostly Chance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 90 · extra · Day 100 · about 15 minutes</div>
+    <h1>The agreement that was mostly chance</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-316">Advanced NLP Interview Questions #22 · The Inter-Annotator Agreement Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You're building a dataset for a toxicity classifier. About one comment in a hundred is toxic. Two annotators label the same comments, and they give the same label 99% of the time. Is the data ready to use?”
+      <small>Senior ML Engineer interview, Google</small>
+    </div>
+    <p>This builds on Day 99, “Evaluating an AI system: criteria, eval sets, an eval pipeline”, where people label the examples an eval set is made of. <b>Annotators</b> are the people who assign those labels; <b>inter-annotator agreement</b> measures how often two of them, labelling the same items independently, give the same label. High agreement is the usual evidence that the labelling rules are clear enough to produce the same answer from different people.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “99% is excellent agreement. Ship the labels.”</p>
+      <p><strong>Trap B:</strong> “Agreement doesn't matter; train the model and check its accuracy.”</p>
+      <p>A forgets that when 99 comments in 100 are clean, two people who barely look at the text agree almost all the time. B scores the model against the very labels in question, so it can't find out whether they're any good.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Not yet. With 1% toxic, two annotators who label at random at their own rates agree about 98% of the time, so 99% says almost nothing. I'd report Cohen's kappa: observed agreement minus chance agreement, divided by one minus chance. Zero means no better than chance, one means perfect. On 10,000 comments, two annotators who each flag 60 but share only 10 agree 99%, and kappa is 0.16.</p>
+      <p>With one rare class, kappa roughly asks: of the comments one person flags, how many does the other? That is the question that matters. I'd also oversample likely toxic comments so there are enough to measure; a Wikipedia study found 0.9% attacks at random and drew extra comments from blocked users. And I'd check both annotators against a small expert-labelled set, because two people can agree and both be wrong.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A desert town has two weather forecasters. It rains on about 3 days a year. Each morning both write a forecast, and at the end of the year they compare: they agreed on 361 days out of 365, 99%. The council gives them a prize.</p>
+    <p>Then someone asks the awkward question. Two people who simply wrote “dry” every morning would have agreed on every single day. On the days that mattered, the rare rainy ones, did these two ever say the same thing?</p>
+    <p>Matching answers when nearly everything is one answer is cheap. The useful measure asks how much better than chance the two did. That is <b>chance-corrected agreement</b>, and the best-known version for two annotators is <b>Cohen's kappa</b> (κ):</p>
+    <p class="num">κ = (observed agreement − chance agreement) ÷ (1 − chance agreement)</p>
+    <p><b>Observed agreement</b> is the share of items both labelled the same. <b>Chance agreement</b> is how often they'd match if each labelled at random at their own rates: for two labels, (share A calls toxic × share B calls toxic) + (share A calls clean × share B calls clean). The top line is agreement beyond chance; the bottom line is how much beyond chance was possible.</p>
+    <div class="think"><b>Think about it.</b> Each annotator calls 1% of comments toxic, at random. Chance agreement is 0.01 × 0.01 + 0.99 × 0.99 = 0.9802, so they'd match on 98% of comments without reading any. Against that baseline, how much does an observed 99% add? It closes half the gap to perfect: κ = (0.99 − 0.9802) ÷ (1 − 0.9802) ≈ 0.49 (our arithmetic).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: from raw agreement to a number you can trust</h2>
+    <ol>
+      <li><b>Raw agreement depends on the class mix.</b> Artstein and Poesio's survey <a href="https://aclanthology.org/J08-4004/">Inter-Coder Agreement for Computational Linguistics</a> (2008) gives the example: if 95% of items are one class, chance alone gives 90.5% agreement, so an observed 90% “is actually worse than expected by chance”.</li>
+      <li><b>Kappa corrects for it.</b> The same survey: the chance-corrected coefficients all compute (observed − expected) ÷ (1 − expected); 0 means chance, 1 perfect, and below 0 worse than chance. Cohen's kappa estimates chance from each annotator's own label rates, as <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html">scikit-learn's cohen_kappa_score</a> (version 1.10) does.</li>
+      <li><b>With a rare class, kappa is agreement on that class.</b> Artstein and Poesio show that when one class is rare, kappa comes out close to the share of items one annotator marks rare that the other also marks rare. Their words: “The test for reliability in such cases is the ability to agree on the rare categories.”</li>
+      <li><b>What counts as good.</b> The survey reports content-analysis practice: above 0.8 is good, 0.67 to 0.8 allows “tentative conclusions”. Medicine often uses Landis and Koch's gentler bands, where 0.4 to 0.6 is “moderate”. Toxicity is hard to agree on: <a href="https://arxiv.org/abs/1610.08914">Wulczyn et al.</a> (2017), labelling Wikipedia comments for personal attacks with at least 10 crowd workers each, measured 0.45 with Krippendorff's alpha, a relative of kappa for many annotators, and called that in line with similar studies. They chose alpha because their raters labelled overlapping but different sets of comments, which Cohen's kappa, built for two annotators labelling the same items, doesn't handle.</li>
+      <li><b>Get enough rare items.</b> Wulczyn et al. found attacks in 0.9% of a random sample, so they added comments from users blocked for attacks (16.9% attacks). They also screened annotators with test questions and dropped those under 70% accuracy.</li>
+    </ol>
+    <p><b>Worked example, with our own numbers</b> (checked with scikit-learn 1.10). 10,000 comments, two annotators:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Case</th><th>A flags</th><th>B flags</th><th>Both flag</th><th>Agreement</th><th>κ</th></tr></thead>
+        <tbody>
+          <tr><td>A never flags</td><td class="num">0</td><td class="num">100</td><td class="num">0</td><td class="num">99.0%</td><td class="num">0.00</td></tr>
+          <tr><td>Little overlap</td><td class="num">60</td><td class="num">60</td><td class="num">10</td><td class="num">99.0%</td><td class="num">0.16</td></tr>
+          <tr><td>Half overlap</td><td class="num">100</td><td class="num">100</td><td class="num">50</td><td class="num">99.0%</td><td class="num">0.49</td></tr>
+          <tr><td>Strong overlap</td><td class="num">100</td><td class="num">100</td><td class="num">90</td><td class="num">99.8%</td><td class="num">0.90</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The first three rows have the same 99% and range from useless to moderate. In the second row, of the 60 comments A flagged, B flagged 10: about 0.17, close to its kappa.</p>
+    <p><b>Where the premise outruns the evidence.</b> Artstein and Poesio note that very skewed data can give a low kappa even when most labels are correct, and say this “surprising result is, however, justified”: when one class is very common, high accuracy can come from “indiscriminate coding”, so a low kappa rightly says the annotators can't yet be shown to tell the classes apart. And agreement isn't correctness; two people can share a blind spot. So report kappa, agreement on toxic items, and accuracy against an expert-labelled sample. How many toxic items were double-labelled matters too: at 1%, a 1,000-comment overlap holds about 10, too few to trust any of these numbers (our reasoning).</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Kappa came out at 0.45. Is the dataset unusable?</p><p>Not necessarily for toxicity, a judgement people genuinely disagree on: Wulczyn et al. reported Krippendorff's alpha of 0.45 for Wikipedia personal attacks, in line with similar crowd studies, and handled it by collecting at least 10 labels per comment. Use several labels per item, or the share of annotators who said toxic, rather than one person's call.</p></div>
+      <div class="fu" id="fu-2"><p class="q">You have more than two annotators, each labelling a different subset. What do you use?</p><p>Krippendorff's alpha, which works with any number of annotators and missing labels. Wulczyn et al. chose it for exactly that reason, since their raters labelled overlapping but different sets of comments. Cohen's kappa is for two annotators labelling the same items.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How would you raise agreement on the rare class?</p><p>Sample more likely-toxic comments so annotators see enough of them (Wulczyn et al. added comments from blocked users); screen annotators with known-answer test questions, as they did with a 70% bar; and read the disagreements to sharpen the guidelines (our step).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Write Cohen's kappa in words.</summary><p>Observed agreement minus chance agreement, divided by one minus chance agreement. Chance agreement is how often the two annotators would match if each labelled at random at their own rates. Zero means no better than chance; one means perfect.</p></details>
+      <details class="cy" id="cy-2"><summary>1% of comments are toxic and each annotator calls 1% toxic. What is chance agreement?</summary><p>0.01 × 0.01 + 0.99 × 0.99 = 0.9802, about 98%. So an observed 99% agreement gives a kappa of only about 0.49.</p></details>
+      <details class="cy" id="cy-3"><summary>When one class is rare, what is kappa roughly measuring?</summary><p>Agreement on the rare class: of the items one annotator marks rare, the share the other also marks rare. Artstein and Poesio show kappa comes close to that share when the rare class is small.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://aclanthology.org/J08-4004/">Inter-Coder Agreement for Computational Linguistics</a> (Artstein and Poesio, 2008): sections 2.3 and 3.2 on chance and prevalence.</li>
+      <li><a href="https://arxiv.org/abs/1610.08914">Ex Machina: Personal Attacks Seen at Scale</a> (Wulczyn, Thain and Dixon, 2017): a real toxicity dataset, its sampling and its alpha.</li>
+      <li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html">cohen_kappa_score</a> (scikit-learn).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-questions-316">AI Interview Prep, Advanced NLP Interview Questions #22</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Expert That Was Full at Lunchtime</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 88 · extra · Day 97 · about 15 minutes</div>
+    <h1>The expert that was full at lunchtime</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-40-the">LLM System Design Interview #40 · The Expert Capacity Paradox</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You serve a very large mixture-of-experts model for batch jobs, with the temperature fixed at 0. A big customer complains: the very same prompt gives slightly different answers depending on when in the day they send it. The hardware is fine. What's going on, and how would you make the answers repeatable?”
+      <small>Senior ML Engineer interview, DeepMind</small>
+    </div>
+    <p>This builds on Day 92, “Serving fast: continuous batching, paged attention, speculative decoding”: a server runs many users' requests through the model together in one <b>batch</b>. Day 70 added <b>mixture of experts</b> (MoE): each layer holds several small networks, the <b>experts</b>, and a <b>router</b> (<a href="0074-the-experts-that-never-got-picked.html">guide 74</a>) picks k of them for each token, so the model has many parameters but uses only a few per token. <a href="0040-the-zero-that-still-changed-its-mind.html">Guide 40</a> showed why temperature 0 alone isn't repeatable on a busy server.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Temperature 0 is greedy decoding, so it's deterministic. The customer must be changing the prompt.”</p>
+      <p><strong>Trap B:</strong> “It's the floating-point rounding from guide 40. Nothing MoE-specific here.”</p>
+      <p>B is part of the story, but an MoE server can add a second, MoE-specific one: whether your token is processed by an expert at all can depend on who else is in the batch.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“First I'd check whether our MoE layers have an expert capacity. Switch-style MoE layers give each expert a fixed number of slots per group of tokens, the group's tokens divided by the number of experts, times a capacity factor. Tokens beyond that are dropped: they skip the expert and pass straight through. When a group mixes requests, they compete for slots, so a token's maths depends on its neighbours, and busy hours mean fuller batches. The Soft MoE paper says such models are deterministic per batch, not per sequence.</p>
+      <p>The fix trades compute for determinism: drop-free routing, as MegaBlocks and DeepSeek-V3 do, or a capacity no batch can overflow. Guide 40's cause, rounding that changes with batch size, is a separate one; batch-invariant kernels remove it at some cost in speed. I'd measure which one we're seeing before fixing either.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>An airport has eight check-in desks, one per airline. Every ten minutes each desk can tag eight bags. Anyone who arrives after their desk's eight that round is waved through without a tag, and their bag flies untagged.</p>
+    <p>At 3 a.m. you're nearly alone: your bag is tagged. At lunchtime it's the same flight, bag and desk, but eight passengers reached your desk before you this round, so you're ninth. Nothing about you changed. Who else was in the hall did.</p>
+    <p>The passengers are tokens, the desks are experts, the hall each round is a <b>group</b> of tokens routed together, and eight bags per round is the <b>expert capacity</b>. Being waved through is a <b>dropped token</b>: it skips the expert and is carried on unchanged by the <b>residual connection</b>, the path in each layer that adds the layer's input to its output.</p>
+    <div class="flows" aria-label="One token's route at two times of day">
+      <div class="flow">
+        <div class="flow-label">Quiet batch: your token gets a slot</div>
+        <div class="strip"><span class="box">Router picks expert 3</span><span class="arrow">→</span><span class="box">Expert 3 has room</span><span class="arrow">→</span><span class="box">Token processed</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Busy batch: others fill the slots first</div>
+        <div class="strip"><span class="box">Router picks expert 3</span><span class="arrow">→</span><span class="box">Expert 3 full</span><span class="arrow">→</span><span class="box">Token skips it</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A rounding shift is tiny and matters only at a near-tie, yet guide 40's test, where (by our inference) routing didn't depend on the batch, still got 80 different completions from 1,000 runs. A dropped token loses a whole expert's output in one layer. Can you tell from the answers alone which cause you're seeing? No: both make a reply depend on the batch. You have to measure, for example by counting dropped tokens per request.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: where the batch gets into your answer</h2>
+    <ol>
+      <li><b>Capacity is fixed in advance.</b> The <a href="https://arxiv.org/abs/2101.03961">Switch Transformer</a> paper (Fedus et al., 2021) sets expert capacity as (tokens per batch ÷ number of experts) × capacity factor, because its tensor shapes are fixed when the program is compiled. Overflow tokens skip the expert and pass “directly to the next layer through the residual connection”. In its published router code, a running count keeps the first tokens to reach each expert and masks the rest.</li>
+      <li><b>Neighbours compete.</b> <a href="https://arxiv.org/abs/2308.00951">Soft MoE</a> (Puigcerver et al., 2023): when a group holds tokens from different inputs, they “compete for available spots in expert buffers”, so the model “is no longer deterministic at the sequence-level, but only at the batch-level”. Routing each sequence in its own group would stop that (our design), at a price the paper names: larger groups usually perform better.</li>
+      <li><b>Load sets the batch.</b> Our reasoning: what shares your group depends on traffic, and traffic depends on the hour. Balancing helps but doesn't remove drops: Switch's auxiliary loss, which rewards spreading tokens evenly over experts, kept drops typically under 1% in training. One dropped token early in a reply changes everything decoded after it.</li>
+      <li><b>Spare slots cost compute.</b> A capacity factor above 1 leaves room for uneven routing, but empty slots are padding: Switch calls high values “wasted computation and memory”, and found its models did better at 1.0 to 1.25. To guarantee no drop, an expert would need room for every token in the group, eight times the average with eight experts (our arithmetic).</li>
+      <li><b>Drop-free routing.</b> <a href="https://arxiv.org/abs/2211.15841">MegaBlocks</a> (Gale et al., 2022) rewrites the expert computation as block-sparse matrix maths so each expert takes however many tokens it gets: it “never drops tokens” and doesn't pad. <a href="https://arxiv.org/abs/2412.19437">DeepSeek-V3</a>'s report says it drops no tokens in training or inference, using load balancing and deployment strategies.</li>
+      <li><b>Then the rounding.</b> With no drops, guide 40's cause remains: kernels that add numbers in a different order at different batch sizes. Our reasoning on why MoE is touchier: the router also picks experts by comparing scores, so a near-tie between two experts can flip and send the token through a different network. To tell the causes apart, log dropped tokens per request, and replay a prompt alone and in a full batch with batch-invariant kernels on (our method).</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> Eight experts, groups of 64 tokens, capacity factor 1.0, so each expert has 64 ÷ 8 × 1.0 = 8 slots.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Time</th><th>Tokens in the group</th><th>Tokens wanting expert 3</th><th>Slots</th><th>Dropped at expert 3</th></tr></thead>
+        <tbody>
+          <tr><td>3 a.m., factor 1.0</td><td class="num">64</td><td class="num">7</td><td class="num">8</td><td class="num">0</td></tr>
+          <tr><td>Noon, factor 1.0</td><td class="num">64</td><td class="num">13</td><td class="num">8</td><td class="num">5</td></tr>
+          <tr><td>Noon, factor 1.25</td><td class="num">64</td><td class="num">13</td><td class="num">10</td><td class="num">3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The group is the same size each time; at noon it holds more requests, and more of them happen to want expert 3. If your tokens queue behind others, they are among the five dropped; at 3 a.m. nothing is.</p>
+    <p><b>Where the premise outruns the evidence.</b> Not every MoE server has a capacity limit, so check yours first. Thinking Machines' test in guide 40 used Qwen3-235B-A22B-Instruct-2507, an MoE (235 billion parameters, <a href="https://qwenlm.github.io/blog/qwen3/">22 billion active</a>). Its standard kernels gave 80 different completions from 1,000 runs; batch-invariant kernels made all 1,000 identical, so in that setup routing didn't depend on the batch (our inference), and rounding alone caused the spread. Which cause matters more on your server is something to measure, not assume.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not just raise the capacity factor until nothing drops?</p><p>Spare slots are padding. The Switch Transformer paper calls high capacity factors “wasted computation and memory”, and a guarantee needs room for a whole group at one expert, eight times the average with eight experts (our arithmetic). Drop-free kernels such as MegaBlocks' avoid both the drops and the padding.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How would you tell capacity drops from rounding drift?</p><p>Log how many of each request's tokens were dropped, per layer. Then replay one prompt alone and inside a full batch, with batch-invariant kernels on: if answers still differ and the drop count isn't zero, it's capacity (our method). Thinking Machines' test used Qwen3-235B-A22B-Instruct-2507: batch-invariant kernels made 1,000 runs identical.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Could you keep capacity limits but make each request's routing its own?</p><p>Yes, by routing each sequence in its own group, so neighbours can't take its slots (our design). Soft MoE notes the cost: larger groups give the router more freedom and usually perform better, and that per-sequence determinism is lost exactly when groups mix sequences.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>How does the Switch Transformer set an expert's capacity, and what happens to overflow tokens?</summary><p>Capacity is tokens per batch divided by the number of experts, times a capacity factor. Tokens routed to a full expert skip it and pass to the next layer through the residual connection.</p></details>
+      <details class="cy" id="cy-2"><summary>Why can capacity limits make a prompt's output depend on the time of day?</summary><p>Tokens from different requests in one routing group compete for the same expert slots. How full the group is depends on server load, so at busy times a token is more likely to be dropped, which changes everything decoded after it.</p></details>
+      <details class="cy" id="cy-3"><summary>Name two ways to remove this cause, and what each costs.</summary><p>Drop-free routing (MegaBlocks' block-sparse kernels, or DeepSeek-V3's no-drop deployment), which needs special kernels and good load balance; or a capacity large enough that no group overflows, which pays for padding in compute and memory.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2101.03961">Switch Transformers</a> (Fedus et al., 2021): section 2.2 on expert capacity.</li>
+      <li><a href="https://arxiv.org/abs/2308.00951">From Sparse to Soft Mixtures of Experts</a> (Puigcerver et al., 2023): “Per-sequence determinism”.</li>
+      <li><a href="https://arxiv.org/abs/2211.15841">MegaBlocks</a> (Gale et al., 2022): drop-free MoE kernels.</li>
+      <li><a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/">Defeating Nondeterminism in LLM Inference</a> (He et al., Thinking Machines, 2025): the rounding half.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-40-the">AI Interview Prep, LLM System Design Interview #40</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Placeholder That Said Nothing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 58 · extra · Day 39 · about 10 minutes</div>
+    <h1>The placeholder that said nothing</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-44">AI Agent Engineering Interview #44 · The Context Masking Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “To save tokens, your harness swaps each old tool result for a short placeholder. Since then the agent keeps repeating costly calls it has already made, since it no longer knows what they found. Putting the full results back in the prompt is not allowed. What do you change?”
+      <small>Senior AI Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on <a href="0006-the-summary-that-cost-more.html">guide 6</a>. Hiding old tool outputs behind a placeholder while keeping the agent's own reasoning and actions is <b>observation masking</b>. Each step resends the whole history, and <b>prompt caching</b> bills an unchanged start of a prompt at a tenth of the price or less, at the time of writing.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Have a model summarise each output before it's hidden.”</p>
+      <p><strong>Trap B:</strong> “Mask less. Keep the last 30 outputs instead of the last 10.”</p>
+      <p>Trap A adds a model call per output and can drop the detail needed (guide 6). Trap B gives back the tokens. Neither changes what the placeholder tells the agent: nothing.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“First I'd confirm it from the traces: the same tool called twice with the same arguments in one run, and steps per task up since masking began.</p>
+      <p>Then I'd make every cleared output recoverable. The harness writes each full output into a file and leaves a stub of a few dozen tokens in its place: which call, its status, the facts later steps tend to need, such as the first error, and the file path. A read tool pulls any slice of that file, so getting a detail back costs a short read. For read-only tools, an identical call against unchanged state gets the saved result back. Success means fewer repeated calls and lower cost per solved task.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A football club's analyst clears the office shelf by boxing up last season's match tapes. On every box she writes one word: “tape”. In March the coach wants to see how they conceded against City, can't tell which box, and watches tape after tape.</p>
+    <p>Next season she writes a proper label: “v City, 3 March, lost 2–1, both goals from corners. Full tape: shelf B4.” Now he reads the label, and walks to B4 only for the detail.</p>
+    <p>“Tape” is the masking placeholder. The label is a <b>stub</b>: what was called, the key result and where the full output lives. Keeping the full output where the agent can reach it makes the trimming <b>restorable</b>, in the Manus team's word: nothing is lost, only moved out of the prompt.</p>
+    <div class="flows" aria-label="A bare placeholder compared with a stub and a stored output">
+      <div class="flow">
+        <div class="flow-label">Placeholder: the call happened, nothing else</div>
+        <div class="strip"><span class="box">“[output omitted]”</span><span class="arrow">→</span><span class="box">What did it find?</span><span class="arrow">→</span><span class="box">Run it again</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Stub plus a stored file</div>
+        <div class="strip"><span class="box">“pytest: 3 failed, first error line 88; full log: runs/pytest-0412.log”</span><span class="arrow">→</span><span class="box">Read lines 80–100</span><span class="arrow">→</span><span class="box">Fix</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The stub says three tests failed. The agent then edits the login code and asks to run the tests again. Should the harness answer from the stored log? No: the code changed, so the old log is stale. (our reasoning)</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: store, stub, fetch</h2>
+    <ol>
+      <li><b>Prove it from the traces.</b> Count repeated calls (same tool, same arguments) and steps per task, before and after masking.</li>
+      <li><b>Store every full output.</b> Manus writes: “Our compression strategies are always designed to be restorable”; a web page's content “can be dropped from the context as long as the URL is preserved” (<a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus">Manus, Jul 2025</a>).</li>
+      <li><b>Write a stub, not a placeholder.</b> In the <a href="https://arxiv.org/abs/2508.21433">Complexity Trap</a> study, masking used placeholders such as “Previous 8 lines omitted for brevity.” A stub adds the call, its status, two or three facts the next steps are likely to need, and the path. For structured tools, code can pull these facts by rule, with no model call (our design). A model-written summary costs a call and may drop the detail: in the Complexity Trap's runs, summarised trajectories were longer than masked ones (guide 6).</li>
+      <li><b>Give a way back.</b> A read tool takes a path plus a line range or a search pattern, so the agent pulls 20 lines, not 8,000. Anthropic calls this “just in time” context: agents “maintain lightweight identifiers (file paths, stored queries, web links, etc.)” and load data through tools when needed (<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Anthropic, Sep 2025</a>).</li>
+      <li><b>Answer true repeats from the store.</b> For read-only tools, key stored results on the tool, its arguments and a version of the state it reads, such as a hash of the files. Same key: return the stored result and say so. Never replay or rerun a call with side effects, such as sending an email (our design).</li>
+      <li><b>Stub in batches, and keep some outputs whole.</b> Anthropic's <a href="https://platform.claude.com/docs/en/build-with-claude/context-editing">context editing docs</a> warn that clearing tool results “Invalidates cached prompt prefixes”, and offer <code>clear_at_least</code> so each clearing frees enough tokens to be worth it, and <code>exclude_tools</code>, whose listed tools' results are never cleared.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> Anthropic's context editing replaces each cleared tool result “with placeholder text indicating to Claude that it was removed”. Paired with its memory tool, which keeps files outside the context, it improved an internal agentic-search evaluation by 39% over baseline, against 29% for context editing alone (<a href="https://www.anthropic.com/news/context-management">Anthropic, Sep 2025</a>). These are the vendor's own evaluations, not an independent study.</p>
+    <p><b>An illustration, with our own numbers.</b> Outputs are masked after 10 steps (the window the Complexity Trap study found best). Over a 40-step task, the agent needs an old 8,000-token test log four times, and each fresh output stays in the prompt for 10 steps.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Placeholders</th><th>Stubs and a store</th></tr></thead>
+        <tbody>
+          <tr><td>Recovering the log, 4 times</td><td>Rerun: 4 × 8,000 × 10 = 320,000 tokens, plus 4 test runs</td><td>Read 40 lines: 4 × 600 × 10 = 24,000 tokens</td></tr>
+          <tr><td>Stubs 70 tokens longer than placeholders; at step k, k − 10 are masked</td><td class="num">0</td><td>70 × (1 + 2 + … + 30) = 70 × 465 ≈ 33,000 tokens</td></tr>
+          <tr><td>Extra input tokens</td><td class="num">320,000</td><td class="num">about 57,000</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not have a model summarise each output instead of writing a stub?</p><p>Each summary is an extra model call and can drop the detail needed later; in the Complexity Trap study's runs, summarised trajectories were longer than masked ones. A rule-written stub costs nothing, and the full output stays one read away.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Should any outputs stay in full?</p><p>The most recent few, and anything needed throughout the task, such as the spec file. Anthropic's context editing has <code>exclude_tools</code> for this: the listed tools' results are never cleared.</p></div>
+      <div class="fu" id="fu-3"><p class="q">When is repeating a tool call the right thing to do?</p><p>When the world has changed: tests after an edit, a page after a submit. So the harness keys stored results on the state as well as the arguments, and never replays or reruns a call with side effects, such as sending an email or a payment, on its own (our design).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why can masking old tool outputs with “[output omitted]” leave cost per task flat?</summary><p>The placeholder says a call happened but not what it found, so the agent reruns the call to find out. Each prompt is smaller, but each task takes more steps, and the steps add back the cost.</p></details>
+      <details class="cy" id="cy-2"><summary>What goes into a stub that replaces an old tool output?</summary><p>The call and its arguments, its status, the two or three facts later steps are likely to need, such as the first error line, and the path to the full output stored outside the prompt.</p></details>
+      <details class="cy" id="cy-3"><summary>An agent repeats a tool call exactly. When may the harness return the stored result instead of running it?</summary><p>Only for a read-only tool, and only when nothing it depends on has changed since: same arguments, same version of the state it reads. Otherwise it runs the call.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus">Context Engineering for AI Agents: Lessons from Building Manus</a> (Manus, Jul 2025): the file system as context, and restorable compression.</li>
+      <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a> (Anthropic, Sep 2025): just-in-time context and tool result clearing.</li>
+      <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-editing">Context editing</a> (Anthropic docs): placeholders, <code>keep</code>, <code>exclude_tools</code> and the cache.</li>
+      <li><a href="https://arxiv.org/abs/2508.21433">The Complexity Trap</a> (Lindenbauer et al., 2025): masking against summarising, with the window sizes tried.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-44">AI Interview Prep, AI Agent Engineering Interview #44</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

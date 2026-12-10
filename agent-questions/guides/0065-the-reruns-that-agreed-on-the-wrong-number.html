@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Reruns That Agreed on the Wrong Number</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 65 · extra · Day 51 · about 10 minutes</div>
+    <h1>The reruns that agreed on the wrong number</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-31">AI Agent Engineering Interview #31 · The Agent Self-Correction Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A complete analysis report from our research agent cost about $10 to run; the same work would take a PhD-level analyst two working days, billed at $1,000. One figure in it was wrong, copied from the wrong cell. A teammate suggests five runs with a majority vote, or a pass where the agent rereads and corrects its own draft. Will either catch the error? If not, what's your design?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>Keeping the most common of several sampled answers is <b>majority voting</b>; over reasoning paths it's called <b>self-consistency</b>. A model reviewing and revising its own output is <b>self-correction</b>, like the Self-Refine loop of <a href="0021-the-refiners-that-ran-out-of-ideas.html">guide 21</a>.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Five runs and a vote. If they agree, the number is right.”</p>
+      <p><strong>Trap B:</strong> “Ask it to proofread. A careless slip is exactly what proofreading finds.”</p>
+      <p>Both ask the same reader, with the same blind spot, to look again. That removes chance slips, not one that happens every time.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Neither is likely to, so I'd check each figure against its source in code. Both ask the same reader to look again. That cancels slips that vary between runs, but a copying error often has a cause in the input, say a header that says thousands over figures in millions, and then every run makes it. Models even err together: Kim et al. found two different LLMs, both wrong on a question, chose the same wrong answer about 60% of the time, against a third by chance.</p>
+      <p>A reread adds no new information either: Huang et al. found that without outside feedback, GPT-4's grade-school maths score fell from 95.5% to 89.0% over two rounds of self-correction. So each figure in the report names its source row and column, and a script looks the value up by those labels and flags any difference.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A corner-shop assistant writes shelf labels from the wholesaler's price list. Two columns sit side by side: price per case and price per unit. On the tea row she reads the per-case column, and the tea goes out at £24 instead of £2.</p>
+    <p>Have her write the labels five times and keep the most common: £24, five times, because she reads the list the same way each time. Have her check her labels: she checks them against her own reading. What catches it is a different check: the till scans the barcode and pulls the unit price from the wholesaler's database.</p>
+    <p>Errors come in two kinds. <b>Variance</b> is random scatter: a smudge misread once, different each run. <b>Bias</b> is systematic: the same mistake every run, because the setup causes it. Voting averages away scatter. It can't average away an error every run shares.</p>
+    <div class="flows" aria-label="Two checks on the same report">
+      <div class="flow">
+        <div class="flow-label">Same reader, again</div>
+        <div class="strip"><span class="box">Same source, same layout</span><span class="arrow">→</span><span class="box">Same wrong column</span><span class="arrow">→</span><span class="box">Five runs agree</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">A different kind of reader</div>
+        <div class="strip"><span class="box">Report figure + its label</span><span class="arrow">→</span><span class="box">Script looks up that label in the source</span><span class="arrow">→</span><span class="box">Mismatch flagged</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> If each run, independently, gets the number wrong 10% of the time, a five-run vote is wrong only when three or more runs are, about 0.9% of the time (our arithmetic). But if the error comes from the table's layout and happens whenever that layout appears, how often is the vote wrong on such reports? Every time: all five runs misread it together.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: why both fixes miss, and what checks instead</h2>
+    <ol>
+      <li><b>Voting assumes wrong answers scatter.</b> <a href="https://arxiv.org/abs/2203.11171">Self-consistency</a> (Wang et al., ICLR 2023) samples several reasoning paths and keeps the most common answer, raising PaLM 540B's GSM8K (grade-school maths) accuracy from 56.5% to 74.4%. Its intuition: a hard problem has many routes to its “unique correct answer”, so right answers pile up and wrong ones spread out. For a report, the vote has to be per figure, since whole documents never match word for word (our reasoning).</li>
+      <li><b>Model errors don't scatter much.</b> <a href="https://proceedings.mlr.press/v267/kim25e.html">Kim et al.</a> (ICML 2025) compared over 350 LLMs. On the HELM leaderboard's multiple-choice questions, two models both wrong chose the same wrong answer about 60% of the time; random picks would give a third. Same-company, same-architecture and more accurate models agreed more; five runs of one model likely agree more still (our inference).</li>
+      <li><b>Self-review without new information mostly holds or hurts.</b> <a href="https://arxiv.org/abs/2310.01798">Huang et al.</a> (ICLR 2024) had models review their answer and retry, with no answer key. After two rounds GPT-4 went from 95.5% to 89.0% on GSM8K, and GPT-3.5 from 75.9% to 74.7%; when GPT-3.5 changed a GSM8K answer, it more often broke a right one than fixed a wrong one. Earlier reported gains had used the true answer to decide when to stop.</li>
+      <li><b>Outside feedback is what works.</b> <a href="https://arxiv.org/abs/2305.11738">CRITIC</a> (Gou et al., ICLR 2024) lets a model check its output with tools, like search or a code interpreter, then revise, and improved results across its tasks; the authors stress “the crucial importance of external feedback”.</li>
+      <li><b>Build the outside check.</b> Our design: the agent writes each figure with its source (file, row label, column label). A script looks the value up by those labels, not by the cell the agent used, compares, and recomputes totals and ratios. Mismatches go back to the agent as facts; a person spot-checks a sample.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> A revenue table has “Q3 2023” and “Q3 2024” side by side, and the agent copied 2023's revenue into its sentence about 2024.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Check</th><th>Extra cost</th><th>Catches it?</th></tr></thead>
+        <tbody>
+          <tr><td>Five runs, majority per figure</td><td class="num">$40</td><td>Only if most runs read the right column</td></tr>
+          <tr><td>Agent rereads its draft</td><td class="num">about $10</td><td>Unlikely: it rereads its own reading</td></tr>
+          <tr><td>Script looks up “Revenue, Q3 2024”</td><td class="num">near $0</td><td>Yes: the value differs</td></tr>
+          <tr><td>Script reads the cell the agent cited</td><td class="num">near $0</td><td>No: the copy matches the wrong cell</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The last row is the trap inside the fix: the agent's pointer checks its copying, not its reading.</p>
+    <p><b>Where the premise outruns the evidence.</b> I found no source for the $10, two days and $1,000. And a mis-paste isn't always systematic: a random slip could be outvoted. The cause decides.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">When would voting have helped?</p><p>When errors are independent across runs. If each run errs 10% of the time on its own, a five-run majority is wrong about 0.9% of the time. Self-consistency (Wang et al.) took PaLM 540B from 56.5% to 74.4% on GSM8K that way. For a report, vote per figure: whole documents never match word for word (our reasoning).</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why can't a capable model catch its own mistake on a reread?</p><p>It judges the answer with the same knowledge and reading that produced it. Huang et al. (ICLR 2024) found intrinsic self-correction, with no outside feedback, dropped GPT-4's GSM8K score from 95.5% to 89.0% over two rounds; gains reported elsewhere had used the true answer to decide when to stop.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What about a different, stronger model as reviewer?</p><p>Better than the same model, but models share errors: Kim et al. (ICML 2025) found two models both wrong on a HELM question picked the same wrong answer about 60% of the time. For figures, a script reading the source beats any reviewer.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What is the difference between a variance error and a bias error in an agent's output?</summary><p>A variance error is random and changes from run to run, so voting can cancel it. A bias error is systematic, the same on every run because the setup causes it, so every vote repeats it.</p></details>
+      <details class="cy" id="cy-2"><summary>What happened to GPT-4's GSM8K score in Huang et al.'s self-correction test?</summary><p>With no outside feedback, it fell from 95.5% to 91.5% after one round of review and to 89.0% after two: the model changed some right answers to wrong ones.</p></details>
+      <details class="cy" id="cy-3"><summary>A deterministic check on a report's figures should look each one up how, and why?</summary><p>By its own labels (row and column) in the source, not by the cell the agent cited. Following the agent's pointer only confirms the copy; a value taken from the wrong column would still match.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2310.01798">Large Language Models Cannot Self-Correct Reasoning Yet</a> (Huang et al., ICLR 2024): Table 3.</li>
+      <li><a href="https://proceedings.mlr.press/v267/kim25e.html">Correlated Errors in Large Language Models</a> (Kim et al., ICML 2025).</li>
+      <li><a href="https://arxiv.org/abs/2203.11171">Self-Consistency Improves Chain of Thought Reasoning</a> (Wang et al., ICLR 2023).</li>
+      <li><a href="https://arxiv.org/abs/2305.11738">CRITIC</a> (Gou et al., ICLR 2024): correcting with tools.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-31">AI Interview Prep, AI Agent Engineering Interview #31</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

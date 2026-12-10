@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Nodes That Slowed Every GPU</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 62 · extra · Day 48 · about 15 minutes</div>
+    <h1>The nodes that slowed every GPU</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-59-the">LLM System Design Interview #59 · The Constant-Volume Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your PyTorch data-parallel training job runs well on one machine with 8 GPUs. Moved to 64 GPUs across 8 machines, each GPU gets through 40% less work per second. What causes that, and which numbers should you have checked before buying the extra machines?”
+      <small>Senior ML Infrastructure Engineer interview, NVIDIA</small>
+    </div>
+    <p>This builds on Day 42: a training step runs a <b>mini-batch</b> forward, works out gradients backward, and the optimizer (Adam) updates the weights by a step set by the <b>learning rate</b>. Multi-GPU training isn't in the plan, so this guide teaches it from the start. <a href="0034-the-optimizer-that-outgrew-the-gpu.html">Guide 34</a> met it briefly, as branch offices each keeping a full copy.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It's communication overhead. Buy faster networking.”</p>
+      <p><strong>Trap B:</strong> “Something is misconfigured. Eight times the GPUs should be eight times as fast.”</p>
+      <p>Trap A names a symptom and can't say how fast the network must be. Trap B assumes scaling is free. The useful answer is a sum: compute time against averaging time on the bandwidth you measured.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Every step, the GPUs average their gradients, and each sends about twice the gradient size whether there are 8 GPUs or 64. Inside one machine that rides on NVLink and hides behind the backward pass. Across machines it rides on the network, so the speed that matters is the bus bandwidth NCCL actually reaches between nodes. A well-built H100 cluster measures around 360 GB/s and still hides it; a cluster measuring 50 GB/s, say with too few cards or NCCL not using them all, doesn't, and for this model that's a 40% loss in our arithmetic.</p>
+      <p>So before buying I'd run nccl-tests across the nodes, then compare: averaging hides only if each GPU handles at least its FLOP/s divided by that bandwidth in tokens per step, doubled for 4-byte gradients. And 64 times that must stay under the critical batch size.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>Eight chess players in one club room work through a book of puzzles, each on a different page. After every round they must agree one shared notebook of what they learned, so everyone starts the next round from the same notes. Passing notes across the table takes a moment.</p>
+    <p>Now 64 players in 8 clubs across town send notes between clubs by van. The notebook is the same size however many play. With eight vans per club, the notes arrive while players are still solving. With one van, every player finishes and then waits.</p>
+    <p>Each player is a GPU holding a full copy of the model: <b>data parallelism</b>, which PyTorch calls <b>DDP</b> (DistributedDataParallel). The page is the GPU's share of the batch, its <b>local batch</b>; all the local batches together make the <b>global batch</b>. The notebook is the gradients, averaged so every copy takes the same update. The averaging step is an <b>all-reduce</b>: every GPU puts in its array and every GPU gets back the sum. Hands across the table are <b>NVLink</b>, the GPU-to-GPU link inside one machine (a <b>node</b>); the vans are the network cards between nodes.</p>
+    <div class="flows" aria-label="One training step when the network keeps up and when it doesn't">
+      <div class="flow">
+        <div class="flow-label">Network keeps up</div>
+        <div class="strip"><span class="box">Forward</span><span class="arrow">→</span><span class="box">Backward, all-reduce hidden inside it</span><span class="arrow">→</span><span class="box">Update</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Network too slow</div>
+        <div class="strip"><span class="box">Forward</span><span class="arrow">→</span><span class="box">Backward</span><span class="arrow">→</span><span class="box">All-reduce still running: wait</span><span class="arrow">→</span><span class="box">Update</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The usual all-reduce makes each GPU send 2(n−1)/n times the gradient size, for n GPUs. Work it out for 8 and for 64. You get 1.75 and about 1.97: only 12.5% more data. So the 40% must come from sending it more slowly.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: compute time against all-reduce time</h2>
+    <ol>
+      <li><b>The formula.</b> NCCL, NVIDIA's library that DDP uses on GPUs, publishes <a href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md">performance notes</a> with the best-case time for an all-reduce of S bytes: <code>t = (S/B) * (2*(n-1)/n)</code>. Its test tool reports B as <b>bus bandwidth</b>, a number that “should reflect the speed of the hardware bottleneck”. So the B to use is the one you measure.</li>
+      <li><b>What good looks like.</b> A <a href="https://docs.nvidia.com/dgx/dgxh100-user-guide/introduction-to-dgxh100.html">DGX H100</a> node has 8 GPUs and 8 network cards (ConnectX-7) of up to 400 Gb/s each. <a href="https://techcommunity.microsoft.com/blog/azurehighperformancecomputingblog/-/4427238">Microsoft</a> (Jun 2025) measured, on its H100 machines with 8 such cards per node, 470 GB/s inside one node using NVLink SHARP, and 361–367 GB/s across 32 to 512 GPUs; 366 GB/s at 64. Across nodes the limit is the eight cards together, 400 GB/s; NCCL spreads its rings over the cards (<a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html">NCCL_CROSS_NIC</a>), so on a healthy network this job's averaging still hides.</li>
+      <li><b>The overlap.</b> DDP doesn't wait for the whole backward pass. It groups gradients into buckets, 25 MB by default, and “the last hook will trigger an asynchronous AllReduce on that bucket” while backward continues (<a href="https://arxiv.org/abs/2006.15704">Li et al., VLDB 2020</a>). So communication can hide behind the backward pass.</li>
+      <li><b>The compute.</b> FLOP/s is floating-point operations, the multiplies and adds, per second; a TFLOP/s is 10<sup>12</sup> of them. Kaplan et al. estimate training at about 6 FLOPs per parameter per token, with the backward pass “approximately twice the compute as the forwards pass” (<a href="https://arxiv.org/abs/2001.08361">2020</a>). So backward is about two-thirds of a step.</li>
+      <li><b>The crossover.</b> Our arithmetic, for P parameters, t tokens per GPU per step and F FLOP/s sustained: backward takes (2/3) × 6Pt/F = 4Pt/F seconds. With 2-byte gradients a large ring sends about 2 × 2P = 4P bytes, taking 4P/B. They're equal when t = F/B: the model size cancels. With 4-byte gradients, t = 2F/B. PyTorch's <a href="https://docs.pytorch.org/docs/2.15/amp.html">mixed precision (AMP) docs</a> say “You should not call half() or bfloat16() on your model(s)”, so weights stay 4-byte, and so, in our reading, do their gradients (guide 34's ZeRO count assumes 2-byte working weights and gradients, which AMP doesn't keep); DDP's <a href="https://docs.pytorch.org/docs/2.15/ddp_comm_hooks.html"><code>bf16_compress_hook</code></a> halves them for the all-reduce.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> A 1.3-billion-parameter model with 2-byte gradients (bf16 weights, or AMP with bf16_compress_hook; S = 2.6 GB), 4,096 tokens per GPU per step, 400 TFLOP/s sustained per GPU, full overlap. The third column is a made-up cluster where nccl-tests measures 50 GB/s between nodes.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>8 GPUs, one node</th><th>64 GPUs, healthy network</th><th>64 GPUs, slow network</th></tr></thead>
+        <tbody>
+          <tr><td>Compute: 6 × 1.3B × 4,096 ÷ 400T</td><td class="num">80 ms</td><td class="num">80 ms</td><td class="num">80 ms</td></tr>
+          <tr><td>Backward, two-thirds of it</td><td class="num">53 ms</td><td class="num">53 ms</td><td class="num">53 ms</td></tr>
+          <tr><td>All-reduce: (2.6 GB ÷ B) × 2(n−1)/n</td><td>B = 470: 10 ms</td><td>B = 366: 14 ms</td><td>B = 50: 102 ms</td></tr>
+          <tr><td>Step time, work per GPU</td><td>80 ms, 100%</td><td>80 ms, 100%</td><td>80 + 49 = 129 ms, 62%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Only the slow network shows the question's loss: about 38%. There the crossover asks for 400 × 10<sup>12</sup> ÷ 50 × 10<sup>9</sup> = 8,000 tokens per GPU per step, or 16,000 with 4-byte gradients; on the healthy network about 1,100 is enough.</p>
+    <p><b>The second check: the batch.</b> At 8,192 tokens per GPU, 64 GPUs make a global batch of 524,288 tokens. McCandlish et al. (<a href="https://arxiv.org/abs/1812.06162">OpenAI, 2018</a>) define a <b>critical batch size</b>: runs at batches “much larger than Bcrit behave similarly per optimization step”, so beyond it, more tokens per step stop cutting the number of steps, and the extra work is largely wasted (our reading). And a bigger batch changes Day 42's learning rate: Goyal et al. (<a href="https://arxiv.org/abs/1706.02677">2017</a>) scaled it in proportion to the batch, with a warmup, and trained ResNet-50 at a batch of 8,192 images with no loss of accuracy, at about 90% scaling efficiency from 8 to 256 GPUs.</p>
+    <p><b>What fixes it.</b> First, find why the measured bandwidth is low: missing cards, a slower network, or NCCL not using every card. If it stays slow, raise tokens per GPU per step: a bigger local batch, or <b>gradient accumulation</b>, running k mini-batches before one all-reduce (DDP's <code>no_sync</code>). Li et al. measured ResNet-50 on 256 GPUs with NCCL running 38% faster when syncing every 8 iterations, but in another setting, with a large batch, final loss suffered, which they say “implicitly requires using a smaller learning rate”.</p>
+    <p><b>Where the premise outruns the evidence.</b> The question doesn't say what network links the 8 machines. On a cluster like Microsoft's, in our arithmetic, this model wouldn't slow down; a 40% loss points to far lower measured bandwidth.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How would you confirm the network is the cause?</p><p>Run NVIDIA's nccl-tests all-reduce across the 8 nodes and read its bus bandwidth: Microsoft measured 366 GB/s on 64 H100s with 8 cards per node, so a figure far below that means missing cards, a slower network or NCCL not using every card. Then profile one step.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why not just use gradient accumulation and move on?</p><p>It does hide a slow network: syncing every k mini-batches divides all-reduce cost per token by k, and Li et al. (VLDB 2020) saw ResNet-50 on 256 GPUs run 38% faster syncing every 8 iterations. But it multiplies the global batch by k, which can pass the critical batch size and needs a retuned learning rate.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What happens to the learning rate when the global batch grows eight times?</p><p>Goyal et al. (2017) multiplied it by the same factor, with a warmup at the start, and trained ResNet-50 at a batch of 8,192 images with no loss of accuracy. Past the critical batch size, no learning rate buys the speed back.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>In ring all-reduce, how much does each GPU send with 8 GPUs, and with 64?</summary><p>2(n−1)/n times the gradient size: 1.75 times with 8 GPUs and about 1.97 times with 64. Almost the same, so a slowdown at 64 GPUs over 8 nodes comes from slower links between nodes, not from more data.</p></details>
+      <details class="cy" id="cy-2"><summary>When can a GPU's all-reduce hide behind its backward pass in data-parallel training?</summary><p>With 2-byte gradients and full overlap, when tokens per GPU per step are at least its sustained FLOP/s divided by the measured bus bandwidth in bytes per second, and twice that with 4-byte gradients. At 400 TFLOP/s and 50 GB/s that's 8,000 tokens, whatever the model's size.</p></details>
+      <details class="cy" id="cy-3"><summary>Why can't you keep raising tokens per GPU until a slow network hides?</summary><p>The global batch is GPUs times tokens per GPU. Past the critical batch size, bigger batches stop cutting the number of steps, so the extra work is wasted, and the learning rate needs retuning on the way.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md">NCCL tests: performance notes</a> (NVIDIA): the all-reduce formula and bus bandwidth.</li>
+      <li><a href="https://techcommunity.microsoft.com/blog/azurehighperformancecomputingblog/-/4427238">Performance at Scale: The Role of Interconnects in Azure HPC &amp; AI Infrastructure</a> (Microsoft, Jun 2025): measured all-reduce bus bandwidth on H100 clusters.</li>
+      <li><a href="https://arxiv.org/abs/2006.15704">PyTorch Distributed: Experiences on Accelerating Data Parallel Training</a> (Li et al., VLDB 2020): buckets, overlap and skipped syncs.</li>
+      <li><a href="https://arxiv.org/abs/1812.06162">An Empirical Model of Large-Batch Training</a> (McCandlish et al., 2018): the critical batch size.</li>
+      <li><a href="https://arxiv.org/abs/1706.02677">Accurate, Large Minibatch SGD</a> (Goyal et al., 2017): the linear scaling rule and warmup.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-system-design-interview-59-the">AI Interview Prep, LLM System Design Interview #59</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

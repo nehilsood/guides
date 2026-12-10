@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Window That Held Everything</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 59 · extra · Day 41 · about 10 minutes</div>
+    <h1>The window that held everything</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-47">AI Agent Engineering Interview #47 · The 1M-Token Context Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A model with a one-million-token window powers your agent, and its harness drops nothing: the whole conversation, all tool outputs, all saved memories and all uploaded files. No session comes close to filling it, yet answers get worse as a session goes on. Your product manager argues that since it all fits, context can't be the cause. What do you tell them, and what do you remove first?”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>This builds on <a href="0007-the-step-it-did-twice.html">guide 7</a>: <b>context rot</b> is a model getting worse at using its context as the context grows, and a <b>distractor</b> is material that looks like the answer but isn't. A <b>token</b> is the unit models read and bill by: a word or a piece of one.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Move to a two-million-token model so we never get close.”</p>
+      <p><strong>Trap B:</strong> “Once a session is long, have the model summarise all of it.”</p>
+      <p>Trap A adds room, and room was never short (guide 7). Trap B squeezes everything equally, the user's one hard rule as much as a stale log, and rewriting history breaks the prompt cache (<a href="0006-the-summary-that-cost-more.html">guide 6</a>).</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd cut by what's stale and can be fetched again. Old tool outputs go first, swapped for stubs pointing at stored copies; then superseded copies of files; then attachments and memories, loaded only when a step asks; summarising old history comes last, with the user's rules copied word for word. I'd trim in batches and keep the start of the prompt fixed, so caching still works.</p>
+      <p>For the PM, I'd rerun the same questions with the full session and with only what each needs, and plot accuracy against length. Published tests predict the gap: on Oolong, GPT-5 scored about 86% at 8,000 tokens and 46% at 128,000, and RULER found half of 17 models failing at 32,000 tokens, a length they all claimed to handle.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A session pianist has a music stand wide enough for everything, so she keeps every version of the part on it: the first draft, three rewrites with bars cut and added, Monday's notes. It all fits. On take 12 the conductor says “from the second ending”, and she plays the second ending from a draft that was cut on Tuesday.</p>
+    <p>Her colleague keeps one page on the stand, the current part with the standing notes, and the old drafts in a folder under the chair.</p>
+    <p>The stand's width is the model's advertised window. What the pianist can read well is the <b>effective context length</b>: how much input a model uses well, which tests keep finding is much shorter than what it accepts. Every old draft is a distractor competing with the one bar that matters.</p>
+    <div class="flows" aria-label="Keeping everything compared with keeping what matters now">
+      <div class="flow">
+        <div class="flow-label">Keep everything</div>
+        <div class="strip"><span class="box">400,000 tokens, mostly stale</span><span class="arrow">→</span><span class="box">The live instruction is one line among many</span><span class="arrow">→</span><span class="box">Worse answers, full price</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Keep what matters now</div>
+        <div class="strip"><span class="box">Stable start + task + rules + recent steps</span><span class="arrow">→</span><span class="box">Stubs and paths for the rest</span><span class="arrow">→</span><span class="box">Fetch on demand</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> Two old pieces of context: a test log from step 3 whose bug was fixed at step 5, and the user's step-1 message, “never touch the payments module”. Both are old. Which can go? The log is stale and stored on disk; the rule is old but still in force, and nothing else records it. Age isn't the test; still true, and recoverable, are (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: cut in order, keep the start</h2>
+    <ol>
+      <li><b>Old tool outputs go first.</b> Replace them with stubs (call, key facts, path to the stored copy), as <a href="0058-the-placeholder-that-said-nothing.html">guide 58</a> builds. Anthropic calls tool result clearing “one of the safest lightest touch forms of compaction”.</li>
+      <li><b>Then superseded copies.</b> Keep only the latest read of a file the agent has since edited. Keep a one-line note of each failed approach, though: Manus found that leaving wrong turns visible reduces the chance the model repeats them.</li>
+      <li><b>Then attachments and memories, just in time.</b> List their names and paths, and load one when a step needs it. Anthropic describes Claude Code doing this: its instruction file goes in up front, while “glob and grep” fetch files when needed.</li>
+      <li><b>Summarise old history last</b>, copying the user's rules and decisions word for word rather than paraphrasing them (our design).</li>
+      <li><b>Never cut the start, and cut in batches.</b> Prompt caching covers the prompt in order, tools, then system prompt, then messages, and a change at one level invalidates that level and all after it (<a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic docs</a>). So the tools and system prompt stay fixed, and old messages are trimmed in large batches, each worth one cache rewrite.</li>
+      <li><b>Then show the PM the curve.</b> Rerun the same questions with the session's full context and with only the parts they need, and plot accuracy against length. That's Chroma's method on LongMemEval, below.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> <a href="https://arxiv.org/abs/2511.02817">Oolong</a> (Bertsch et al., 2025) asks models to classify and count over many examples in their context. On its synthetic split (Table 3, current version), GPT-5 scores 85.6% at 8K tokens, 76.1% at 32K and 46.4% at 128K; Claude Sonnet 4 falls from 74.4% to 48.0%. <a href="https://research.trychroma.com/context-rot">Chroma's Context Rot report</a> (Jul 2025) used LongMemEval, a benchmark of questions about a long chat history, and gave models each question two ways: a focused prompt of about 300 tokens, or the full one of about 113,000. Across all models they saw “significantly higher performance on focused prompts”. <a href="https://arxiv.org/abs/2404.06654">RULER</a> (Hsieh et al., 2024) builds synthetic tasks at any chosen length: finding planted facts, following chains across the text (multi-hop tracing) and counting (aggregation). On 13 tasks, question answering among them, it tested 17 models that all claimed 32K tokens or more; only half held up at 32K.</p>
+    <p><b>An illustration of the bill</b>, using the prices Manus quoted in July 2025 for Claude Sonnet ($3 per million input tokens, $0.30 cached). A call carrying 400,000 tokens costs $1.20, or $0.12 cached; trimmed to 60,000, $0.18 or $0.018. Over 100 cached calls: $12 against $1.80.</p>
+    <p><b>Where the premise outruns the evidence.</b> These are benchmark tasks, not your agent's sessions. They show that length alone can hurt; how much it hurts here, and where to set the trimming threshold, your own curve decides.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">So is a big window useless?</p><p>No. It's room to bring in a large file or many results when a step truly needs them. It just isn't a reason to keep everything: on Oolong's synthetic tasks, GPT-5 scored about 86% at 8,000 tokens and 46% at 128,000, well short of its window.</p></div>
+      <div class="fu" id="fu-2"><p class="q">How do you choose when the harness starts trimming?</p><p>Measure accuracy on your own tasks at growing context lengths, as Oolong and RULER do, and set a token threshold below where it drops. Trim in batches large enough to be worth breaking the prompt cache once, not a little every turn.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What must never be cut?</p><p>The system prompt and tools, the task, the user's standing rules and decisions, and the last few steps. Also a one-line note of each failed approach: Manus reports that seeing its wrong turns makes the model less likely to repeat them.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>A PM says “it all fits in the one-million-token window, so context can't be the problem”. Answer in one sentence and one number.</summary><p>Accepting input isn't reading it well: on the Oolong benchmark GPT-5 fell from about 86% at 8,000 tokens to 46% at 128,000.</p></details>
+      <details class="cy" id="cy-2"><summary>In what order would you cut an agent's long context?</summary><p>Old tool outputs first, replaced by stubs pointing at stored copies; then superseded file versions; then attachments and memories, loaded on demand; summarising old history last, with the user's rules copied word for word.</p></details>
+      <details class="cy" id="cy-3"><summary>How do you trim a long agent context without wrecking the prompt cache?</summary><p>Never change the tools or system prompt, which come first in the cached prompt. Trim old messages in large batches, so each trim costs one cache rewrite, and otherwise only append.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2511.02817">Oolong: Evaluating Long Context Reasoning and Aggregation Capabilities</a> (Bertsch et al., 2025): Table 3, scores by context length.</li>
+      <li><a href="https://arxiv.org/abs/2404.06654">RULER: What's the Real Context Size of Your Long-Context Language Models?</a> (Hsieh et al., 2024): claimed against effective length.</li>
+      <li><a href="https://research.trychroma.com/context-rot">Context Rot</a> (Chroma, Jul 2025): the LongMemEval focused-against-full test.</li>
+      <li><a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents">Effective context engineering for AI agents</a> (Anthropic, Sep 2025): the attention budget and just-in-time context.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-47">AI Interview Prep, AI Agent Engineering Interview #47</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

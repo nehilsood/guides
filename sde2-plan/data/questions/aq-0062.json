@@ -1,0 +1,88 @@
+{
+ "lesson": "aq-0062",
+ "label": "AQ 0062",
+ "track": "ai",
+ "title": "The nodes that slowed every GPU",
+ "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html",
+ "plain": [],
+ "questions": [
+  {
+   "id": "fu-1",
+   "kind": "follow-up",
+   "q": "How would you confirm the network is the cause?",
+   "a": "Run NVIDIA's nccl-tests all-reduce across the 8 nodes and read its bus bandwidth: Microsoft measured 366 GB/s on 64 H100s with 8 cards per node, so a figure far below that means missing cards, a slower network or NCCL not using every card. Then profile one step.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-2",
+   "kind": "follow-up",
+   "q": "Why not just use gradient accumulation and move on?",
+   "a": "It does hide a slow network: syncing every k mini-batches divides all-reduce cost per token by k, and Li et al. (VLDB 2020) saw ResNet-50 on 256 GPUs run 38% faster syncing every 8 iterations. But it multiplies the global batch by k, which can pass the critical batch size and needs a retuned learning rate.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-3",
+   "kind": "follow-up",
+   "q": "What happens to the learning rate when the global batch grows eight times?",
+   "a": "Goyal et al. (2017) multiplied it by the same factor, with a warmup at the start, and trained ResNet-50 at a batch of 8,192 images with no loss of accuracy. Past the critical batch size, no learning rate buys the speed back.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-1",
+   "kind": "check",
+   "q": "In ring all-reduce, how much does each GPU send with 8 GPUs, and with 64?",
+   "a": "2(n−1)/n times the gradient size: 1.75 times with 8 GPUs and about 1.97 times with 64. Almost the same, so a slowdown at 64 GPUs over 8 nodes comes from slower links between nodes, not from more data.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-2",
+   "kind": "check",
+   "q": "When can a GPU's all-reduce hide behind its backward pass in data-parallel training?",
+   "a": "With 2-byte gradients and full overlap, when tokens per GPU per step are at least its sustained FLOP/s divided by the measured bus bandwidth in bytes per second, and twice that with 4-byte gradients. At 400 TFLOP/s and 50 GB/s that's 8,000 tokens, whatever the model's size.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-3",
+   "kind": "check",
+   "q": "Why can't you keep raising tokens per GPU until a slow network hides?",
+   "a": "The global batch is GPUs times tokens per GPU. Past the critical batch size, bigger batches stop cutting the number of steps, so the extra work is wasted, and the learning rate needs retuning on the way.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: compute time against all-reduce time",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0062-the-nodes-that-slowed-every-gpu.html#how-it-works"
+   }
+  }
+ ]
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Sampler That Only Beat Random</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 73 · extra · Day 68 · about 10 minutes</div>
+    <h1>The sampler that only beat random</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-63">AI Agent Engineering Interview #63 · The Meta-Overfitting Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Last week the agent replaced the selector your team wrote, the code that decides which archived versions produce the next generation, with one it wrote itself. Against picking at random, its version wins. Before it takes over from your team's selector, what evidence do you ask for?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>A <b>self-improving agent</b> edits its own harness, the code around the model (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>), in a loop like <a href="0070-the-optimizer-that-only-saw-the-scores.html">guide 70</a>'s. Systems such as the Darwin Gödel Machine keep every working version in an <b>archive</b>. Each round they pick some versions, the <b>parents</b>, and have them write improved copies of themselves, the <b>children</b>. The rule that picks is <b>parent selection</b>. Guides <a href="0071-the-harness-that-outlived-its-goal.html">71</a> and <a href="0072-the-harness-that-only-grew.html">72</a> covered what such loops produce.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The agent's rule won its comparison, and the agent knows its own search better than we do. Swap it in.”</p>
+      <p><strong>Trap B:</strong> “Never let an agent touch its own search code.”</p>
+      <p>A trusts one comparison against the weakest rival without asking whether the gap is real. B throws out a result worth testing.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Not on that evidence. The Hyperagents study ran a close version of this test, five runs per rule. The agent-rewritten selector reached a median of 0.491, random 0.428, the hand-designed rule 0.532. But the 95% intervals overlapped, 0.387 to 0.512 for the learned rule against 0.407 to 0.432 for random, and none of the differences was statistically significant. So even the win over random may be noise, and random was never the rival.</p>
+      <p>I'd ask for enough seeds that the learned and designed rules' intervals separate, compared on improvement per round rather than one final score; a check that the archive stays diverse, since weak versions can be stepping stones; and a run on a task the rule wasn't learned on. Until then, our selector stays.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>Each autumn a market gardener saves seed from some of her tomato plants for next year. Her rule, worked out over years: mostly from the best plants, but some from plants that haven't been used as parents much. Her nephew proposes his own rule, and it does better than taking seed from random plants.</p>
+    <p>Beating random is easy; any rule that favours good plants does. The test is her rule. And a rule that only ever keeps this year's best tomatoes loses the scruffy plant whose grandchildren would have resisted blight.</p>
+    <p>That scruffy plant is a <b>stepping stone</b>: weak itself, but on the path to something better. When a selection rule fits the run it was learned in and not the next one, call it <b>meta-overfitting</b>: overfitting (<a href="0018-the-split-that-leaked.html">guide 18</a>) one level up, in the improver instead of the thing improved.</p>
+    <div class="flows" aria-label="Where parent selection sits in the loop">
+      <div class="flow">
+        <div class="flow-label">One round of a self-improving loop</div>
+        <div class="strip"><span class="box">Archive of versions</span><span class="arrow">→</span><span class="box">Parent selection picks some</span><span class="arrow">→</span><span class="box">Each writes a child</span><span class="arrow">→</span><span class="box">Score it, add to archive</span><span class="back">↺</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> A rule that always picks the single best version sounds sensible. What does the archive look like after 80 rounds? One long chain, each version a child of the last best. If that chain hits a dead end, nothing else was explored. The Darwin Gödel Machine tested this rule.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: reading the evidence</h2>
+    <ol>
+      <li><b>Read the spread before the gap.</b> A seed fixes a run's randomness (<a href="0032-the-score-that-only-went-down.html">guide 32</a>). Evolutionary runs vary: the <a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a>'s (DGM; Zhang et al., 2025) three runs on Polyglot, coding exercises in several languages, averaged 40.7%, standard deviation 2.3 points (full set or 50-task subset, the paper doesn't say). Plot the best score by round for many seeds of each rule. The stronger rule should reach high scores sooner in most seeds, not in one lucky run. In the worked example below, five runs per rule separated no two rules significantly. <a href="https://arxiv.org/abs/2603.19461">Hyperagents</a>' authors (Zhang et al., 2026) note the learned rules were not consistent “across different runs”. They also define imp@k: the gain of the best agent produced within k rounds, chosen on validation tasks and scored on test tasks.</li>
+      <li><b>Compare with the rule it would replace.</b> The DGM picks parents roughly in proportion to their score and in inverse proportion to how many children they already have. Hyperagents (Section E.5) started an agent from random selection and let it rewrite the rule. It reinvented known methods, variants of UCB (pick by score plus a bonus for little-tried options), yet did not beat the designed rule.</li>
+      <li><b>Watch diversity, not only the top score.</b> The DGM authors report that “many paths to innovation traverse lower-performing nodes”. Their greedy rule, always branching from the best version, solved 39.7% of SWE-bench tasks (real GitHub bugs, guide 1) against the full DGM's 50.0%. <a href="https://arxiv.org/abs/2507.19457">GEPA</a> (Agrawal et al., ICLR 2026), a prompt optimizer, found the same when tuning prompts for Qwen3 8B: choosing among candidates that each win on some task raised its aggregate score over four benchmarks by 12.44 points, against 6.05 for always taking the best. Track how many distinct lineages get children each round, and the share of children from the current top few versions.</li>
+      <li><b>Test on a new task.</b> A rule learned in one run may suit that run's tasks only. The only test we found scored each rule on held-out tasks from the two domains it ran in. Run the new selector on a task it never saw, against the designed one (our reasoning).</li>
+      <li><b>Keep the scoring out of reach.</b> Hyperagents kept parent selection and evaluation fixed in its main runs, citing stability and safety. Keep the code that scores its selector out of its write access (our rule).</li>
+    </ol>
+    <p><b>Worked example, with the study's numbers.</b> Hyperagents, Section E.5: the best agent's test score, averaged over paper review and robot reward design, on a 0-to-1 scale, as the median of five runs per rule (starting agent 0.030):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Parent selection</th><th>Test score</th><th>95% interval</th></tr></thead>
+        <tbody>
+          <tr><td>Random throughout</td><td class="num">0.428</td><td class="num">0.407–0.432</td></tr>
+          <tr><td>Agent rewrites it, starting from random</td><td class="num">0.491</td><td class="num">0.387–0.512</td></tr>
+          <tr><td>Hand-designed (score and children)</td><td class="num">0.532</td><td class="num">0.384–0.586</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The intervals overlap, and the authors say none of the differences is statistically significant. Their reading: the learned rules showed “added complexity and sensitivity”.</p>
+    <p><b>Where the premise outruns the evidence.</b> The only test we found is one preliminary study with five runs per rule. It doesn't show learned selectors always lose; it shows “beats random” is not enough to ship.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">The learned rule's median beat random's by about 0.06. Why isn't that a win?</p><p>Five runs per rule is few, and the 95% intervals overlap: 0.387 to 0.512 for the learned rule, 0.407 to 0.432 for random. The Hyperagents authors found none of the differences statistically significant.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What metric would you use to compare two selectors?</p><p>The best score reached by each round, over many seeds, with its spread. Or Hyperagents' imp@k: the gain of the best agent produced within k rounds, chosen on validation tasks, scored on test tasks.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How do you detect diversity collapse?</p><p>Count how many distinct lineages get children each round, and the share of children from the current top few versions. In the Darwin Gödel Machine, always branching from the best version solved 39.7% of SWE-bench tasks against 50.0% for its selector that keeps weaker versions in play.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>In the Hyperagents study, how did an agent-rewritten parent selection compare with random and with the hand-designed rule?</summary><p>It beat random, 0.491 against 0.428, and trailed the hand-designed rule's 0.532, over five runs each; none of the differences was statistically significant.</p></details>
+      <details class="cy" id="cy-2"><summary>What is a stepping stone in an evolutionary search?</summary><p>A weaker version that later leads to a much better one. The Darwin Gödel Machine authors report that many paths to its best agents passed through lower-scoring versions, which a greedy selector would not have picked.</p></details>
+      <details class="cy" id="cy-3"><summary>Does the Hyperagents result show that agent-written selectors lose to hand-designed ones?</summary><p>No. With five runs per rule, overlapping intervals and no statistically significant differences, it shows that beating random is not enough evidence to ship, not that learned rules lose.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2603.19461">Hyperagents</a> (Zhang et al., 2026): Section E.5, modifying parent selection, and Section A.2, the designed rule.</li>
+      <li><a href="https://arxiv.org/abs/2505.22954">Darwin Gödel Machine</a> (Zhang et al., 2025): Figure 3's archive; Appendix A's greedy ablation (<a href="0060-the-scaffolding-that-outlived-its-model.html">guide 60</a>).</li>
+      <li><a href="https://arxiv.org/abs/2507.19457">GEPA</a> (Agrawal et al., ICLR 2026): Section 3.1, choosing which candidate to improve next and Table 3.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-63">AI Interview Prep, AI Agent Engineering Interview #63</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

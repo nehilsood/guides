@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Guess That Always Paid</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 100 · extra · Day 124 · about 10 minutes</div>
+    <h1>The guess that always paid</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-5e2">LLM Inference Interview Questions #15 · The Abstention Collapse Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You're training a model to call tools with reinforcement learning. The reward gives credit in layers: some for a matching tool name, more for matching parameter names, more for matching values. Before the policy learns to make correct calls, what will it learn to exploit?”
+      <small>Staff AI Engineer interview, OpenAI</small>
+    </div>
+    <p>This builds on Day 120, “Agents 1: tool calling and the agent loop”. In reinforcement learning (RL), the model in training, the <b>policy</b>, tries many answers and is nudged towards the ones that earn more <b>reward</b> (<a href="0028-the-reward-that-only-paid-for-passing.html">guide 28</a>). Here a program scores each attempt against the expected tool call, a <b>checkable reward</b> (<a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Nothing. Partial credit is a denser signal, so it just learns faster.”</p>
+      <p><strong>Trap B:</strong> “Make it all or nothing: 1 for an exact call, else 0.”</p>
+      <p>Both look only at how calls are scored. The weak spot is what declining earns, and all-or-nothing still pays it nothing.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It learns that some call always beats no call. A guessed call earns credit for any overlap, a likely tool name, the usual parameter names, while ‘I don't know’, a question to the user or an answer without tools earns zero. So it learns to always call, and its ability to decline fades. OpenAI made the same point about hallucination: graded only on accuracy, guessing beats saying ‘I don't know’.</p>
+      <p>The fix is to make declining pay when it's right. I'd put turns whose right answer is no call, or a clarifying question, into training and score them. I'd make a wrong call cost more than declining, so guessing pays only when the model is fairly sure. And where I can, I'd grade the outcome, the state the call left behind, not how much its text overlaps.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A bird survey pays its volunteers by the record: a point for the right family, a point for the right genus, a point for the right species. A record marked “not sure” earns nothing. Within weeks no volunteer ever writes “not sure”. A brown warbler glimpsed in a hedge goes down as the commonest warbler, right family, right genus, maybe wrong species, two points banked. The survey fills with records nobody can trust.</p>
+    <p>In tool training the points are <b>partial credit</b>, and “not sure” is <b>abstaining</b>: making no call, asking the user, or answering without a tool. <b>Abstention collapse</b> is the policy learning never to abstain, because abstaining never pays (<a href="0099-the-tool-that-was-nearly-right.html">guide 99</a>'s silent substitution, trained in).</p>
+    <div class="think"><b>Think about it.</b> A volunteer 30% sure of the species earns 2 points for family and genus, plus a third 30% of the time: 2.3 on average. “Not sure” earns 0. With no idea of the species, what does a guess earn? Still two points.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: where the reward points, and how to turn it</h2>
+    <ol>
+      <li><b>This reward is real, and it helps.</b> <a href="https://arxiv.org/abs/2504.13958">ToolRL</a> (Qian et al., 2025) scores tool name, parameter name and parameter value matches, sums them and rescales to −3 to 3. Coarser versions learned less: “In general, finer-grained reward decomposition leads to better training outcomes and higher final task performance.” On BFCL, the Berkeley Function Calling Leaderboard's tool-call tests (<a href="0099-the-tool-that-was-nearly-right.html">guide 99</a>), Qwen2.5-1.5B scored 46.20% overall with the layered reward and 36.72% with all-or-nothing.</li>
+      <li><b>Where it points.</b> My reading of ToolRL's formula, for an expected call with two parameters: a guess with the right name and parameter names but wrong values scores 0; a reply with no call scores −3, the minimum. Where the model can't know the call, guessing wins.</li>
+      <li><b>Why that's hallucination's incentive.</b> OpenAI's <a href="https://openai.com/index/why-language-models-hallucinate/">Why language models hallucinate</a> (Sep 2025): when models are graded only on accuracy, “they are encouraged to guess rather than say ‘I don't know.’” Its example uses SimpleQA, OpenAI's set of short factual questions: gpt-5-thinking-mini abstained on 52% of questions, was right on 22% and wrong on 26%; OpenAI o4-mini abstained on 1%, was right on 24% and wrong on 75%. Slightly higher accuracy, nearly three times the errors.</li>
+      <li><b>Make declining pay.</b> OpenAI's fix: “Penalize confident errors more than you penalize uncertainty, and give partial credit for appropriate expressions of uncertainty.” The paper (<a href="https://arxiv.org/abs/2509.04664">Kalai et al., 2025</a>) gives a rule: answer only if more than t confident, with a wrong answer costing t/(1−t) points, a right one 1 and “I don't know” 0. For tools: include turns where no call is right, score declining there, and charge wrong calls.</li>
+      <li><b>Grade outcomes where you can.</b> <a href="https://arxiv.org/abs/2406.12045">tau-bench</a> (Yao et al., 2024), a test of customer-service agents using tools (<a href="0013-the-workflow-that-kept-its-promises.html">guide 13</a>), “compares the database state at the end of a conversation with the annotated goal state”. Overlap scores the call's text; the end state shows whether the right thing happened.</li>
+    </ol>
+    <p><b>Worked example, an illustration with my own numbers</b>, on a 0-to-1 scale. The model is 30% sure of the exact call. Layered credit pays 0.5 for name and parameter names, which it will match, plus 0.5 for exact values.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Reward</th><th>Guess (expected)</th><th>Decline</th><th>Learns to</th></tr></thead>
+        <tbody>
+          <tr><td>Layered partial credit</td><td>0.5 + 0.5 × 0.3 = 0.65</td><td>0</td><td>guess</td></tr>
+          <tr><td>Exact match, 1 or 0</td><td>0.3</td><td>0</td><td>guess</td></tr>
+          <tr><td>Exact match, wrong call costs 1 (t = 0.5)</td><td>0.3 − 0.7 = −0.4</td><td>0</td><td>decline</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>All-or-nothing didn't fix it; the penalty did. At 60% sure, a guess under the same rule earns 0.6 − 0.4 = 0.2, so the model still calls.</p>
+    <p><b>Where the premise outruns the evidence.</b> I found no published measurement of abstention collapse in tool-use RL; the mechanism is OpenAI's argument applied to tools. ToolRL's own results cut the other way: its training mix included ToolACE, where the model “learns when to invoke tools versus respond directly”, and its finest reward did best on BFCL's irrelevance test, turns where no tool should be called (Qwen2.5-1.5B handled 56.44% of them, against 12.24% with all-or-nothing). The danger is a reward with nothing for declining, not partial credit.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How would you spot it during training?</p><p>Keep a held-out set that includes turns where the right answer is no call, and track two numbers: the share of turns with a tool call, and the share of no-call turns handled correctly, like BFCL's irrelevance test. Reward rising while the call rate creeps towards 100% is the sign.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Won't a penalty make it refuse everything?</p><p>It can if set too high. In Kalai et al.'s rule a wrong answer costs t/(1−t), so guessing pays only above t confidence: t = 0.5 means a penalty of 1, t = 0.9 a penalty of 9. Pick t from what a wrong call costs your users, and track unneeded declines as well as wrong calls.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Why keep partial credit at all?</p><p>It gives a learning signal before calls are exactly right. In ToolRL's tests, Qwen2.5-1.5B reached 46.20% overall on BFCL with its layered reward and 36.72% with all-or-nothing. Keep the layers for shaping calls, and pair them with scored no-call turns and a penalty for wrong calls.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Credit for tool name, parameter names and values; declining earns 0. Why does a guess beat declining even when the model has no idea of the values?</summary><p>The guess still collects credit for a likely tool name and the usual parameter names, so its expected reward is above zero, while declining is fixed at zero. Nothing ever pays for admitting doubt.</p></details>
+      <details class="cy" id="cy-2"><summary>Does switching to an exact-match reward, 1 or 0, stop the model from guessing?</summary><p>No. A guess that is right with probability p still earns p on average, and declining earns 0, so guessing wins at any confidence. You need a cost for wrong calls, or credit for declining when no call is right.</p></details>
+      <details class="cy" id="cy-3"><summary>Kalai et al.'s rule charges t/(1−t) for a wrong answer. At t = 0.9, what's the penalty, and when should the model answer?</summary><p>0.9 / 0.1 = 9 points. A right answer earns 1 and “I don't know” earns 0, so answering pays on average only when the model is more than 90% sure.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2504.13958">ToolRL: Reward is All Tool Learning Needs</a> (Qian et al., 2025): the layered reward, and Section 5.3 on granularity.</li>
+      <li><a href="https://openai.com/index/why-language-models-hallucinate/">Why language models hallucinate</a> (OpenAI, Sep 2025), with the paper by <a href="https://arxiv.org/abs/2509.04664">Kalai et al.</a> on confidence targets.</li>
+      <li><a href="https://arxiv.org/abs/2406.12045">tau-bench</a> (Yao et al., 2024): grading agents by the final database state.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-5e2">AI Interview Prep, LLM Inference Interview Questions #15</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

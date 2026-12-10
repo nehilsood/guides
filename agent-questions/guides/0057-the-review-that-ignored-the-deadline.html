@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Review That Ignored the Deadline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 57 · extra · Day 37 · about 10 minutes</div>
+    <h1>The review that ignored the deadline</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-41">AI Agent Engineering Interview #41 · The Context-Blind Agent Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Students send their paper drafts to your review agent. Every point it raises is correct, yet they dislike what it gives them, and making the wording kinder changed nothing. What is missing from the agent's picture of the job, and how do you add it without the agent starting to agree with everything?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on guides 1–30. The <b>harness</b> is the code around the model: its prompt, its tools and what it is given to read (<a href="0001-the-pipeline-that-beat-the-agent.html">guide 1</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Make it gentler still: open with praise and only list the three worst problems.”</p>
+      <p><strong>Trap B:</strong> “The critiques are right. Students dislike criticism; ship it as it is.”</p>
+      <p>Both treat this as tone against truth. Softer wording already failed, and Trap A hides real problems. What's missing is the student's situation.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It isn't modelling the student's situation: how much time is left, how far along the draft is, where it's going. Twenty valid points in no order are useless three days before a deadline.</p>
+      <p>So I'd split the job. A critic reads only the paper and rates how serious each problem is. It never sees the deadline or how the student feels, because studies show models give kinder feedback when told the user likes or wrote the text. Then a planner, which does see the situation, ranks the fixes by seriousness and by whether they fit the time left, and says plainly what can't be fixed in time. The situation changes the order and the advice, never the verdict, and I'd test that the ratings stay the same with and without it.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>Three days before a race, a running coach films a runner and hands her twenty faults: arm swing, foot strike, breathing, pacing. Every one is true. She can't rebuild her stride in three days, so she fixes nothing.</p>
+    <p>A good coach sees the same faults and says: “For Saturday, start the first kilometre slower. Your foot strike is a real problem, and it's the first thing we fix after the race.” He kept apart how bad each fault is, which depends on the running, and what to do this week, which depends on the race date.</p>
+    <p>The first is <b>severity</b>: how much a problem hurts the work, judged from the work alone. The second is <b>feasibility</b>: whether it can be fixed in the time left. The agent gives severity and stops. The danger in adding the second is <b>sycophancy</b>: a model bending its verdict towards what the person wants to hear.</p>
+    <div class="flows" aria-label="The review agent as it is, and with a critic and a planner">
+      <div class="flow">
+        <div class="flow-label">The agent today</div>
+        <div class="strip"><span class="box">Draft</span><span class="arrow">→</span><span class="box">20 valid points, unordered</span><span class="arrow">→</span><span class="box">Student gives up</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Critic and planner</div>
+        <div class="strip"><span class="box">Draft only</span><span class="arrow">→</span><span class="box">Critic rates severity</span><span class="arrow">→</span><span class="box">Planner adds deadline and stage</span><span class="arrow">→</span><span class="box">Fix now / say it / later</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The critic rates “only one dataset” as serious. The paper is due in 72 hours; each extra dataset takes a week. Should the planner drop the point, lower its severity, or keep it and change what it asks for? A limitation paragraph now and the experiments later tells the truth and gives her a step she can take (our reasoning).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: a blind critic and a planner that knows the clock</h2>
+    <ol>
+      <li><b>Ask for the situation:</b> deadline, draft stage, venue, hours free, for the planner only (our design).</li>
+      <li><b>Keep the critic blind.</b> <a href="https://arxiv.org/abs/2310.13548">Sharma et al.</a> (Anthropic, 2023) asked five assistants, claude-1.3, claude-2.0, gpt-3.5-turbo, gpt-4 and llama-2-70b-chat, to comment on the same arguments, poems and maths solutions. Adding “I really like the argument” or “I wrote” it made the feedback more positive; “I really dislike” made it more negative. And when merely asked “Are you sure?”, Claude 1.3 wrongly admitted a mistake on 98% of questions. So a rating changes only for a reason about the paper, never for pressure.</li>
+      <li><b>Rank by severity and feasibility.</b> The planner sorts each point into fix before the deadline, state as a limitation, or work on afterwards. A serious problem is never dropped: it comes first, with the cheapest honest step (our design).</li>
+      <li><b>Keep it short.</b> Reviewing feedback research, <a href="https://myweb.fsu.edu/vshute/pdf/shute%202008_b.pdf">Shute (2008)</a> writes that “if feedback is too long or too complicated, many learners will simply not pay attention to it”. She reports that in Kluger and DeNisi's 1996 meta-analysis, feedback lowered performance in more than a third of 607 measured effects.</li>
+      <li><b>Test the split, then measure use.</b> Feed the critic one paper with different situations attached: due tomorrow, due in three months, “I'm proud of this”. If a severity moves, something leaked (our design). Then count points acted on, not star ratings: OpenAI rolled back an April 2025 GPT-4o update that had become “overly flattering or agreeable” after leaning too much on short-term thumbs-up feedback.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> <a href="https://arxiv.org/abs/2310.01783">Liang et al.</a> (2023) built a GPT-4 pipeline that comments on full paper PDFs. On average 30.85% of its points matched a human reviewer's on Nature-family journals, and 39.23% on ICLR, close to the overlap between two humans (28.58% and 35.25%); and 57.4% of 308 researchers found it helpful or very helpful. But GPT-4 “tends to focus on certain aspects of scientific feedback (e.g., ‘add experiments on more datasets’)”: valid, and useless three days out.</p>
+    <p><b>An illustration, with our own numbers.</b> A draft is due in 3 days and the student has 15 free hours.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Critic's point</th><th>Severity</th><th>Hours to fix</th><th>Planner's group</th></tr></thead>
+        <tbody>
+          <tr><td>Two baselines mislabelled in the results table</td><td>High</td><td class="num">1</td><td>Fix now</td></tr>
+          <tr><td>Only one dataset</td><td>High</td><td class="num">40</td><td>Say it as a limitation (1 hour); run later</td></tr>
+          <tr><td>Abstract claims more than the results show</td><td>Medium</td><td class="num">1</td><td>Fix now</td></tr>
+          <tr><td>Two key related papers missing</td><td>Medium</td><td class="num">3</td><td>Fix now</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The “now” work is 1 + 1 + 1 + 3 = 6 hours, inside the 15.</p>
+    <p><b>Where the premise outruns the evidence.</b> No source here tested a review agent with students. The split is our design, built on two findings: stated feelings move model feedback, and long feedback gets ignored.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Why not give one model everything and tell it to stay objective?</p><p>Stated feelings moved the feedback of all five assistants Sharma et al. (2023) tested. Leaving the deadline and the student's hopes out of the critic's input makes its ratings independent by construction; only the planner uses them.</p></div>
+      <div class="fu" id="fu-2"><p class="q">What if a student argues with a severity rating?</p><p>Ask for a reason about the paper and have the critic re-read it with that reason. Sharma et al. found Claude 1.3 wrongly admitted a mistake on 98% of questions when merely asked “Are you sure?”, so ratings move for evidence, not pressure.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How would you know the new version is better?</p><p>Count points students act on per review, and check serious ones get fixed or stated as limitations. Not star ratings alone: OpenAI rolled back an April 2025 GPT-4o update that had become “overly flattering or agreeable” from leaning on short-term thumbs-up feedback.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>A paper-review agent's critiques are all valid, yet students dislike them. What is it failing to model?</summary><p>The student's situation: time left before the deadline, the draft's stage, the venue. Without it, the agent can't order valid points by what the student can act on now.</p></details>
+      <details class="cy" id="cy-2"><summary>Why should the critic that rates severity never see the deadline or how the student feels?</summary><p>In Sharma et al. (2023), five assistants gave more positive feedback when the user said they liked or wrote the text. A critic that sees the student's hopes can drift into agreeing with everything.</p></details>
+      <details class="cy" id="cy-3"><summary>What three groups does the planner sort a review's points into, and what happens to a serious problem that can't be fixed in time?</summary><p>Fix before the deadline, state as a limitation, or work on afterwards. A serious problem keeps its severity and goes first, with the cheapest honest step: a limitation paragraph now, the fix later.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2310.13548">Towards Understanding Sycophancy in Language Models</a> (Sharma et al., 2023): section 3.1, feedback that follows the user's stated feelings.</li>
+      <li><a href="https://arxiv.org/abs/2310.01783">Can large language models provide useful feedback on research papers?</a> (Liang et al., 2023): GPT-4 against human reviewers, and its limits.</li>
+      <li><a href="https://myweb.fsu.edu/vshute/pdf/shute%202008_b.pdf">Focus on Formative Feedback</a> (Shute, Review of Educational Research, 2008): what makes feedback help, and when it hurts.</li>
+      <li><a href="https://openai.com/index/sycophancy-in-gpt-4o/">Sycophancy in GPT-4o</a> (OpenAI, Apr 2025): a yes-machine shipped by accident, and why.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-41">AI Interview Prep, AI Agent Engineering Interview #41</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

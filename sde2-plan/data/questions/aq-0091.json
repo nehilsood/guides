@@ -1,0 +1,82 @@
+{
+ "lesson": "aq-0091",
+ "label": "AQ 0091",
+ "track": "ai",
+ "title": "The deleted node that kept the roads open",
+ "url": "https://nehilsood.github.io/guides/agent-questions/guides/0091-the-deleted-node-that-kept-the-roads-open.html",
+ "plain": [],
+ "questions": [
+  {
+   "id": "fu-1",
+   "kind": "follow-up",
+   "q": "What would you put on the dashboard?",
+   "a": "The tombstone ratio per index or segment, with consolidation triggered at a threshold (Qdrant's example is 20%); recall@k on a fixed set of test queries against brute-force search; and p99 search latency. Xiao et al. also count unreachable points, nodes with no incoming links, which rose to 3 to 4% under repeated delete-and-reinsert on SIFT.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": null
+  },
+  {
+   "id": "fu-2",
+   "kind": "follow-up",
+   "q": "The delete is a user's legal request to erase their data. Is a tombstone enough?",
+   "a": "It stops the vector being returned, but the vector itself is still in memory and on disk until consolidation or a segment rebuild removes it (Weaviate, Qdrant and FreshDiskANN all delete for good only at cleanup). So set a deadline for cleanup that meets the legal one (our reasoning).",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: three ways to delete, and what each costs",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0091-the-deleted-node-that-kept-the-roads-open.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-3",
+   "kind": "follow-up",
+   "q": "Why not rebuild the whole index every night instead?",
+   "a": "Fine for a small index. For a large one, building is slow: the Faiss authors say that beyond 10M vectors a graph's construction time “typically becomes the limiting factor”. Batch repair around tombstones touches only their neighbourhoods, which is why FreshDiskANN and Qdrant work per batch or per segment.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: three ways to delete, and what each costs",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0091-the-deleted-node-that-kept-the-roads-open.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-1",
+   "kind": "check",
+   "q": "What is a tombstone in an HNSW index, and why keep the node in the graph?",
+   "a": "A marker saying the vector is deleted. The node keeps its links, so searches can still route through it, but it is filtered out of results. Keeping it preserves the paths it was on, which matters most for well-connected hub nodes.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": null
+  },
+  {
+   "id": "cy-2",
+   "kind": "check",
+   "q": "What happened to recall when FreshDiskANN's authors deleted and reinserted 5% of SIFT1M repeatedly in a standard HNSW index?",
+   "a": "It fell with every cycle, because removing nodes' edges left the graph sparser and harder to navigate, even when the deleted node's neighbours were linked to each other.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: three ways to delete, and what each costs",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0091-the-deleted-node-that-kept-the-roads-open.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-3",
+   "kind": "check",
+   "q": "What is an unreachable point, and how did Xiao et al. find them arising?",
+   "a": "A node with no incoming links in any layer, so searches never visit it. They arose when hnswlib-style updates reused deleted slots: after about 3,000 rounds of deleting and reinserting 5% of SIFT, 3 to 4% of points were unreachable.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: three ways to delete, and what each costs",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0091-the-deleted-node-that-kept-the-roads-open.html#how-it-works"
+   }
+  }
+ ]
+}

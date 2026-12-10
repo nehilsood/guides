@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wrong Answer That Never Hedged</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 103 · extra · Day 127 · about 15 minutes</div>
+    <h1>The wrong answer that never hedged</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-808">LLM Inference Interview Questions #22 · The Self-Doubt Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “To cut hallucinations, a teammate made the agent look things up online any time its chain of thought hedges. Offline tests liked the change, yet the most damaging wrong answers in live traffic still go out untouched. Why does it miss them, and what signal would you trust instead?”
+      <small>Senior AI Engineer interview, Anthropic</small>
+    </div>
+    <p>This builds on Day 122, “Agents 2: failure modes, spend caps, tracing, multi-agent”, and on Day 71's sampling: at a temperature above zero, asking the same question twice can give different answers. A <b>hallucination</b> is a fluent answer that is false. <b>Hedge words</b> are words of doubt such as “perhaps” or “wait”. This guide teaches how to tell when a model is likely to be hallucinating.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Have the model rate its confidence from 1 to 10, and search below 7.”</p>
+      <p><strong>Trap B:</strong> “Search on every query, to be safe.”</p>
+      <p>Trap A swaps one self-report for another, and models overrate themselves. Trap B pays for a search on every turn instead of finding the turns that need one. Both skip the question of what signal actually tracks being wrong.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“I'd route on disagreement, not on words. Ask the model the same question several times, group the answers by meaning, and measure how spread out they are: that's semantic entropy. Ten samples giving three different answers suggest it's guessing, even if each one is stated flatly.</p>
+      <p>The evidence says the words are a poor gauge. GPT-4's calibration error went from 0.007 to 0.074 after post-training. When models state their confidence, it mostly sits between 80 and 100%. And Anthropic found reasoning models mentioned a hint they'd used only 25 to 39% of the time, so the trace can leave out what drove the answer. A trigger that reads words can't see a wrong answer stated fluently. Semantic entropy has its own blind spot, an error repeated the same way in every sample, so claims where a mistake is costly still get checked against a source.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>In court, a barrister cross-examines a witness about one evening, asking the same thing several ways: when did you get home, what was on television, when did you eat? A witness who remembers tells one story, worded differently each time. A witness filling a gap with guesses tells a different story each time, and says every version firmly: “It was nine o'clock.”</p>
+    <p>Listening for “I think” or “maybe” would never catch that second witness, because they don't say either. What gives them away is that the story moves when the question is asked again.</p>
+    <p>For a model: a <b>confident error</b> is a wrong answer with no doubt in the text. <b>Calibration</b> is whether a model's confidence matches how often it's right: of the answers it gives at 80% confidence, are 80% right? <b>Semantic entropy</b> is the barrister's test: ask the model several times and measure how much the meaning, not the wording, changes.</p>
+    <div class="think"><b>Think about it.</b> You ask a model the same question ten times. In case A all ten say “Canberra”. In case B four say “Sydney”, three “Melbourne” and three “Canberra”, each in a crisp, certain sentence with no hedge words. Which case should trigger a search? Case B. Now the harder question: could case A still be wrong?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: why words miss, and what to measure</h2>
+    <p><b>Why hedge words miss the most harmful errors.</b></p>
+    <ol>
+      <li><b>Models are overconfident, and training makes it worse.</b> In the <a href="https://arxiv.org/abs/2303.08774">GPT-4 Technical Report</a> (OpenAI, 2023), the pre-trained model was well calibrated on a subset of MMLU, a multiple-choice test, with an expected calibration error (the average gap between stated confidence and actual accuracy) of 0.007; after post-training it was 0.074, and “post-training hurts calibration significantly.”</li>
+      <li><b>Stated confidence is worse still.</b> <a href="https://arxiv.org/abs/2306.13063">Xiong et al.</a> (ICLR 2024): “LLMs tend to be highly overconfident when verbalizing their confidence”, with values that “predominantly fall within the 80% to 100% range”. That's why Trap A fails.</li>
+      <li><b>The trace isn't a readout.</b> Anthropic's <a href="https://www.anthropic.com/research/reasoning-models-dont-say-think">Reasoning models don't always say what they think</a> (April 2025) planted hints and checked whether models admitted using them: Claude 3.7 Sonnet mentioned the hint 25% of the time, DeepSeek R1 39%. If a trace can leave out what drove an answer, its hedge words are a weak gauge.</li>
+      <li><b>Why offline tests flattered it.</b> My reasoning, matching the post's: on a hard benchmark the model is often unsure and says so, so hedging and error go together. Live questions mostly look easy to it, so its errors there most likely come without hedging. Build the test set from sampled live traffic, labelled for errors.</li>
+    </ol>
+    <p><b>Semantic entropy, step by step.</b> From <a href="https://www.nature.com/articles/s41586-024-07421-0">Farquhar et al.</a> (Nature, 2024).</p>
+    <ol>
+      <li><b>Entropy measures spread.</b> If every sample lands in one group, entropy is 0. The more evenly samples spread across groups, the higher it is. The formula sums −p × log p over the groups, where p is each group's share.</li>
+      <li><b>Group by meaning.</b> “Paris”, “It's Paris” and “The capital is Paris” are three strings but one answer. Entropy over exact strings would call that uncertainty. So two answers go in the same group if each implies the other, called <b>bidirectional entailment</b>, judged by a model: the paper settled on GPT-3.5 with a short prompt.</li>
+      <li><b>Sample, group, score.</b> They used ten generations per question at temperature 1, grouped them, and computed the entropy of the groups. High entropy means the meaning is unstable.</li>
+      <li><b>What it catches.</b> The paper calls these errors <b>confabulations</b>: claims “both wrong and arbitrary”, meaning “the answer is sensitive to irrelevant details such as random seed”. Averaged over 30 combinations of datasets and models, semantic entropy scored an AUROC of 0.790, against 0.691 for entropy over exact wordings and 0.698 for asking the model whether its answer is true. AUROC is the chance that a wrong answer scores higher than a right one: 0.5 is a coin toss, 1 is perfect.</li>
+      <li><b>What it misses.</b> The bias errors of <a href="0065-the-reruns-that-agreed-on-the-wrong-number.html">guide 65</a>, errors where models are “consistently wrong as a result of being trained on erroneous data”. In the authors' words, it “does not help when LLM outputs are systematically bad.” Case A in the think box is exactly this blind spot.</li>
+      <li><b>What it costs.</b> <a href="https://arxiv.org/abs/2406.15927">Kossen et al.</a> (2024) put its extra compute at 5 to 10 times a single answer. Their <b>semantic entropy probes</b> are small classifiers that predict it from the model's hidden state on one answer, which needs access to the model's hidden states.</li>
+    </ol>
+    <p><b>Worked example, an illustration with my own samples</b>: ten answers per question, entropy in natural logs.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Question type</th><th>Hedge words?</th><th>10 samples, by meaning</th><th>Semantic entropy</th><th>Hedge trigger</th><th>Entropy trigger</th></tr></thead>
+        <tbody>
+          <tr><td>Hard puzzle</td><td>Yes</td><td>5 / 5</td><td>0.69</td><td>fires</td><td>fires</td></tr>
+          <tr><td>Obscure fact, answered firmly</td><td>No</td><td>4 / 3 / 3</td><td>1.09</td><td>silent</td><td>fires</td></tr>
+          <tr><td>Common misconception</td><td>No</td><td>10, all the same wrong answer</td><td>0</td><td>silent</td><td>silent</td></tr>
+          <tr><td>Easy fact, right</td><td>No</td><td>10, all right</td><td>0</td><td>silent</td><td>silent</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>For 4 / 3 / 3: −(0.4 × ln 0.4 + 2 × 0.3 × ln 0.3) ≈ 1.09; for 5 / 5, ln 2 ≈ 0.69. Row two is the live-traffic error the hedge trigger missed. Row three is why some claims, like prices, doses and legal facts, get checked against a source whatever the entropy says.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Isn't sampling ten answers per question too expensive?</p><p>It can be: Kossen et al. (2024) put semantic entropy's extra compute at 5 to 10 times. Run it only on claims that matter, or use their semantic entropy probes, small classifiers that predict it from the model's hidden state on a single answer, which needs access to the model's hidden states.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why not use the token probabilities directly?</p><p>They mix doubt about wording with doubt about meaning, so a model sure of “Paris” but unsure how to phrase it looks uncertain. In Farquhar et al.'s Nature study, entropy over exact wordings scored an AUROC of 0.691 at spotting wrong answers, against 0.790 for semantic entropy.</p></div>
+      <div class="fu" id="fu-3"><p class="q">What catches the errors semantic entropy can't?</p><p>A check against something outside the model: retrieval for named facts, a calculator or tool for numbers, a citation check for quotes. A misconception learned in training gives the same wrong answer every time, so only an outside source shows it.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why does a lookup triggered by hedge words like “perhaps” miss the most harmful errors?</summary><p>Those words appear when the model already doubts itself. The most harmful errors are stated fluently with no hedging; models tend to be overconfident (GPT-4's calibration got worse after post-training); and a reasoning trace can leave out what actually drove the answer.</p></details>
+      <details class="cy" id="cy-2"><summary>Ten samples split 4 / 3 / 3 by meaning, or ten identical: which has higher semantic entropy, and why group by meaning first?</summary><p>The 4 / 3 / 3 split, about 1.09 against 0. Grouping by meaning keeps “Paris” and “It's Paris” together, so harmless differences in wording don't count as uncertainty.</p></details>
+      <details class="cy" id="cy-3"><summary>Which errors can semantic entropy not catch, and what do you use for them?</summary><p>Consistent errors, such as a misconception learned in training, where every sample gives the same wrong answer, so the spread is zero. For those, check the claim against an outside source: retrieval, a tool, or a citation check.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="words-to-know"><span class="n">8</span>Words to know</h2>
+    <dl>
+      <dt>Calibration</dt><dd>Confidence that matches accuracy: answers given at 80% confidence are right 80% of the time.</dd>
+      <dt>Confabulation</dt><dd>A wrong answer that changes with chance details such as the random seed.</dd>
+      <dt>Semantic entropy</dt><dd>The spread of several sampled answers after grouping them by meaning.</dd>
+      <dt>AUROC</dt><dd>The chance a detector scores a wrong answer above a right one; 0.5 is chance, 1 is perfect.</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">9</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://www.nature.com/articles/s41586-024-07421-0">Detecting hallucinations in large language models using semantic entropy</a> (Farquhar et al., Nature, 2024).</li>
+      <li><a href="https://arxiv.org/abs/2406.15927">Semantic Entropy Probes</a> (Kossen et al., 2024): the same signal from one answer's hidden state.</li>
+      <li><a href="https://arxiv.org/abs/2306.13063">Can LLMs Express Their Uncertainty?</a> (Xiong et al., ICLR 2024): stated confidence and its overconfidence.</li>
+      <li><a href="https://www.anthropic.com/research/reasoning-models-dont-say-think">Reasoning models don't always say what they think</a> (Anthropic, 2025).</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-808">AI Interview Prep, LLM Inference Interview Questions #22</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

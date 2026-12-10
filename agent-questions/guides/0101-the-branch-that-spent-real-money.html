@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Branch That Spent Real Money</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 101 · extra · Day 125 · about 10 minutes</div>
+    <h1>The branch that spent real money</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-615">LLM Inference Interview Questions #25 · The Irreversible Action Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A tree-search agent built on LATS tops your HotpotQA results. The team now wants it buying supplies through a real checkout, which has a ‘submit payment’ button. What has to change so that its exploring can't charge a card?”
+      <small>Senior AI Engineer interview, Stripe</small>
+    </div>
+    <p>This builds on Day 122, “Agents 2: failure modes, spend caps, tracing, multi-agent”. A plain agent tries one path. A <b>tree search</b> agent explores several: it takes actions down one branch, scores where it got to, goes back to a promising earlier point and tries another. <b>HotpotQA</b> asks questions that need two or more Wikipedia lookups; its only actions are search and read.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Have a person approve every action the agent takes.”</p>
+      <p><strong>Trap B:</strong> “Tell the agent in its prompt to be careful with payments.”</p>
+      <p>Both leave the search able to reach the payment while it's still exploring. The problem is in how search works: it explores by doing, and it goes back by starting again and replaying.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Tree search explores by acting and then going back. LATS assumes it can return to an earlier state, which is free on HotpotQA, where search and lookup change nothing. A payment can't be taken back, and web tree search goes back by resetting the site and replaying the actions, so a branch that paid could pay again.</p>
+      <p>So I'd split the actions in code. Reversible ones, browsing, cart, shipping options, are free to explore, ideally in a sandbox. Irreversible ones are outside the search: it plans up to ‘ready to pay’ and stops. The payment then runs once, after a code check of items and amount against the order and the spend cap, a user confirmation, and with an idempotency key so a retry can't charge twice. The hard part moves to keeping the sandbox true to the live site.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A freight dispatcher plans tomorrow's deliveries on a wall map with magnets. Try a route, dislike it, pull the magnets back, try another. Trying costs nothing. But one magnet is different: it means “lorry leaves the gate”. Once a lorry is out, no magnet brings it back.</p>
+    <p>A dispatcher who handles that magnet like the others sends lorries out while still trying options. A good one plans everything on the map, then releases each lorry once, after checking its load sheet.</p>
+    <p>A <b>reversible action</b> can be undone, or at least started over (adding to a cart). An <b>irreversible action</b> can't (charging a card). The <b>commit point</b> is where the plan becomes real. A <b>sandbox</b> is a copy of a system where actions have no real effect.</p>
+    <div class="think"><b>Think about it.</b> From the cart page the search tries 20 branches, and 3 of them reach “submit payment”. If every action is real, how many payments has it made before choosing its best branch? Three. Now it goes back by replaying one of those branches from the start. How many now?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: explore where it's free, commit once</h2>
+    <ol>
+      <li><b>Tree search assumes undo.</b> <a href="https://arxiv.org/abs/2310.04406">LATS</a> (Zhou et al., ICML 2024) adapts Monte Carlo tree search to language agents, citing “the observation that many LM tasks allow reverting to earlier steps”. Its stated limitation: it “assumes the ability to revert to earlier states in decision-making environments, which may not be universally applicable”. Its shopping results, a WebShop score of 75.9 against 53.8 for ReAct (the plain loop that thinks, acts and looks, one path only), came from a simulated shop where nothing is really bought.</li>
+      <li><b>On the web, going back means replaying.</b> In <a href="https://arxiv.org/abs/2407.01476">Koh et al.</a> (TMLR 2025), search raised the share of VisualWebArena tasks a GPT-4o agent completed from 18.9% to 26.4%; VisualWebArena is 910 web tasks on realistic copies of shopping, classifieds and forum sites. Search isn't free: a search budget of 20 could use up to 20 times more model calls than no search. How it backtracks: “we reset the environment and apply the same sequence after resetting the environment.” Their own warning: for real use, “we will need to restrict the search space to actions that are not destructive”, because “placing an order on an e-commerce site is typically difficult to undo.”</li>
+      <li><b>Split the actions in code.</b> Label each tool reversible or not, by tool, not by the model's judgement. Koh et al. suggest a classifier, or, where you know the domain, rules that “can be manually enforced with high accuracy”. A checkout is known: payment, placing the order and refunds are irreversible. Treat any unlabelled tool as irreversible.</li>
+      <li><b>Explore only where it's free.</b> Run the search against a sandbox; Stripe's sandbox transactions “don't move funds”. Or let it explore the live site's reversible steps and end every branch at “ready to pay”.</li>
+      <li><b>Commit once, outside the search.</b> Code checks the cart against the request and the spend cap. The user confirms: OpenAI's computer-using agent is “trained to ask for user confirmation before finalizing tasks with external side effects, for example before submitting an order”. And the call carries an <b>idempotency key</b> (<a href="0003-the-call-with-no-answer.html">guide 3</a>): Stripe saves the result of the first request with a key, and “Retries with the same key return the saved response”.</li>
+    </ol>
+    <p><b>Worked example, an illustration of the split</b>, using a checkout I made up.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>Can it be undone?</th><th>Inside the search?</th></tr></thead>
+        <tbody>
+          <tr><td>Search the catalogue, read a product page</td><td>Nothing to undo</td><td>Yes, freely</td></tr>
+          <tr><td>Add to cart, choose shipping, enter address</td><td>Yes, or start a new cart</td><td>Yes, in a sandbox or a fresh session</td></tr>
+          <tr><td>Apply a single-use coupon</td><td>No, it's spent</td><td>No: commit step</td></tr>
+          <tr><td>Submit payment</td><td>No</td><td>No: commit step, once</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The search returns its best “ready to pay” branch; code checks the cart against the request and cap, the user confirms, and one payment goes out with its key. The coupon row warns that harmless-looking actions may be irreversible, so labels need review.</p>
+    <p><b>The cost.</b> Exploring in a sandbox only helps if the sandbox behaves like the real site, with the same prices, stock and errors. When it doesn't, the search's scores mislead it. Keeping them in step becomes the new work (our reasoning).</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Isn't human approval enough?</p><p>Approval belongs at the one commit point, with the cart and amount shown. Approving every step of a search that tries dozens of branches is a gate people stop reading. The point is that the search never reaches the payment while exploring; the person checks the single payment it proposes.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Why not drop tree search near the checkout?</p><p>Often the right call. Search pays off while finding the right item and options; the last steps are a short, known path. Search also costs: in Koh et al.'s web agent, a search budget of 20 could use up to 20 times more model calls than no search.</p></div>
+      <div class="fu" id="fu-3"><p class="q">How would you test that nothing irreversible runs during search?</p><p>Run the search in the sandbox and compare everything that changed with what was allowed to change, as in a checkout test that fails any run that placed an order. Also check that every tool has a reversible-or-not label, and fail the build if one is missing.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Which assumption of LATS does a checkout break?</summary><p>That the agent can go back to an earlier state. LATS's authors list it as a limitation: it assumes “the ability to revert to earlier states”, which is free when actions are searches and reads, but not when an action charges a card.</p></details>
+      <details class="cy" id="cy-2"><summary>How does Koh et al.'s web tree search go back, and why does that matter for payment?</summary><p>It resets the site and replays the same sequence of actions to reach the earlier state. If that sequence included a payment, replaying it pays again.</p></details>
+      <details class="cy" id="cy-3"><summary>Name three guards on the one payment call.</summary><p>A code check of items and amount against the request and the spend cap; a confirmation from the user; and an idempotency key, so a retried request returns the first result instead of charging twice.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2310.04406">Language Agent Tree Search</a> (Zhou et al., ICML 2024): the method, and its limitations paragraph.</li>
+      <li><a href="https://arxiv.org/abs/2407.01476">Tree Search for Language Model Agents</a> (Koh et al., TMLR 2025): backtracking by replay, and the section on destructive actions.</li>
+      <li><a href="https://docs.stripe.com/api/idempotent_requests">Idempotent requests</a> (Stripe API reference): how a key makes a retry safe.</li>
+      <li><a href="https://openai.com/index/computer-using-agent/">Computer-Using Agent</a> (OpenAI, Jan 2025): confirmations before actions with side effects.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/llm-inference-interview-questions-615">AI Interview Prep, LLM Inference Interview Questions #25</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

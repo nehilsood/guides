@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Loss That Fell While the Scores Stood Still</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 76 · extra · Day 80 · about 10 minutes</div>
+    <h1>The loss that fell while the scores stood still</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-13-the-step">Advanced NLP Interview #13 · The Step-Function Accuracy Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Your team replaced a 33B model with a 65B one. On held-out text the larger model's loss came down by a clear margin, yet its scores on few-shot benchmarks hardly budged, and on one benchmark it scored below the smaller model. Is it the stronger model, and which measurement settles the argument?”
+      <small>Senior AI Engineer interview, Meta</small>
+    </div>
+    <p>This builds on Day 70: <b>validation loss</b> is the average −log p of the true next token on held-out text, and scaling laws say it falls smoothly as models grow. A <b>few-shot benchmark</b> gives the model a handful of worked examples in the prompt, then scores its answers, usually by <b>accuracy</b>: the share it gets right.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Users only see answers, and the answers didn't improve. The 65B isn't worth it.”</p>
+      <p><strong>Trap B:</strong> “Loss is the honest measure. Benchmarks are noisy; ship the 65B.”</p>
+      <p>Each throws one signal away. They measure different things at different grain, and the gap between them is itself the clue.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Probably better, but I'd measure it at a finer grain before saying so. Loss moves with every small gain in the probability of the right token. Accuracy is a threshold: a multiple-choice answer counts only once the right option beats every wrong one, so steady progress below that line shows as nothing, then a jump. Schaeffer et al. found over 92% of claimed sudden abilities on BIG-Bench, a large shared set of tasks, were measured with two such metrics, and with smooth ones the curves turned smooth.</p>
+      <p>So on each task I'd score the log-probability of the correct answer, put error bars on every accuracy, and check the task that dropped: in LLaMA's own table, 65B scored 1.8 points below 33B on ARC-Challenge, hard school-science questions, within noise for 1,172 questions. Then I'd decide on the tasks the product needs.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A grower is raising a pumpkin for the village show, where a ribbon goes to any pumpkin over 50 kg. She weighs it every Sunday: 38, 41, 44, 47 kg. Her ribbon chart for those four weeks reads no, no, no, no. The pumpkin grew every week; the chart only says whether it crossed the line.</p>
+    <p>Loss is the weighing. Accuracy is the ribbon chart. A metric with a threshold like this is a <b>step function</b>: flat, then a jump. When a model seems to gain a skill suddenly at some size, people call it an <b>emergent ability</b>, and the question is whether the skill or the ruler made the jump.</p>
+    <div class="flows" aria-label="Two ways to score the same answer">
+      <div class="flow">
+        <div class="flow-label">Continuous: how much probability on the right answer</div>
+        <div class="strip"><span class="box">0.20</span><span class="arrow">→</span><span class="box">0.24</span><span class="arrow">→</span><span class="box">0.28</span><span class="arrow">→</span><span class="box">0.32</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">Threshold: is it the top option?</div>
+        <div class="strip"><span class="box">No</span><span class="arrow">→</span><span class="box">No</span><span class="arrow">→</span><span class="box">No</span><span class="arrow">→</span><span class="box">Yes</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> One question has four options. The best wrong option holds 0.30 of the model's probability at every size, while the right one climbs 0.20, 0.24, 0.28, 0.32. Its −ln p falls 1.61, 1.43, 1.27, 1.14, a steady gain at each step. Accuracy reads 0, 0, 0, 1 (our numbers).</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: reading the two signals</h2>
+    <ol>
+      <li><b>Know what each metric rewards.</b> <a href="https://arxiv.org/abs/2304.15004">Are Emergent Abilities of Large Language Models a Mirage?</a> (Schaeffer, Miranda and Koyejo, NeurIPS 2023) argues that “nonlinear or discontinuous metrics produce apparent emergent abilities, whereas linear or continuous metrics produce smooth, continuous, predictable changes”. Exact match needs every token of an answer right, so it behaves like the per-token probability raised to the answer's length; multiple-choice grade is a step.</li>
+      <li><b>Two metrics made most of the jumps.</b> In their review of BIG-Bench, over 92% of claimed emergent abilities appeared under Multiple Choice Grade or Exact String Match. Rescoring the LaMDA models with the Brier score, the squared gap between the predicted probabilities and the right answer, made their jumps disappear.</li>
+      <li><b>Small test sets hide progress.</b> An accuracy on N questions can only move in steps of 1/N, and its noise is about √(p(1 − p)/N). Schaeffer et al. generated more test questions for two arithmetic tasks, multiplying two 2-digit numbers and adding two 4-digit numbers, and found that even on accuracy, every model in the InstructGPT/GPT-3 family scored above chance and improved smoothly with size.</li>
+      <li><b>Don't swing to “emergence is never real”.</b> <a href="https://arxiv.org/abs/2403.15796">Du et al. (2024)</a> found some tasks stay at random-guess level until the pre-training loss drops below a threshold, “regardless of the continuity of metrics”. Lower loss predicted downstream skill in their study, but such abilities “cannot be predicted by merely extrapolating” the trend of weaker models.</li>
+      <li><b>So measure finer, then decide.</b> Our checklist: per task, the log-probability of the correct answer or a Brier score; error bars on every accuracy; for a task that dropped, which questions flipped and whether the prompt format or contamination changed. Then weigh the tasks your product needs.</li>
+    </ol>
+    <p><b>Worked example, with real numbers.</b> The <a href="https://arxiv.org/abs/2302.13971">LLaMA paper</a> (Touvron et al., 2023) trained exactly these sizes. Its zero-shot commonsense table (Table 3), accuracy as a percentage of each test set's questions. BoolQ asks yes/no questions about a passage; PIQA, everyday physical know-how; WinoGrande, which word a pronoun-like blank refers to; ARC, grade-school science questions, with an Easy and a Challenge set:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Task</th><th>33B</th><th>65B</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td>BoolQ</td><td class="num">83.1</td><td class="num">85.3</td><td class="num">+2.2</td></tr>
+          <tr><td>PIQA</td><td class="num">82.3</td><td class="num">82.8</td><td class="num">+0.5</td></tr>
+          <tr><td>WinoGrande</td><td class="num">76.0</td><td class="num">77.0</td><td class="num">+1.0</td></tr>
+          <tr><td>ARC-Easy</td><td class="num">80.0</td><td class="num">78.9</td><td class="num">−1.1</td></tr>
+          <tr><td>ARC-Challenge</td><td class="num">57.8</td><td class="num">56.0</td><td class="num">−1.8</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Yet on MMLU, multiple-choice questions across humanities, STEM and social sciences, five-shot, 65B got 63.4% right against 57.8%. ARC-Challenge's test set has 1,172 questions; one standard error (<a href="0017-the-benchmark-that-moved.html">guide 17</a>) of a 57% score on it is about 1.4 points (our arithmetic), so the −1.8 is close to noise. The authors themselves note that on WinoGrande the two sizes performed alike throughout training, and that SIQA, social-commonsense questions, varied so much during training that it “may indicate that this benchmark is not reliable”.</p>
+    <p><b>Where the premise outruns the evidence.</b> The question doesn't say whether the validation text resembles the benchmarks. If it doesn't, lower loss on it predicts less (our reasoning).</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">What would you measure instead of plain accuracy?</p><p>A continuous score on the same questions: the log-probability the model gives the correct answer, or the Brier score, the squared gap between its probabilities and the right answer. Schaeffer et al. (NeurIPS 2023) showed jumps in LaMDA's BIG-Bench results disappear under the Brier score.</p></div>
+      <div class="fu" id="fu-2"><p class="q">So are emergent abilities a myth?</p><p>Not entirely. Schaeffer et al. showed many are an effect of step-like metrics and small test sets, but Du et al. (2024) found some tasks stay at random-guess level until pre-training loss falls below a threshold, even with continuous metrics. Say which you mean.</p></div>
+      <div class="fu" id="fu-3"><p class="q">One benchmark dropped at 65B. What do you check first?</p><p>Whether the drop beats noise: one standard error of accuracy is about √(p(1 − p)/N), roughly 1.4 points for 57% on ARC-Challenge's 1,172 questions. Then which questions flipped, and whether the prompt format or contamination differs between the two models.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why can validation loss fall while multiple-choice accuracy stays flat?</summary><p>Loss rewards every small rise in the right answer's probability. Multiple-choice accuracy counts a question only once the right option beats all the wrong ones, so gains below that point don't show.</p></details>
+      <details class="cy" id="cy-2"><summary>What share of claimed emergent abilities on BIG-Bench did Schaeffer et al. trace to two metrics, and which?</summary><p>Over 92%, measured with Multiple Choice Grade, a step function, or Exact String Match, which needs every token right.</p></details>
+      <details class="cy" id="cy-3"><summary>In the LLaMA paper, how did 65B compare with 33B on ARC-Challenge, and why not trust the drop?</summary><p>56.0 against 57.8, zero-shot. With 1,172 test questions, one standard error of a 57% accuracy is about 1.4 points, so a 1.8-point gap is close to noise.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2304.15004">Are Emergent Abilities of Large Language Models a Mirage?</a> (Schaeffer et al., NeurIPS 2023).</li>
+      <li><a href="https://arxiv.org/abs/2403.15796">Understanding Emergent Abilities of Language Models from the Loss Perspective</a> (Du et al., 2024).</li>
+      <li><a href="https://arxiv.org/abs/2302.13971">LLaMA</a> (Touvron et al., 2023): Tables 3 and 9, and Section 3.7 on how benchmarks tracked training.</li>
+      <li><a href="https://arxiv.org/abs/1803.05457">The ARC dataset paper</a> (Clark et al., 2018): the size of each test set.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/advanced-nlp-interview-13-the-step">AI Interview Prep, Advanced NLP Interview #13</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

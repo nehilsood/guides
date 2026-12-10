@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Difference That Vanished When They Agreed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 77 · extra · Day 82 · about 10 minutes</div>
+    <h1>The difference that vanished when they agreed</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-58">AI Agent Engineering Interview #58 · The Contrastive Decoding Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “A teammate wants to decode with contrastive decoding: at each step, score every token by the large model's log-probability minus a small model's, and take the top score. On what kind of token does that go wrong, and what do you add before you use it?”
+      <small>Senior AI Engineer interview (question rebuilt from the post's title and subtitle)</small>
+    </div>
+    <p>This builds on Day 71: a model's last layer gives <b>logits</b>, one score per token; softmax turns them into probabilities; greedy takes the top token; top-p keeps only the likely ones. Guide 39 showed that the sequence a model scores highest can still be bad (<a href="0039-the-search-that-found-nothing.html">Q39</a>), and guide 40 that greedy turns a slight preference into a fixed habit (<a href="0040-the-zero-that-still-changed-its-mind.html">Q40</a>).</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “The small model's mistakes are what the big one should avoid, so subtract them everywhere.”</p>
+      <p><strong>Trap B:</strong> “The cost is a second model's forward pass. That's the only catch.”</p>
+      <p>A assumes the small model is wrong on every token. B misses that the score itself breaks on the easy tokens, where the small model is right.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“It goes wrong where the two models agree. On an easy token both give the right answer about 99%, so the difference for it is near zero. Meanwhile some junk token the large model gives a few in a billion and the small model far less wins the subtraction. Li et al., who proposed contrastive decoding, show exactly that: a nonsense token scored 10.6, and the correct second half of ‘unicorn’, at 99% in both models, scored 0.0006.</p>
+      <p>So I'd add their plausibility mask: only tokens with at least a tenth of the large model's top probability may compete, which leaves one token when it's confident. Then I'd tune the penalty strength and the small model's size, since an amateur too close to the expert hurt in later work, and test factual recall, which it slightly lowered.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A stone-carving workshop wants to learn what makes its master carver special. A good trick: watch where her choices differ from the first-year apprentice's. On a tricky leaf, where the apprentice goes for the obvious cut and she does something subtler, the difference is the lesson.</p>
+    <p>On laying a straight course of blocks, they do exactly the same thing. The difference is zero, and there's nothing to learn. If you insist on finding the biggest difference anyway, you end up studying some odd move each of them would almost never make, just one slightly less never than the other.</p>
+    <p><b>Contrastive decoding</b> works like the first case. It runs a large model, the <b>expert</b>, and a small one from the same family, the <b>amateur</b>, on the same text, and scores each next token by log p<sub>expert</sub> − log p<sub>amateur</sub>. The aim: keep what the big model knows that the small one doesn't, and drop habits they share, such as repeating themselves.</p>
+    <div class="flows" aria-label="Contrastive decoding with and without the mask">
+      <div class="flow">
+        <div class="flow-label">Raw contrast</div>
+        <div class="strip"><span class="box">Expert log-probs</span><span class="arrow">−</span><span class="box">Amateur log-probs</span><span class="arrow">→</span><span class="box">Top score over every token</span></div>
+      </div>
+      <div class="flow">
+        <div class="flow-label">With the plausibility mask</div>
+        <div class="strip"><span class="box">Keep tokens the expert finds plausible</span><span class="arrow">→</span><span class="box">Contrast only among those</span><span class="arrow">→</span><span class="box">Top score</span></div>
+      </div>
+    </div>
+    <div class="think"><b>Think about it.</b> The expert gives a token 0.001 and the amateur 0.0001. Their log-probabilities differ by ln 10, about 2.3. The right token, at 0.95 and 0.90, differs by ln(0.95/0.90), about 0.05. Which wins the raw subtraction? The token neither model believed in.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: the score, its blind spot, and the guard</h2>
+    <ol>
+      <li><b>The idea.</b> <a href="https://arxiv.org/abs/2210.15097">Contrastive Decoding</a> (Li et al., ACL 2023) uses, for example, OPT-13B as expert and OPT-125M as amateur. Their observation: failures such as repetition are often even more likely under the small model, while the big model's extra knowledge is not.</li>
+      <li><b>False positives: junk in the tail.</b> Without a guard, rare tokens win. Their example: “NetMessage” had probability 3 × 10⁻⁹ under the expert and 8 × 10⁻¹⁴ under the amateur, a contrast of 10.6, far above plausible tokens.</li>
+      <li><b>False negatives: agreement cancels.</b> “Amateur LMs are not always mistaken”: they get grammar and common sense right. For “unicorn”, split into “unic” and “orn”, both models give the second piece about 0.99, so its contrast is only 6 × 10⁻⁴, lower than bad continuations.</li>
+      <li><b>The guard: a plausibility mask.</b> Keep only tokens whose expert probability is at least α times the expert's top probability, with α = 0.1, and apply the contrast among those. When the expert is confident, a single token survives, and the subtraction no longer matters. It is adaptive like Day 71's top-p, keeping fewer tokens when the expert is sure, but the cut is relative to the top token, not a running total.</li>
+      <li><b>Tune the strength and the amateur.</b> <a href="https://arxiv.org/abs/2309.09117">O'Brien and Lewis</a> (2023) write it on logits as (1 + β) × expert − β × amateur inside the mask, with β = 0.5 and α = 0.1 by default. With LLaMA-65B as expert on GSM8K, grade-school maths word problems, greedy solved 51.0% of the problems, β = 0.25 solved 57.7%, and β = 1 fell to 44.6%. And “while a 7B amateur harms performance, a 1.5B amateur helps”: our reading: an amateur too close to the expert shares its knowledge, and the subtraction cancels it.</li>
+      <li><b>Know the price.</b> Two forward passes per token, both models' full logits over one shared vocabulary, which most closed APIs don't return (our reasoning from the formula). And O'Brien and Lewis report contrastive decoding “can harm factual recall”: with LLaMA-65B, OpenBookQA, multiple-choice science questions, fell from 60.0% to 57.8% correct, and TriviaQA, trivia questions, from 72.2% to 69.9%.</li>
+    </ol>
+    <p><b>An illustration, with our own numbers.</b> Next token after “The capital of France is”, natural logs:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Token</th><th>Expert p</th><th>Amateur p</th><th>Contrast</th><th>Passes the mask?</th></tr></thead>
+        <tbody>
+          <tr><td>Paris</td><td class="num">0.95</td><td class="num">0.90</td><td class="num">0.05</td><td>Yes</td></tr>
+          <tr><td>Lyon</td><td class="num">0.03</td><td class="num">0.05</td><td class="num">−0.51</td><td>No</td></tr>
+          <tr><td>the</td><td class="num">0.019</td><td class="num">0.0499</td><td class="num">−0.97</td><td>No</td></tr>
+          <tr><td>a junk token</td><td class="num">0.001</td><td class="num">0.0001</td><td class="num">2.30</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Raw contrast picks the junk token. The mask (α = 0.1, so at least 0.095) leaves only Paris.</p>
+    <p><b>Where the premise outruns the evidence.</b> The subtitle says the method assumes the small model is always wrong. Li et al. built the mask because they knew it isn't; the trap is using the raw score without it.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">How do you choose the amateur model?</p><p>Small and from the same family, so it shares the vocabulary and the failure habits but not the knowledge. Li et al. paired OPT-13B with OPT-125M; O'Brien and Lewis found that with LLaMA-65B as expert on GSM8K a 7B amateur hurt while a 1.5B one helped.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Where would you not use contrastive decoding?</p><p>Pure fact lookup: O'Brien and Lewis found it lowered OpenBookQA from 60.0% to 57.8% correct and TriviaQA from 72.2% to 69.9% with LLaMA-65B. Also anywhere you can't get both models' full logits on every step, such as most closed APIs (our reasoning).</p></div>
+      <div class="fu" id="fu-3"><p class="q">What does the plausibility mask do when the expert is unsure?</p><p>It keeps every token with at least α times the expert's top probability (α = 0.1 in Li et al.), so several survive and the contrast picks among them. When the expert is confident, one token survives and the contrast changes nothing.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why does raw contrastive decoding fail on easy tokens?</summary><p>Both models give the right token nearly the same high probability, so its log-difference is near zero, while a rare token the expert finds slightly less unlikely than the amateur can score much higher.</p></details>
+      <details class="cy" id="cy-2"><summary>What is the plausibility mask in contrastive decoding?</summary><p>Only tokens whose expert probability is at least α times the expert's top probability may compete, with α = 0.1 in Li et al.; a confident expert leaves a single token, so the subtraction can't override it.</p></details>
+      <details class="cy" id="cy-3"><summary>What did O'Brien and Lewis find about penalty strength with LLaMA-65B on GSM8K?</summary><p>Greedy solved 51.0% of the problems, contrastive decoding with β = 0.25 solved 57.7%, and β = 1 fell to 44.6%: too strong a penalty on the amateur hurts.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2210.15097">Contrastive Decoding: Open-ended Text Generation as Optimization</a> (Li et al., ACL 2023): Section 3, the false positives, false negatives and the mask.</li>
+      <li><a href="https://arxiv.org/abs/2309.09117">Contrastive Decoding Improves Reasoning in Large Language Models</a> (O'Brien and Lewis, 2023): the logit form, β, and where it hurts.</li>
+      <li>A note on the post: its free part repeats another post's question, so the question here is rebuilt from its title and subtitle only.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-58">AI Interview Prep, AI Agent Engineering Interview #58</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,85 @@
+{
+ "lesson": "aq-0087",
+ "label": "AQ 0087",
+ "track": "ai",
+ "title": "The update that rounded to nothing",
+ "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html",
+ "plain": [],
+ "questions": [
+  {
+   "id": "fu-1",
+   "kind": "follow-up",
+   "q": "The FP32 copy doesn't fit. What now?",
+   "a": "Options: split the 12 bytes per parameter of FP32 weights and Adam state across more GPUs, as ZeRO does; store Adam's state in 8 bits; or keep BF16 weights and fix the rounding. Zamirai et al. (2020) found stochastic rounding or Kahan summation brought 16-bit-only training to between 0.1% below and 0.2% above 32-bit accuracy on seven applications.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: which tensors need 32 bits, and why",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-2",
+   "kind": "follow-up",
+   "q": "What do stochastic rounding and Kahan summation do?",
+   "a": "Stochastic rounding rounds up or down at random, in proportion to closeness, so a tiny update moves the weight one step some of the time and its average effect survives. Kahan summation keeps a second variable holding the rounding error and adds it back on later steps (our summaries of standard methods Zamirai et al. use).",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: which tensors need 32 bits, and why",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html#how-it-works"
+   }
+  },
+  {
+   "id": "fu-3",
+   "kind": "follow-up",
+   "q": "Why is FP16 the wrong fix?",
+   "a": "FP16 has 10 mantissa bits, so it is more precise than BF16, but its range is narrow: largest value 65,504, smallest about 6 × 10<sup>−8</sup>. Micikevicius et al. found about 5% of a speech model's weight gradients below that smallest value, lost to an FP16 update, which is one of their reasons for the FP32 master copy. FP16 also needs loss scaling to keep small gradients from becoming zero. So it adds work and still needs the master copy.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: which tensors need 32 bits, and why",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-1",
+   "kind": "check",
+   "q": "BF16 and FP32 have the same exponent bits. What does BF16 give up?",
+   "a": "Precision: 7 mantissa bits against FP32's 23, so neighbouring BF16 numbers near 1 are about 0.008 apart. An update much smaller than the weight rounds back to the old value.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "The idea in plain words",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html#the-idea-in-plain-words"
+   }
+  },
+  {
+   "id": "cy-2",
+   "kind": "check",
+   "q": "In mixed-precision training, which tensors stay in FP32?",
+   "a": "The master copy of the weights, the optimizer's state (Adam's m and v), and reductions such as sums, softmax, layer norm and the loss. Matrix multiplications in the forward and backward passes run in 16 bits.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": {
+    "title": "How it works: which tensors need 32 bits, and why",
+    "url": "https://nehilsood.github.io/guides/agent-questions/guides/0087-the-update-that-rounded-to-nothing.html#how-it-works"
+   }
+  },
+  {
+   "id": "cy-3",
+   "kind": "check",
+   "q": "What did Gopher's team find about training with BF16 parameters?",
+   "a": "Many layers went stale, because small updates at a small learning rate didn't register. On a 417M test model, keeping an FP32 copy of the parameters in the optimizer state matched full FP32 training.",
+   "options": null,
+   "correct": null,
+   "flag": null,
+   "teach": null
+  }
+ ]
+}
