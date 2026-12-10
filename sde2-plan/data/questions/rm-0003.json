@@ -10,17 +10,20 @@
    "id": "c03-t1",
    "kind": "toolbox",
    "q": "What is Google ADK?",
-   "a": "On its own a model call is one question and one answer. A framework is what turns that into a pipeline. ADK is Google's open-source Python one. It gives you an agent type and a way to hang ordinary Python functions off it as tools. It also gives you a shared dictionary to leave results in, and a runner that drives the loop and records every event. What it buys is the plumbing you would otherwise write and debug yourself. Ordering, state passing, tool dispatch, retry, and a trace you can read afterwards. The trace matters most, because an agent failure with no trace is unfixable. It is not a model. Gemini does the thinking. ADK decides what runs and what each step can see.",
+   "a": "On its own a model call is one question and one answer. A framework is what turns that into a pipeline. ADK is Google's open-source Python one. It gives you an agent type and a way to hang ordinary Python functions off it as tools. It also gives you a shared dictionary to leave results in, and a runner that drives the loop and records every event. What it buys is the plumbing you would otherwise write and debug yourself. The trace matters most, because an agent failure with no trace is unfixable.",
    "options": null,
    "correct": null,
    "flag": "Talking about ADK as though it were the intelligence. It is the wiring. Saying so is what shows you know where the boundary is.",
-   "teach": null
+   "teach": {
+    "title": "The loop, and the ten things in it",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-loop-and-the-ten-things-in"
+   }
   },
   {
    "id": "c03-t2",
    "kind": "toolbox",
    "q": "What is the difference between an LLM agent and a workflow agent?",
-   "a": "An LLM agent decides what to do next by asking the model. A workflow agent asks nothing, because the order is written in code. SequentialAgent runs its children in a fixed order. ParallelAgent runs them at once. LoopAgent repeats until a child escalates or the iteration cap is hit. What that buys is determinism wherever you do not actually need judgement, which is most places. The order is readable in the source and testable without a model, so it costs nothing to verify. It also cannot drift. A pipeline that asks a model what to run next can answer differently tomorrow for reasons nobody can reconstruct.",
+   "a": "An LLM agent decides what to do next by asking the model. A workflow agent asks nothing, because the order is written in code. SequentialAgent runs its children in a fixed order. ParallelAgent runs them at once. LoopAgent repeats until a child escalates or the iteration cap is hit. What that buys is determinism wherever you do not actually need judgement, which is most places.",
    "options": null,
    "correct": null,
    "flag": "Calling all five stages agents in the autonomous sense. Four of them are functions in a fixed order, and claiming otherwise oversells the system.",
@@ -33,7 +36,7 @@
    "id": "c03-t3",
    "kind": "toolbox",
    "q": "How do two ADK agents pass anything to each other?",
-   "a": "Through session state, not by calling each other. Session state is a dictionary the runner carries from one step to the next for the length of a run. Each agent reads the keys it needs and writes its result back under an output key it declares. That is the whole mechanism. What it buys is stages that do not know about each other. The validator leaves its failures where the feedback agent will look, and neither one imports the other or takes it as an argument. So a stage can be reordered, tested alone or swapped without touching its neighbours. The cost is that state keys are a fragile interface. Renaming one raises no error and fails no test. The next stage just finds nothing.",
+   "a": "Through session state, not by calling each other. Session state is a dictionary the runner carries from one step to the next for the length of a run. Each agent reads the keys it needs and writes its result back under an output key it declares. What it buys is stages that do not know about each other. The cost is that state keys are a fragile interface. Renaming one raises no error and fails no test. The next stage just finds nothing.",
    "options": null,
    "correct": null,
    "flag": "Describing agents as calling each other. That is the architecture this one deliberately does not have, and the distinction is the good half of the answer.",
@@ -46,7 +49,7 @@
    "id": "c03-t4",
    "kind": "toolbox",
    "q": "What is a tool, and what does the model actually see of it?",
-   "a": "A tool is a normal Python function the model is allowed to ask for. It never sees your code and never runs anything. It sees the name, the docstring and the parameter types, turned into a schema. It replies with a name and a set of arguments. The framework then calls the real function and hands the return value back into the conversation. What this buys is that everything which must be exact leaves the model. Arithmetic, lookups, file reads and validation happen in Python, where they are correct and testable. The model is left doing the part it is good at, which is choosing. So the docstring is a prompt, not documentation, and a vague one is a real bug.",
+   "a": "A tool is a normal Python function the model is allowed to ask for. It never sees your code and never runs anything. It sees the name, the docstring and the parameter types, turned into a schema. It replies with a name and a set of arguments. The framework then calls the real function and hands the return value back into the conversation. What this buys is that everything which must be exact leaves the model. So the docstring is a prompt, not documentation, and a vague one is a real bug.",
    "options": null,
    "correct": null,
    "flag": "“It calls the function.” It cannot. It emits a request to call one, and something in your process decides whether to honour it.",
@@ -56,7 +59,7 @@
    "id": "c03-t5",
    "kind": "toolbox",
    "q": "What is structured output, and what actually enforces it?",
-   "a": "You give the API a schema up front and generation is constrained to fit it. It is not a prompt asking nicely for JSON, and it is not a parse-and-retry loop. The decoder is restricted so tokens that would break the shape are never produced. What that buys is the disappearance of a whole family of failures. No stray prose before the brace, no trailing comma, no markdown fence around the JSON, and none of the code that used to handle them. What it does not buy is truth. A field can be required, present, correctly typed and completely wrong. That gap is exactly why the deterministic validator runs downstream of the model.",
+   "a": "You give the API a schema up front and generation is constrained to fit it. It is not a prompt asking nicely for JSON, and it is not a parse-and-retry loop. The decoder is restricted so tokens that would break the shape are never produced. What that buys is the disappearance of a whole family of failures. What it does not buy is truth. A field can be required, present, correctly typed and completely wrong. That gap is exactly why the deterministic validator runs downstream of the model.",
    "options": null,
    "correct": null,
    "flag": "Offering schema-constrained output as the correctness story. It buys you a parse, and a parse is not a check.",
@@ -69,26 +72,23 @@
    "id": "c03-t6",
    "kind": "toolbox",
    "q": "What is Cloud Run, and what do concurrency and timeout mean on it?",
-   "a": "Cloud Run is the serverless way to run container images. There is no cluster to create, size or patch. You hand it an image, it starts copies as requests arrive, and it stops them all when traffic stops, so idle costs nothing. Two settings define its capacity model. Concurrency is how many requests one instance handles at once, and ours is eighty. Timeout is how long one request may run, with a ceiling of sixty minutes. Requests divided by concurrency gives you instances, and the timeout decides what is allowed to be a request at all. What it buys here is no infrastructure to own for work that is genuinely request-shaped, and no bill between runs.",
+   "a": "Cloud Run is the serverless way to run container images. It starts copies as requests arrive and stops them when traffic stops. Concurrency is how many requests one instance handles at once. Timeout is how long one request may run. The proof of concept ran there.",
    "options": null,
    "correct": null,
    "flag": "Saying “it autoscales” without the two settings. They are the whole configuration surface, and an interviewer asks for them by name.",
-   "teach": {
-    "title": "Why the validator is a subprocess",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#why-the-validator-is-a-subprocess"
-   }
+   "teach": null
   },
   {
    "id": "c03-t7",
    "kind": "toolbox",
    "q": "What is IAP, and what does it save you writing?",
-   "a": "Identity-Aware Proxy is a Google-run checkpoint in front of the service. Every request goes through it first. It signs the user in, checks them against an access policy, and only then forwards the request with a verified identity attached. Your code never sees an unauthenticated caller. What it buys is three subsystems you do not build. A login page, a session store, and auth middleware. It also means the service cannot be reached at all without passing the policy, rather than depending on every route remembering to check. The service is left deciding what a known user may do, never who they are.",
+   "a": "Identity-Aware Proxy is a Google-run checkpoint in front of the service. It signs the user in, checks them against an access policy, and forwards a verified identity. That saves a login page, a session store and auth middleware. The proof of concept sat behind it.",
    "options": null,
    "correct": null,
    "flag": "Treating IAP as the whole of authorisation. It answers who. What they may do is still yours, and forgetting that is how internal tools leak.",
    "teach": {
-    "title": "The part most people would have left out",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
+    "title": "The shape: five stages, and a loop inside two of them",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-shape-five-stages-and-a-loop"
    }
   },
   {
@@ -183,14 +183,11 @@
    "id": "c03-f8",
    "kind": "fundamentals",
    "q": "Where does this run?",
-   "a": "Cloud Run behind IAP, with two CPUs and 4 GB. The request timeout is 3600 seconds and concurrency is 80. Not GKE. A dataset takes about 45 seconds and the work is stateless per request. There is nothing here that needs a cluster.",
+   "a": "The proof of concept ran on Cloud Run behind IAP, with two CPUs and 4 GB. Its request timeout was 3600 seconds and concurrency was 80 requests. Not GKE. Today the agents run on Agent Runtime, and the upload page stays on Cloud Run.",
    "options": null,
    "correct": null,
    "flag": "Saying GKE because the other CloudSufi service is on GKE. Two services, two deployment targets, and you should be able to say why each one is right.",
-   "teach": {
-    "title": "Three ways the loop stops",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#three-ways-the-loop-stops"
-   }
+   "teach": null
   },
   {
    "id": "c03-f9",
@@ -200,13 +197,16 @@
    "options": null,
    "correct": null,
    "flag": "Letting 100% stand as an accuracy claim. It is a reliability claim, and conflating them is the kind of thing that ends an interview quietly.",
-   "teach": null
+   "teach": {
+    "title": "The part most people would have left out",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
+   }
   },
   {
    "id": "c03-f10",
    "kind": "fundamentals",
    "q": "What is the riskiest claim in this bullet?",
-   "a": "The three hours to thirty minutes. It is a time-saving claim, and the repository has no before-and-after study in it. The measured artefacts are PV accuracy and processing time per dataset. I would present the time figure as a field estimate. The accuracy numbers are the measured ones.",
+   "a": "The three hours to thirty minutes. It is a time-saving claim, and the repository has no before-and-after study in it. The measured artefacts are PV accuracy and processing time per dataset. I would present the time figure as a field estimate.",
    "options": null,
    "correct": null,
    "flag": "Defending the number as if it were instrumented. Volunteering that it is an estimate costs nothing. Being caught costs the room.",
@@ -278,10 +278,10 @@
    "id": "c03-d6",
    "kind": "deep-dive",
    "q": "What did the benchmark actually measure?",
-   "a": "PV accuracy. How many property-value pairs the generated mapping got right against a hand-written one for the same dataset, across 49 datasets. The README also reports a comparison against raw Gemini, at 26.8% versus 8.1%. That is a relative claim and it is the more defensible one, because both arms were measured the same way.",
+   "a": "PV accuracy. How many property-value pairs the generated mapping got right against a hand-written one for the same dataset, across 49 datasets. The figure I quote is 57% for the pipeline against 8.1% for Gemini alone. The README's measurement from May reads 26.8% against 8.1%, and I name both. The relative claim is the defensible one, because both arms were measured the same way.",
    "options": null,
    "correct": null,
-   "flag": "Quoting the absolute accuracy without the comparison. The absolute number sounds bad alone and the relative one is what the work actually earned.",
+   "flag": "Quoting the absolute accuracy without the comparison. And fifty-seven appears twice. The pipeline scores 57%. Separately, 28 of 49 answer keys validate, also 57%. Say which you mean.",
    "teach": {
     "title": "The benchmark, which is the best material here",
     "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-benchmark-which-is-the-best-material"
@@ -291,7 +291,7 @@
    "id": "c03-d7",
    "kind": "deep-dive",
    "q": "You ran a statistical analysis on the results. What did it find?",
-   "a": "That structure does not predict accuracy and domain does. Seven structural features were tested with Spearman correlations. The strongest was numeric-to-categorical ratio at r=0.20, p=0.16, which is not significant. Column count came out at r=-0.10 and row count at r=-0.05. Domain averages were 39.3% against 2.6%, a gap nothing structural explains.",
+   "a": "That structure does not predict accuracy and domain does. Seven structural features were tested with Spearman correlations. The strongest was numeric-to-categorical ratio at r=0.20, p=0.16, which is not significant. Column count came out at r=-0.10 and row count at r=-0.05. In May the domain averages were 39.3% against 2.6%. Nothing structural explains that gap.",
    "options": null,
    "correct": null,
    "flag": "Reporting r=0.20 as a finding. Quoting the p-value unprompted is the whole difference between analysis and decoration.",
@@ -329,25 +329,28 @@
   {
    "id": "c03-d10",
    "kind": "deep-dive",
-   "q": "Your other service is on GKE. Why is this one on Cloud Run?",
-   "a": "Different shape of work. This is a stateless request that runs for about 45 seconds and then ends. No long-lived connections, no session state, nothing that needs a migration job to land before the new version serves. Cloud Run with IAP in front gives us auth and scale-to-zero without owning a cluster.",
+   "q": "Your other service is on GKE. Why was this one built on Cloud Run?",
+   "a": "Different shape of work. The proof of concept was a request that ran, wrote its files and ended. Nothing needed a cluster or a migration job. Cloud Run with IAP in front gave auth and scale-to-zero.",
    "options": null,
    "correct": null,
-   "flag": "Answering with a preference. Name the property of the workload that decided it, which here is that nothing is stateful.",
+   "flag": "Answering with a preference. Name the property of the workload that decided it, which here is that each run is one self-contained request.",
    "teach": {
-    "title": "The loop, and the ten things in it",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-loop-and-the-ten-things-in"
+    "title": "Why the validator is a subprocess",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#why-the-validator-is-a-subprocess"
    }
   },
   {
    "id": "c03-d11",
    "kind": "deep-dive",
    "q": "A run takes around 45 seconds. What does the user see?",
-   "a": "Progress over a WebSocket. There is a dedicated progress channel in the API layer. Stages report as they complete, rather than the client polling a job row. It matters because a 45-second wait with no output reads as a hang. A batch of datasets reads as a much longer one.",
+   "a": "Progress over a WebSocket. Stages report as they complete, rather than the client polling a job row. It matters because a 45-second wait with no output reads as a hang.",
    "options": null,
    "correct": null,
    "flag": "Saying it does not matter because it is a batch tool. The person running it is watching, and perceived progress is the difference between a tool people use and one they suspect.",
-   "teach": null
+   "teach": {
+    "title": "The part most people would have left out",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
+   }
   },
   {
    "id": "c03-d12",
@@ -357,23 +360,56 @@
    "options": null,
    "correct": null,
    "flag": "Claiming it removes the engineer. It does not, and the claim invites a question about accuracy that the 2.6% domain answers badly.",
+   "teach": null
+  },
+  {
+   "id": "c03-d13",
+   "kind": "deep-dive",
+   "q": "Why move to the platform rather than patch what you had?",
+   "a": "Patching meant building by hand what the platform already gives. I could have added a database for sessions, my own cost dashboard and my own quota logic. Each one is a system to own. The same platform pieces also serve every other team's agent, not only mine.",
+   "options": null,
+   "correct": null,
+   "flag": "Saying the platform was newer. Name the pain and the piece it went to, or the move sounds like fashion.",
+   "teach": {
+    "title": "The benchmark, which is the best material here",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-benchmark-which-is-the-best-material"
+   }
+  },
+  {
+   "id": "c03-d14",
+   "kind": "deep-dive",
+   "q": "What moved to the platform, and what did not?",
+   "a": "The agents moved with one change, how they save state. They run on Agent Runtime with their own identity. Model calls go through the LiteLLM gateway, and every other call out goes through Agent Gateway. The upload page, the MCP server and the validator's processor stay on Cloud Run.",
+   "options": null,
+   "correct": null,
+   "flag": "Naming platform pieces as parts of the proof of concept. They came with the move, and one question about dates finds that out.",
    "teach": {
     "title": "Why the validator is a subprocess",
     "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#why-the-validator-is-a-subprocess"
    }
   },
   {
+   "id": "c03-d15",
+   "kind": "deep-dive",
+   "q": "How does a run survive a restart now?",
+   "a": "Its state sits in a managed session, outside the instance. In the proof of concept it lived in one instance's memory, so a restart lost the run. One thing needed care. Some agents wrote state directly, which managed sessions do not reliably save. Now each agent reports its state change in its output, which the platform saves.",
+   "options": null,
+   "correct": null,
+   "flag": "“The platform handles it.” It saves what arrives through events, and that detail is the one that shows you ran it.",
+   "teach": {
+    "title": "The loop, and the ten things in it",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-loop-and-the-ten-things-in"
+   }
+  },
+  {
    "id": "c03-e1",
    "kind": "edges",
    "q": "You run all 49 datasets at once, each with up to seven retries. What happens?",
-   "a": "You build your own spike. The retry policy has jitter, which stops the attempts landing in lockstep. But jitter only spreads a storm. It does not cap one. Nothing limits how many datasets are in flight, so concurrency control belongs at the batch level. It is not there today.",
+   "a": "You build your own spike. Jitter stops the attempts landing in lockstep, but it only spreads a storm. It does not cap one. The proof of concept had no limit on datasets in flight. Concurrency control belongs at the batch level.",
    "options": null,
    "correct": null,
    "flag": "Saying backoff handles it. Backoff is what each client does after being refused. It is not admission control, and the difference is the question.",
-   "teach": {
-    "title": "Three ways the loop stops",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#three-ways-the-loop-stops"
-   }
+   "teach": null
   },
   {
    "id": "c03-e2",
@@ -383,10 +419,7 @@
    "options": null,
    "correct": null,
    "flag": "Treating a passing validator as a correctness guarantee. It answers “did it run,” and the interviewer is asking “was it right.”",
-   "teach": {
-    "title": "The part most people would have left out",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
-   }
+   "teach": null
   },
   {
    "id": "c03-e3",
@@ -415,7 +448,7 @@
    "id": "c03-e5",
    "kind": "edges",
    "q": "A run dies after the generation stage. Is it safe to re-run?",
-   "a": "For this pipeline, yes, because nothing outside it has been touched. Every stage writes its own artefacts and the run is re-driven from the start. That holds only while the stages have no external side effects. The moment one of them writes to the knowledge graph, the stages need to be genuinely repeatable rather than accidentally so.",
+   "a": "Yes, because nothing outside the pipeline has been touched. Every stage writes its own artefacts, and a failed run is re-driven from the start. That holds only while no stage has an external side effect. Once one writes to the knowledge graph, the stages must be genuinely repeatable.",
    "options": null,
    "correct": null,
    "flag": "Claiming idempotency as a design property. Here it is a consequence of the pipeline being read-only outside itself, and saying so is the more accurate answer.",
@@ -428,14 +461,11 @@
    "id": "c03-e6",
    "kind": "edges",
    "q": "Defend the three hours to thirty minutes.",
-   "a": "I would present it as a field estimate, not an instrumented measurement. And I would say so before being asked. What is measured in the repository is per-dataset processing time of about 45 seconds. Also PV accuracy against ground truth, and a comparison against raw Gemini. The time saving comes from the team who did the hand-mapping before.",
+   "a": "I would present it as a field estimate, not an instrumented measurement, and say so before being asked. What is measured is processing time per dataset, PV accuracy against ground truth, and a comparison against Gemini alone. The time saving comes from the team who did the hand-mapping before.",
    "options": null,
    "correct": null,
    "flag": "Improvising a methodology for it. If you describe a study that was not run, one follow-up question finds out.",
-   "teach": {
-    "title": "The part most people would have left out",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
-   }
+   "teach": null
   },
   {
    "id": "c03-e7",
@@ -445,10 +475,7 @@
    "options": null,
    "correct": null,
    "flag": "Saying deterministic means correct. It means repeatable. A repeatably wrong answer is still wrong, and naming that is the senior version of this answer.",
-   "teach": {
-    "title": "The part most people would have left out",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
-   }
+   "teach": null
   },
   {
    "id": "c03-e8",
@@ -458,16 +485,26 @@
    "options": null,
    "correct": null,
    "flag": "Reaching for a bigger model or better prompts first. The analysis already says the ceiling is vocabulary coverage, so that answer contradicts your own data.",
+   "teach": null
+  },
+  {
+   "id": "c03-e9",
+   "kind": "edges",
+   "q": "What about the platform would you not claim?",
+   "a": "Three things. I have not run Memory Bank, the platform's long-term memory, or A2A, its agent-to-agent protocol. Nothing here needed them. There is no release pipeline, so I deploy by hand after a benchmark run. And the access rules close a risk, not an incident I saw.",
+   "options": null,
+   "correct": null,
+   "flag": "Canary releases, A/B tests or an eval gate in CI. None exists here, and each is one follow-up from being found out.",
    "teach": {
-    "title": "The part most people would have left out",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-part-most-people-would-have-left"
+    "title": "The benchmark, which is the best material here",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-benchmark-which-is-the-best-material"
    }
   },
   {
    "id": "0003-q1",
    "kind": "quiz",
    "q": "The validator fails on iteration three, and the quality score is identical to iteration two. What does the loop do?",
-   "a": "<p>It stops. Quality evaluation escalates on <em>acceptable or stagnant</em>, and stagnant is exactly this case: another attempt is not expected to move the number, so spending one is waste.</p>\n    <p>Running to the full budget is what a loop without stagnation detection does, and on a 49-dataset batch it is the difference between finishing and not. Restarting from sampling would throw away the accumulated error feedback, which is the only thing making each iteration better than the last.</p>",
+   "a": "<p>It stops. Quality evaluation escalates on <em>acceptable or stagnant</em>, and stagnant is exactly this case: another attempt is not expected to move the number, so spending one is waste.</p>\n    <p>Running to the full budget is what a loop without stagnation detection does. Restarting from sampling would throw away the accumulated error feedback.</p>",
    "options": [
     "It escalates and stops here, because quality stopped improving",
     "It continues until the entire attempt budget is exhausted",
@@ -484,8 +521,8 @@
   {
    "id": "0003-q2",
    "kind": "quiz",
-   "q": "Census datasets average 39.3% PV accuracy and Crime datasets 2.6%. What best explains the gap?",
-   "a": "<p>Vocabulary coverage. A column can only be mapped to a property that exists in Data Commons, so a domain the graph barely models cannot be mapped well no matter how good the prompt is.</p>\n    <p>The structural explanations were tested and rejected: column count came out at r=-0.10 with p=0.50, and row count at r=-0.05. One dataset with 56 columns reaches 89% accuracy, which kills the width theory on its own.</p>",
+   "q": "In the May analysis, Census datasets averaged 39.3% PV accuracy and Crime datasets 2.6%. What best explains the gap?",
+   "a": "<p>Vocabulary coverage. A column can only be mapped to a property that exists in Data Commons, so a domain the graph barely models cannot be mapped well no matter how good the prompt is.</p>\n    <p>The structural explanations were tested and rejected: column count came out at r=-0.10 with p=0.50, and row count at r=-0.05. One dataset with 56 columns reached 89% accuracy, which kills the width theory on its own.</p>",
    "options": [
     "Coverage of that domain in the target schema vocabulary",
     "Column count and the overall width of source tables",
@@ -525,21 +562,21 @@
   {
    "id": "p3",
    "kind": "probe",
-   "q": "“Your accuracy on some domains is under three percent. Is this working?”",
-   "a": "<p>On those domains it is producing a weak draft rather than a good one, and I know why. I tested seven structural hypotheses and all of them failed. The driver is coverage of that domain in the target vocabulary, which is a 39.3% against 2.6% gap. No prompt fixes a missing property. The fix is schema coverage, and until then the pipeline should flag the tier rather than hand over a draft silently.</p>",
+   "q": "“Is it running on the managed platform today, or is that a design?”",
+   "a": "<p>It runs there today. The agents are on Agent Runtime with their own identity. Model calls go through the LiteLLM gateway, and every other call out through Agent Gateway. I deployed it with the adk deploy command, asking for an agent identity. It started as a proof of concept on Cloud Run, and the upload page is still there. What I have not run is Memory Bank or A2A.</p>",
    "options": null,
    "correct": null,
    "flag": null,
    "teach": {
-    "title": "The benchmark, which is the best material here",
-    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#the-benchmark-which-is-the-best-material"
+    "title": "Why the validator is a subprocess",
+    "url": "https://nehilsood.github.io/guides/resume-mastery/lessons/0003-multi-agent-schematization.html#why-the-validator-is-a-subprocess"
    }
   },
   {
    "id": "p4",
    "kind": "probe",
    "q": "“Where did three hours to thirty minutes come from?”",
-   "a": "<p>It is the team's estimate of the hand-mapping work it replaces, not a study I ran. What I measured is about 45 seconds of processing per dataset, PV accuracy against ground truth, and a comparison against raw Gemini at 26.8% versus 8.1%. I would rather give you the measured numbers and be clear which one is an estimate.</p>",
+   "a": "<p>It is the team's estimate of the hand-mapping work it replaces, not a study I ran. What I measured is about 45 seconds of processing per dataset and PV accuracy against ground truth. Against Gemini alone that is 57% to 8.1%, on 49 datasets. I would rather give you the measured numbers and be clear which one is an estimate.</p>",
    "options": null,
    "correct": null,
    "flag": null,
