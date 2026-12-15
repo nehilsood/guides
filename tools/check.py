@@ -56,6 +56,12 @@ FORBIDDEN = [
     ("local path", re.compile(r"/Users/|file://")),
     ("page without an icon", re.compile(r"\A(?![\s\S]*rel=\"icon\")[\s\S]*<html", re.I)),
     ("work email", re.compile(r"[\w.+-]+@cloudsufi\.com", re.I)),
+    # A token pasted by mistake (the plan's sync asks for one) or a private key would go out with no other warning
+    ("GitHub token", re.compile(r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}")),
+    ("API key", re.compile(r"AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-|-----BEGIN [A-Z ]*PRIVATE KEY")),
+    ("home path", re.compile(r"~/(?:personal|\.claude)\b")),
+    # Narrow on purpose: course text may say "generated with" about anything else
+    ("assistant attribution", re.compile(r"Co-Authored-By:|Generated with \[?Claude", re.I)),
 ]
 RESUME_FORBIDDEN = ("résumé ledger", re.compile(r"ledger", re.I))
 # Working folders that hold private plans and reviews. A file under one means a sync copied too much.
