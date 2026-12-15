@@ -100,9 +100,10 @@ const problemView = (problem, state) => {
     slug: problem.ncSlug,
     title: problem.title,
     difficulty: problem.difficulty,
-    ncUrl: ncProblemUrl(problem.ncSlug),
+    // A company problem NeetCode doesn't host has no ncSlug, so no NeetCode page and no solution there
+    ncUrl: problem.ncSlug ? ncProblemUrl(problem.ncSlug) : null,
     lcUrl: lcProblemUrl(problem.lcSlug),
-    solutionUrl: `https://neetcode.io/solutions/${problem.lcSlug}`,
+    solutionUrl: problem.ncSlug ? `https://neetcode.io/solutions/${problem.lcSlug}` : null,
     videoUrl: problem.video ? `https://www.youtube.com/watch?v=${problem.video}` : null,
     solved: item.solved === true,
     minutes: item.minutes ?? null,
