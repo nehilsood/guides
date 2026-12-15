@@ -21,8 +21,8 @@
     <span>generated from every chapter</span>
   </div>
   <h1>All Questions</h1>
-  <p class="standfirst">Every question from every chapter, 811 of them, with the answers folded
-  away. 811 carry a red flag naming the response that ends the loop. Use it the way you would
+  <p class="standfirst">Every question from every chapter, 812 of them, with the answers folded
+  away. 812 carry a red flag naming the response that ends the loop. Use it the way you would
   use flashcards &#8212; read the question, answer it out loud, <em>then</em> open the fold. Reading
   the answer first feels like studying and is not.</p>
 </header>
@@ -705,7 +705,7 @@
 
 <h2 id="ch0003">0003 &#183; Five-Stage Multi-Agent Schematization</h2>
 
-<p class="cite">41 questions &#183; <a href="../lessons/0003-multi-agent-schematization.html">read the chapter</a>.</p>
+<p class="cite">42 questions &#183; <a href="../lessons/0003-multi-agent-schematization.html">read the chapter</a>.</p>
 
 <div class="drill">
   <span class="callout-label">Toolbox</span>
@@ -714,7 +714,7 @@
       <p class="qa-q">What is Google ADK?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">On its own a model call is one question and one answer. A framework is what turns that into a pipeline. ADK is Google's open-source Python one. It gives you an agent type and a way to hang ordinary Python functions off it as tools. It also gives you a shared dictionary to leave results in, and a runner that drives the loop and records every event. What it buys is the plumbing you would otherwise write and debug yourself. The trace matters most, because an agent failure with no trace is unfixable.</p>
+        <p class="qa-a">I built on ADK 1.24, and I have not migrated to 2.x, where graph workflows replace the Sequential and Loop agents. On its own a model call is one question and one answer. A framework is what turns that into a pipeline. ADK is Google's open-source Python one. It gives you an agent type and a way to hang ordinary Python functions off it as tools. It also gives you a shared dictionary to leave results in, and a runner that drives the loop and records every event. What it buys is the plumbing you would otherwise write and debug yourself. The trace matters most, because an agent failure with no trace is unfixable.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Talking about ADK as though it were the intelligence. It is the wiring. Saying so is what shows you know where the boundary is.</p>
       </details>
     </li>
@@ -723,7 +723,7 @@
       <details>
         <summary>Answer</summary>
         <p class="qa-a">An LLM agent decides what to do next by asking the model. A workflow agent asks nothing, because the order is written in code. SequentialAgent runs its children in a fixed order. ParallelAgent runs them at once. LoopAgent repeats until a child escalates or the iteration cap is hit. What that buys is determinism wherever you do not actually need judgement, which is most places.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Calling all five stages agents in the autonomous sense. Four of them are functions in a fixed order, and claiming otherwise oversells the system.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Calling the stages agents in the autonomous sense. Python fixes the order, and the model only reasons inside a step.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-t3">
@@ -776,7 +776,7 @@
       <p class="qa-q">In two sentences, what does this pipeline do?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">It turns a public statistics spreadsheet into a mapping. The mapping says what each column means in a shared vocabulary. A model writes it. A real program then checks it by running it. The errors go back as feedback until it works or stops improving.</p>
+        <p class="qa-a">It turns a public statistics spreadsheet into a mapping. The mapping says what each column means in a shared vocabulary. A model writes it. A real program then checks it by running it. A failed draft is repaired from the real errors, by code first and then a model.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Leading with &#8220;multi-agent.&#8221; It tells the interviewer nothing and invites the question you least want first, which is what makes it agents rather than functions.</p>
       </details>
     </li>
@@ -792,47 +792,47 @@
       <p class="qa-q">Name the five stages.</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Sampling, schema selection, PVMAP generation, validation, evaluation. Sampling makes a representative slice so the model sees data rather than headers. Schema selection picks one of seven categories. Generation writes the map, validation runs it, and evaluation scores it against a hand-written one.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Getting the order wrong, or merging validation and evaluation. They are different questions: did it run, and was it right.</p>
+        <p class="qa-a">Understand the data, retrieve candidates, plan the mapping, generate the map, evaluate it. Understanding is sampling, a fixed six-step flow with two model calls, plus schema selection. Retrieval looks up candidate names in the knowledge graph. Planning drafts the mapping, and code checks the plan. Generation writes the map, runs it and repairs it. Evaluation scores it against a hand-written one.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Getting the order wrong, or folding the run check into evaluation. Did it run is settled inside generation. Was it right is evaluation.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-f4">
       <p class="qa-q">You said &#8220;deterministic validation.&#8221; What makes it deterministic?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">It is a subprocess, not a model call. The generated map is converted and run through <code>stat_var_processor.py</code>, and the result is whether real data rows came out. Same input, same verdict, every time. A second model grading the first would give you neither of those properties.</p>
+        <p class="qa-a">It is a separate program, not a model call. The generated map is converted and run through <code>stat_var_processor.py</code>, and the result is whether real data rows came out. Same input, same verdict, every time. A second model grading the first would give you neither of those properties.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying an LLM checks the output. That is the single most common way this kind of pipeline is built, and it is the thing the question is testing for.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-f5">
-      <p class="qa-q">What exactly is the loop retrying?</p>
+      <p class="qa-q">A draft fails validation. What happens next?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Generation, with the validator's real errors added to the prompt. It is not a blind retry of the same call. Each iteration gets the previous iteration's error text, so the model is correcting a named failure rather than rolling the dice again.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Describing it as retry-on-failure. That is a network policy. This is a correction loop, and the difference is the feedback.</p>
+        <p class="qa-a">It climbs a fix ladder. First a code fix, then a small model patch from the validator's real errors, then a full rewrite. From the answer key only the score goes back, never the correct map.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Describing it as retry-on-failure. That is a network policy. This is correction, and the difference is the feedback.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-f6">
-      <p class="qa-q">Why Google ADK rather than writing the loop yourself?</p>
+      <p class="qa-q">Why Google ADK rather than writing the orchestration yourself?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">The loop, the sub-agent sequencing and the early-exit signal come from the framework. <code>LoopAgent</code> runs the sub-agents in order and any of them can raise escalate to break out. Session state carries data between iterations. Writing that by hand is a week of work that is not the interesting part.</p>
+        <p class="qa-a">The sequencing, the shared state and the event trace come from the framework. A <code>SequentialAgent</code> runs the steps in order, and session state carries data between them. By hand, that is a week of work that is not the interesting part.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>&#8220;It was the standard.&#8221; Name what the framework gave you, or admit it was a constraint rather than a choice.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-f7">
-      <p class="qa-q">What ends the loop?</p>
+      <p class="qa-q">What ended the loop, and what ends the ladder?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Three things. Quality evaluation escalates when the result is acceptable or has stopped improving. The max-retries check escalates when the attempt budget is gone. And <code>max_iterations</code> is a backstop if neither fires. The stagnation exit is the one worth mentioning, because it stops a hopeless dataset eating the whole budget.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Naming only success and max retries. Every loop has those. Stagnation detection is the part that shows you thought about cost.</p>
+        <p class="qa-a">The same three rules. The map is acceptable. A pass improved the score by less than 10%, which is called stagnant. Or the attempt cap is reached.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Naming only success and the cap. Every retry scheme has those. The stagnant rule shows you thought about cost.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-f8">
       <p class="qa-q">Where does this run?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">The proof of concept ran on Cloud Run behind IAP, with two CPUs and 4&#8239;GB. Its request timeout was 3600 seconds and concurrency was 80 requests. Not GKE. Today the agents run on Agent Runtime, and the upload page stays on Cloud Run.</p>
+        <p class="qa-a">The proof of concept ran on Cloud Run behind IAP, with a one-hour timeout, because a run can take that long. Not GKE. Today the agents run on Agent Runtime, and the upload page stays on Cloud Run.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying GKE because the other CloudSufi service is on GKE. Two services, two deployment targets, and you should be able to say why each one is right.</p>
       </details>
     </li>
@@ -840,7 +840,7 @@
       <p class="qa-q">The README says 100% success rate. Success at what?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">At completing. It means the pipeline ran end to end on four test datasets without falling over. It does not mean the mappings were correct. Correctness is the PV accuracy number, and that is a completely different figure. I would separate those two before anyone asks.</p>
+        <p class="qa-a">At completing. The pipeline ran end to end on four test datasets. Correctness is the PV accuracy number, a different figure, and I would separate the two before anyone asks.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Letting 100% stand as an accuracy claim. It is a reliability claim, and conflating them is the kind of thing that ends an interview quietly.</p>
       </details>
     </li>
@@ -848,7 +848,7 @@
       <p class="qa-q">What is the riskiest claim in this bullet?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">The three hours to thirty minutes. It is a time-saving claim, and the repository has no before-and-after study in it. The measured artefacts are PV accuracy and processing time per dataset. I would present the time figure as a field estimate.</p>
+        <p class="qa-a">The three hours to thirty minutes. It is the client data team&#8217;s estimate, and no timed study stands behind it. The measured number is PV accuracy on a 49-dataset benchmark.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Defending the number as if it were instrumented. Volunteering that it is an estimate costs nothing. Being caught costs the room.</p>
       </details>
     </li>
@@ -859,34 +859,34 @@
   <span class="callout-label">Deep dive</span>
   <ol class="qa">
     <li class="qa-item" id="c03-d1">
-      <p class="qa-q">Walk me through the ten sub-agents.</p>
+      <p class="qa-q">Walk me through the agents.</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">State preparation sets up the iteration. StatVar discovery looks up candidates. The generator writes the PVMAP. Metadata generation builds the processor config. A spot check pre-validates cheaply. Validation runs the real thing. Error resolution tries to fix known failures. Quality evaluation decides whether to stop. Conditional feedback writes the next prompt. The max-retries check is the backstop.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Listing ten names with no grouping. Say which three can end the loop and which three are conditional, or it sounds like a directory listing.</p>
+        <p class="qa-a">About eleven steps in five stages. Sampling and schema selection understand the data. A retrieval step looks up candidate names in the knowledge graph. A planning step drafts the mapping. The generator writes the PVMAP, the processor validates it and the fix ladder repairs it. Evaluation and an LLM judge score the result.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Listing eleven names with no grouping. Say which steps are plain code and which ask a model.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-d2">
       <p class="qa-q">Why not have a second model check the first model's work?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Because the question has an oracle. There is a real processor that either turns this mapping into data rows or does not. When an oracle exists, using a model instead is a choice to be less correct for no benefit. A judge model is for questions with no ground truth, and this is not one of them.</p>
+        <p class="qa-a">Because whether the map runs has an oracle. A real processor either turns this mapping into data rows or does not. When an oracle exists, using a model in its place is a choice to be less correct. A judge model does run, last, and only for what code cannot check.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying LLM-as-a-judge is bad. It is the right tool where nothing can be executed. The point is knowing which situation you are in.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-d3">
-      <p class="qa-q">You mentioned the loop stops on &#8220;stagnant&#8221; quality. Define it and defend it.</p>
+      <p class="qa-q">The retries stop on &#8220;stagnant&#8221; quality. Define it and defend it.</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Quality stopped improving between iterations, so another attempt is not expected to help. It matters because retries are not free. A dataset from a domain the vocabulary barely covers will fail the same way seven times. Detecting no movement and exiting turns a hopeless dataset from seven model calls into two or three.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Treating it as an optimisation. It is a cost control, and on a 49-dataset run it is the difference between a batch that finishes and one that does not.</p>
+        <p class="qa-a">A pass improved the score by less than 10%, so another attempt is not expected to help. Retries are not free. A dataset from a domain the vocabulary barely covers fails the same way each time. Stopping there saves the rest of the budget.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Treating it as an optimisation. It is a cost control.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-d4">
-      <p class="qa-q">Each retry adds error text to the prompt. How do you stop it overflowing?</p>
+      <p class="qa-q">Feeding errors back grows the prompt. How do you stop it overflowing?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Compaction, and it is section-aware rather than a blind truncate. The skeleton is split on its numbered headers. Some sections are dropped entirely from feedback because they are generation-only content, and others are compacted to a lower level of detail. That keeps the errors, which are the useful part, and sheds the instructions the model has already followed.</p>
+        <p class="qa-a">In the loop it did overflow. Each retry added to the history. First I trimmed old events and passed data through state. Then the ladder removed the loop, so the history cannot grow. A retry is a budget, in tokens as well as time.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>&#8220;We truncate.&#8221; Blind truncation cuts the newest errors first, which are exactly the ones the retry exists to address.</p>
       </details>
     </li>
@@ -894,7 +894,7 @@
       <p class="qa-q">What is the retry policy on the model calls themselves, and why those numbers?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Seven attempts, starting at five seconds, doubling to a sixty-second cap, with jitter, on 408, 429 and the 5xx family. Those are transient-failure codes, so retrying is the correct response. Jitter is there because 49 datasets running together would otherwise retry in lockstep and rebuild the spike that caused the failure.</p>
+        <p class="qa-a">In the prototype's wrapper, seven attempts. They start at five seconds and double to a sixty-second cap, with jitter, on 408, 429 and the 5xx family. Those are transient failures, so retrying is correct. Jitter stops 49 datasets retrying in lockstep. Since the move, model calls go through the shared gateway.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Forgetting jitter. Exponential backoff without it synchronises every client, and that is the classic retry-storm answer an interviewer is listening for.</p>
       </details>
     </li>
@@ -902,7 +902,7 @@
       <p class="qa-q">What did the benchmark actually measure?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">PV accuracy. How many property-value pairs the generated mapping got right against a hand-written one for the same dataset, across 49 datasets. The figure I quote is 57% for the pipeline against 8.1% for Gemini alone. The README's measurement from May reads 26.8% against 8.1%, and I name both. The relative claim is the defensible one, because both arms were measured the same way.</p>
+        <p class="qa-a">PV accuracy. How many property-value pairs the generated mapping got right against a hand-written one for the same dataset, across 49 datasets. It is scored as precision and recall on the pairs. The figure I quote is 57% for the pipeline against 8.1% for Gemini alone, from a summer 2026 run. The README's measurement from May reads 26.8% against 8.1%, and I name both. The relative claim is the defensible one, because both arms were measured the same way.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Quoting the absolute accuracy without the comparison. And fifty-seven appears twice. The pipeline scores 57%. Separately, 28 of 49 answer keys validate, also 57%. Say which you mean.</p>
       </details>
     </li>
@@ -910,7 +910,7 @@
       <p class="qa-q">You ran a statistical analysis on the results. What did it find?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">That structure does not predict accuracy and domain does. Seven structural features were tested with Spearman correlations. The strongest was numeric-to-categorical ratio at r=0.20, p=0.16, which is not significant. Column count came out at r=-0.10 and row count at r=-0.05. In May the domain averages were 39.3% against 2.6%. Nothing structural explains that gap.</p>
+        <p class="qa-a">That structure does not predict accuracy and domain does. Seven structural features were tested with Spearman correlations. The strongest was numeric-to-categorical ratio at r=0.20, p=0.16, which is not significant. In May the domain averages were 39.3% against 2.6%. Nothing structural explains that gap.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Reporting r=0.20 as a finding. Quoting the p-value unprompted is the whole difference between analysis and decoration.</p>
       </details>
     </li>
@@ -918,7 +918,7 @@
       <p class="qa-q">You found the ground truth was partly broken. What did you do?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Ran the hand-written PVMAPs through the same processor, and only 28 of 49 produced valid output. The rest fail on keys not matching their CSV headers, or on API timeouts. Human-written maps pass at about 20%. I reported it, because it changes how every other number should be read.</p>
+        <p class="qa-a">Ran the hand-written PVMAPs through the same processor, and only 28 of 49 produced valid output. The rest fail on keys not matching their CSV headers, or on API timeouts. I reported it, because it changes how every other number should be read.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Presenting it only as an excuse for low scores. It also means the benchmark is noisy in both directions, and saying that is what makes the first half credible.</p>
       </details>
     </li>
@@ -926,23 +926,23 @@
       <p class="qa-q">What is MCP doing in this pipeline?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Giving the agents live access to the target knowledge graph instead of a snapshot. Three sub-agents use it: StatVar discovery, the spot check, and error resolution. All three are conditional, so the pipeline still runs with MCP off. The spot check is the useful one, because it catches a bad mapping before the expensive subprocess runs.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Explaining MCP as a protocol. Say what it buys here, which is a cheap pre-check against live vocabulary.</p>
+        <p class="qa-a">Giving the agents live access to the target knowledge graph instead of a snapshot. A retrieval step looks up candidate names for each column, so the generator picks a real name and cannot invent one. Each agent has a tool filter and sees only the tools its job needs. Every retry opens a fresh connection, because a reused one went stale and hung.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Explaining MCP as a protocol. Say what it buys here, which is real names from the live graph.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-d10">
       <p class="qa-q">Your other service is on GKE. Why was this one built on Cloud Run?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Different shape of work. The proof of concept was a request that ran, wrote its files and ended. Nothing needed a cluster or a migration job. Cloud Run with IAP in front gave auth and scale-to-zero.</p>
+        <p class="qa-a">Different shape of work. A run is a batch job that can take up to an hour and needs a mounted bucket. Nothing needed a cluster. Cloud Run gave the one-hour timeout and scale-to-zero, with IAP in front.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Answering with a preference. Name the property of the workload that decided it, which here is that each run is one self-contained request.</p>
       </details>
     </li>
     <li class="qa-item" id="c03-d11">
-      <p class="qa-q">A run takes around 45 seconds. What does the user see?</p>
+      <p class="qa-q">A run can take up to an hour. What does the user see?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Progress over a WebSocket. Stages report as they complete, rather than the client polling a job row. It matters because a 45-second wait with no output reads as a hang.</p>
+        <p class="qa-a">In the prototype, progress over a WebSocket, stage by stage. A long wait with no output reads as a hang. Since the move, a long run returns a run ID to check on.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying it does not matter because it is a batch tool. The person running it is watching, and perceived progress is the difference between a tool people use and one they suspect.</p>
       </details>
     </li>
@@ -966,7 +966,7 @@
       <p class="qa-q">What moved to the platform, and what did not?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">The agents moved with one change, how they save state. They run on Agent Runtime with their own identity. Model calls go through the LiteLLM gateway, and every other call out goes through Agent Gateway. The upload page, the MCP server and the validator's processor stay on Cloud Run.</p>
+        <p class="qa-a">The agents moved with one change, how they save state. They run on Agent Runtime with their own identity. Every call out goes through Agent Gateway. The model is reached through the LiteLLM gateway, and the MCP server and the processor job are registry entries. The upload page and the MCP server stay on Cloud Run, where the processor runs as its own job.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Naming platform pieces as parts of the proof of concept. They came with the move, and one question about dates finds that out.</p>
       </details>
     </li>
@@ -976,6 +976,14 @@
         <summary>Answer</summary>
         <p class="qa-a">Its state sits in a managed session, outside the instance. In the proof of concept it lived in one instance's memory, so a restart lost the run. One thing needed care. Some agents wrote state directly, which managed sessions do not reliably save. Now each agent reports its state change in its output, which the platform saves.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>&#8220;The platform handles it.&#8221; It saves what arrives through events, and that detail is the one that shows you ran it.</p>
+      </details>
+    </li>
+    <li class="qa-item" id="c03-d16">
+      <p class="qa-q">Your r&#233;sum&#233; says retry loops. Is it a loop today?</p>
+      <details>
+        <summary>Answer</summary>
+        <p class="qa-a">Not today. Version one was a literal loop: validate, feed the errors into the next prompt, regenerate. On 30 March 2026 I replaced it with a fix ladder. The feedback survived. The patch model is still handed the validator's real errors.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Insisting it is still a loop. The honest history is the stronger story.</p>
       </details>
     </li>
   </ol>
@@ -988,7 +996,7 @@
       <p class="qa-q">You run all 49 datasets at once, each with up to seven retries. What happens?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">You build your own spike. Jitter stops the attempts landing in lockstep, but it only spreads a storm. It does not cap one. The proof of concept had no limit on datasets in flight. Concurrency control belongs at the batch level.</p>
+        <p class="qa-a">You build your own spike. Jitter only spreads a storm. It does not cap one. A retry that is safe for one run becomes a storm with fifty. I fixed it in two steps: a queue, then a shared model gateway with a quota per team.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying backoff handles it. Backoff is what each client does after being refused. It is not admission control, and the difference is the question.</p>
       </details>
     </li>
@@ -996,15 +1004,15 @@
       <p class="qa-q">The mapping validates and produces rows, but the rows are wrong. How would you know?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Not from validation. It only proves the mapping is well-formed enough to execute, which is a syntax-level guarantee. Semantic correctness is what the evaluation stage is for, and it needs a hand-written map to compare against. That is why both stages exist, and why a dataset with no ground truth can only ever be checked for the weaker property.</p>
+        <p class="qa-a">Not from validation. It only proves the mapping executes, which is a syntax-level guarantee. Evaluation compares the map against a hand-written one. An LLM judge then scores what code cannot check, such as a map that runs but means the wrong thing. I checked that judge only indirectly, against the 49 hand-written maps. A proper calibration is 50 to 100 hand-labelled cases, and I have not done it.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Treating a passing validator as a correctness guarantee. It answers &#8220;did it run,&#8221; and the interviewer is asking &#8220;was it right.&#8221;</p>
       </details>
     </li>
     <li class="qa-item" id="c03-e3">
-      <p class="qa-q">The loop exhausts its retries. What does the engineer get?</p>
+      <p class="qa-q">Every rung of the ladder fails. What does the engineer get?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">The best attempt so far, plus the validator output that says why it failed. That is deliberately more useful than nothing. A failing map with real error text still tells the engineer which columns are the problem. The review pass starts from evidence rather than a blank file.</p>
+        <p class="qa-a">The best attempt, plus the validator output that says why it failed. The run is marked as failed, so nobody mistakes it for a finished map. Real error text still tells the engineer which columns are the problem.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying it returns an error. Returning the partial artefact is the product decision, and it is the one that keeps the bullet's claim true on hard datasets.</p>
       </details>
     </li>
@@ -1028,7 +1036,7 @@
       <p class="qa-q">Defend the three hours to thirty minutes.</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">I would present it as a field estimate, not an instrumented measurement, and say so before being asked. What is measured is processing time per dataset, PV accuracy against ground truth, and a comparison against Gemini alone. The time saving comes from the team who did the hand-mapping before.</p>
+        <p class="qa-a">It is the client data team&#8217;s estimate, not a timed study, and I say so before being asked. What is measured is PV accuracy on 49 datasets, against Gemini alone.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Improvising a methodology for it. If you describe a study that was not run, one follow-up question finds out.</p>
       </details>
     </li>
@@ -1036,7 +1044,7 @@
       <p class="qa-q">What is the failure mode of deterministic validation?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">It is only as good as the processor it runs. If the processor accepts something it should reject, the loop happily exits on a bad mapping. That is the same class of problem as the broken ground truth, and it is why the evaluation stage matters. Two independent checks fail independently, which is the point of having both.</p>
+        <p class="qa-a">It is only as good as the processor it runs. If the processor accepts something it should reject, the ladder happily stops on a bad mapping. That is the same class of problem as the broken ground truth, and it is why the evaluation stage matters. Two independent checks fail independently, which is the point of having both.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Saying deterministic means correct. It means repeatable. A repeatably wrong answer is still wrong, and naming that is the senior version of this answer.</p>
       </details>
     </li>
@@ -1052,7 +1060,7 @@
       <p class="qa-q">What about the platform would you not claim?</p>
       <details>
         <summary>Answer</summary>
-        <p class="qa-a">Three things. I have not run Memory Bank, the platform's long-term memory, or A2A, its agent-to-agent protocol. Nothing here needed them. There is no release pipeline, so I deploy by hand after a benchmark run. And the access rules close a risk, not an incident I saw.</p>
+        <p class="qa-a">Four things. I tried a long-term memory and dropped it, since each dataset is a separate job. So I have not run Memory Bank, the platform's long-term memory, or A2A, its agent-to-agent protocol. I have not built OAuth connectors, which let an agent act with a user's rights. There is no release pipeline. I deploy by hand after a benchmark run, and a CI gate is the next step. And the access rules close a risk, not an incident I saw.</p>
         <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Canary releases, A/B tests or an eval gate in CI. None exists here, and each is one follow-up from being found out.</p>
       </details>
     </li>
@@ -7047,7 +7055,7 @@
       <details>
         <summary>Answer</summary>
         <p class="qa-a">It is how the code stands, and it has a cost. The check that matters runs when a capability is called, whatever the list showed. Filtering the list as well would be a second copy of the same rule. The cost is real though. A viewer's model wastes a call on a tool that will be refused. The user sees a refusal, where a filtered list would never have offered the action. Filtering by role would be a fair improvement. It would be a courtesy, and the check at the call would stay the control.</p>
-        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Denying it. The interviewer has read your own words &#8220;default deny&#8221; and is testing how far they go.</p>
+        <p class="qa-flag"><span class="qa-flag-k">Red flag</span>Denying it. The interviewer has read &#8220;permission checks&#8221; on your page and is testing how far they go.</p>
       </details>
     </li>
     <li class="qa-item" id="c23-d3">
