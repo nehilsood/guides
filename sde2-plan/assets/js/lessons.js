@@ -1,4 +1,4 @@
-import { addDays, dateOf, dayNumber, DAYS, todayIST } from "./dates.js";
+import { addDays, dateOf, dayNumber, daysBetween, DAYS, todayIST } from "./dates.js";
 import { MOVES } from "./srs.js";
 import { longDate } from "./format.js";
 import { fieldTime, setSkipped, setSolved, startLesson } from "./store.js";
@@ -57,7 +57,7 @@ export const schedule = (item, lesson) => {
   return due > dateOf(DAYS) ? { step, due: null, done: true } : { step, due, done: false };
 };
 
-const overdueDays = (due, today) => Math.max(0, dayNumber(today) - dayNumber(due));
+const overdueDays = (due, today) => Math.max(0, daysBetween(due, today));
 const lastOf = (visits) => (visits.length ? { date: visits.at(-1).date, rating: visits.at(-1).rating } : null);
 
 // A visit rated today shows the lesson as it was before that rating.
@@ -213,7 +213,7 @@ export const rateHint = (got, total) =>
 export const backNote = (item, today, lesson) => {
   const { due, done } = schedule(item, lesson);
   if (done) return "That was its last visit in the plan.";
-  const days = dayNumber(due) - dayNumber(today);
+  const days = daysBetween(today, due);
   return days === 1 ? "Back tomorrow." : `Back in ${days} days, ${longDate(due)}.`;
 };
 
