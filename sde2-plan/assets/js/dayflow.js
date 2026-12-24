@@ -5,7 +5,7 @@ import { subjectOf } from "./subjects.js";
 import { GUIDES, guideKey, visitMarks, visitMinutes, visitQuestions } from "./lessons.js";
 
 const MAX_LABEL = 48;
-const FOLD_DELAY = 450;
+export const FOLD_DELAY = 450; // ms: plan.css --t-fold (tests/js/css.test.js)
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

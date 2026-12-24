@@ -1,4 +1,4 @@
-import { load, save, merge, KEY } from "../store.js";
+import { load, save, merge, empty, KEY } from "../store.js";
 import { todayIST, dayNumber, DAYS } from "../dates.js";
 import { startSync, scheduleSync, onStatus, getStatus, describe } from "./syncwire.js";
 import { icon } from "./icons.js";
@@ -8,12 +8,26 @@ import { RATING_WORD } from "../lessons.js";
 export const today = () => todayIST(new Date());
 export const now = () => Date.now();
 
+// With storage blocked (theme.js's case too) the page runs from memory, and progress lasts until it is closed.
+const loadSaved = () => {
+  try {
+    return load(localStorage);
+  } catch {
+    return empty();
+  }
+};
+const keep = (next) => {
+  try {
+    save(localStorage, next);
+  } catch {}
+};
+
 let state = null;
-export const getState = () => (state ??= load(localStorage));
+export const getState = () => (state ??= loadSaved());
 
 export const commit = (mutator) => {
   state = mutator(getState());
-  save(localStorage, state);
+  keep(state);
   scheduleSync();
   return state;
 };
@@ -110,7 +124,7 @@ startSync({
   getState,
   setState: (next) => {
     state = next;
-    save(localStorage, state);
+    keep(state);
   },
   onChanged: requestRedraw,
 });
@@ -118,7 +132,7 @@ startSync({
 // Another tab saved: merge its state into ours, so neither tab's edit is overwritten later.
 window.addEventListener("storage", (event) => {
   if (event.key !== KEY) return;
-  state = merge(getState(), load(localStorage));
+  state = merge(getState(), loadSaved());
   requestRedraw();
 });
 
@@ -184,10 +198,7 @@ export const fragment = (html) => {
 export const fullDate = (dateStr) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(dateStr + "T00:00:00Z"));
 
-export { formatViews, formatHours, codeParts, leadIn, plain, sentence, longDate } from "../format.js";
-
-const TRACKS = { dsa: "DSA", hld: "HLD", lld: "LLD", ai: "AI", cs: "CS basics", hard: "DSA hard", catchup: "Catch-up" };
-export const trackLabel = (track) => (typeof track === "string" ? TRACKS[track] ?? track.charAt(0).toUpperCase() + track.slice(1) : "");
+export { formatViews, formatHours, codeParts, dayRefs, leadIn, plain, sentence, longDate, trackLabel } from "../format.js";
 
 export const todayDayClamped = () => Math.min(DAYS, Math.max(0, dayNumber(today())));
 
@@ -240,6 +251,7 @@ export const renderHeader = (active) => {
   );
   const settings = el("a", { class: "icon-btn", href: "settings.html", "aria-label": "Settings", "aria-current": here("settings.html") }, icon("settings"));
   document.getElementById("site-header").append(
+    el("a", { class: "skip-link", href: "#app", text: "Skip to content" }),
     el("a", { class: "brand", href: "index.html" }, icon("mark"), el("span", { text: "SDE2 plan" })),
     el("div", { class: "top-right" }, syncStatus(), settings),
     tabs,
@@ -251,11 +263,14 @@ const SYNC_WORDS = { off: "Off", syncing: "Saving", synced: "Synced", error: "No
 const syncStatus = () => {
   const word = el("span");
   const link = el("a", { class: "sync-dot", href: "settings.html" }, el("span", { class: "dot", "aria-hidden": "true" }), word);
+  // The name starts with the visible word, so "click Off" works by voice: "Off. Sync not set up…", "Synced at 10:02".
   const paint = (st) => {
+    const shown = SYNC_WORDS[st.kind] ?? "";
+    const long = describe(st);
     link.dataset.kind = st.kind;
-    link.title = describe(st);
-    link.setAttribute("aria-label", `Sync: ${describe(st)}`);
-    word.textContent = SYNC_WORDS[st.kind] ?? "";
+    link.title = long;
+    link.setAttribute("aria-label", long.startsWith(shown) ? long : `${shown}. ${long}`);
+    word.textContent = shown;
   };
   onStatus(paint);
   paint(getStatus());
@@ -309,7 +324,7 @@ export const dueRow = (r, text, tag, action) =>
   el(
     "div",
     { class: "due" },
-    el("p", { class: "due-text", text }),
+    el("p", { class: "due-text" }, text),
     el(
       "p",
       { class: "due-meta" },
@@ -320,6 +335,16 @@ export const dueRow = (r, text, tag, action) =>
     action,
   );
 
-// One thing in revision, on Revise and on the day page's Revise row: due ones take a rating, later ones show the
-// date they come back.
-export const reviseRow = (r, onRate) => dueRow(r, plain(r.label), reviseTag(r.id, r.step), r.isDue ? ratingButtons(r.id, plain(r.label), onRate) : null);
+// "Day 12 · …" (a task, a question or a whole day): the day it came from links to that day.
+const fromDay = (label) => {
+  const m = label.match(/^Day (\d+)/);
+  return m ? [el("a", { href: `day.html?d=${m[1]}`, text: m[0] }), label.slice(m[0].length)] : label;
+};
+
+// One thing in revision, on Revise and on the day page's Revise row: due ones take a rating (a problem shows where to
+// re-solve it first), later ones show the date they come back.
+export const reviseRow = (r, onRate) => {
+  const name = plain(r.label);
+  const where = r.isDue && (r.ncUrl || r.lcUrl) ? el("p", { class: "due-go" }, chip(r.ncUrl, "NeetCode"), chip(r.lcUrl, "LeetCode")) : null;
+  return dueRow(r, fromDay(name), reviseTag(r.id, r.step), r.isDue ? [where, ratingButtons(r.id, name, onRate)] : null);
+};

@@ -97,7 +97,8 @@ const problemView = (problem, state) => {
   return {
     id: problem.id,
     answerId: "p:" + problem.id,
-    slug: problem.ncSlug,
+    // Help is keyed by slug; a company problem NeetCode doesn't host goes by its LeetCode slug
+    slug: problem.ncSlug ?? problem.lcSlug,
     title: problem.title,
     difficulty: problem.difficulty,
     // A company problem NeetCode doesn't host has no ncSlug, so no NeetCode page and no solution there
@@ -126,13 +127,14 @@ const LC_PROBLEM = /^https:\/\/leetcode\.com\/problems\/([a-z0-9-]+)/;
 
 // `logged` is the minutes the reader saved; `minutes` stays the card's planned minutes.
 // A task that links a NeetCode 250 problem (on either site) shares that problem's ⭐, so a re-solve is one revision
-// entry, not two. Its ✓ stays on the task's own record, so ticking a re-solve never un-solves the original.
+// entry, not two. Its ✓ stays on the task's own record, so ticking a re-solve never un-solves the original. A problem
+// on no day's schedule (a company problem) is first solved by its task, so that task's ✓ is the problem's own.
 const taskView = (task, state, problems) => {
-  const doneId = "t:" + task.id;
-  const own = { doneId, answerId: doneId, done: state.items[doneId]?.solved === true, cap: capMinutes(task.text), logged: state.items[doneId]?.minutes ?? null };
   const nc = task.url?.match(NC_PROBLEM)?.[1];
   const lc = task.url?.match(LC_PROBLEM)?.[1];
   const problem = nc ? problems.byNc[nc] : lc ? problems.byLc[lc] : undefined;
+  const doneId = problem && !task.lesson && !problems.scheduled.has(problem.id) ? "p:" + problem.id : "t:" + task.id;
+  const own = { doneId, answerId: doneId, done: state.items[doneId]?.solved === true, cap: capMinutes(task.text), logged: state.items[doneId]?.minutes ?? null };
   // A lesson to-do has no star: its revision is the lesson's own, not a separate 1/3/7/21 item. `started` says
   // whether that revision has begun; `skipped`, whether the part was closed by Skip it on a later day.
   if (task.lesson) return { ...task, ...own, skipped: state.items[doneId]?.skipped === true, started: Boolean(state.items["l:" + task.lesson]?.started), slug: null, linked: false, flagged: false };
@@ -142,7 +144,7 @@ const taskView = (task, state, problems) => {
     return lc ? { ...plain, ncUrl: ncProblemUrl(lc), lcUrl: lcProblemUrl(lc) } : plain;
   }
   const view = problemView(problem, state);
-  return { ...task, ...own, slug: problem.ncSlug, linked: true, flagId: "p:" + problem.id, flagged: view.flagged,
+  return { ...task, ...own, slug: view.slug, linked: true, flagId: "p:" + problem.id, flagged: view.flagged,
     ncUrl: view.ncUrl, lcUrl: view.lcUrl, solutionUrl: view.solutionUrl, videoUrl: view.videoUrl };
 };
 
@@ -195,14 +197,19 @@ export const reviseModel = (state, today, problemsById, outline, cardsByDay = {}
   };
   return flaggedItems(state)
     .filter(([, item]) => !item.srs.graduated)
-    .map(([id, item]) => ({
-      id,
-      label: label(id, item),
-      due: item.srs.due,
-      step: item.srs.step,
-      overdue: item.srs.due < today,
-      isDue: item.srs.due <= today,
-    }))
+    .map(([id, item]) => {
+      // A problem's row links where to re-solve it, as its day-page row does
+      const problem = id.startsWith("p:") ? problemsById[id.slice(2)] : undefined;
+      return {
+        id,
+        label: label(id, item),
+        due: item.srs.due,
+        step: item.srs.step,
+        overdue: item.srs.due < today,
+        isDue: item.srs.due <= today,
+        ...(problem ? { ncUrl: problem.ncSlug ? ncProblemUrl(problem.ncSlug) : null, lcUrl: lcProblemUrl(problem.lcSlug) } : {}),
+      };
+    })
     .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 };
 
@@ -280,7 +287,11 @@ export const dayModel = (day, outline, cardsByDay, schedule, problemsById, state
   const card = cardsByDay[day];
   const problemsFor = problemsByTrack(day, entry, schedule, problemsById, state);
   const list = Object.values(problemsById);
-  const problems = { byNc: Object.fromEntries(list.map((p) => [p.ncSlug, p])), byLc: Object.fromEntries(list.map((p) => [p.lcSlug, p])) };
+  const problems = {
+    byNc: Object.fromEntries(list.filter((p) => p.ncSlug).map((p) => [p.ncSlug, p])),
+    byLc: Object.fromEntries(list.map((p) => [p.lcSlug, p])),
+    scheduled: new Set(Object.values(schedule).flat()),
+  };
   const raw = card ? card.blocks.map((b) => blockFromCard(b, state, problems)) : entry.slots.map(blockFromSlot);
   const { blocks, selftest } = placeQuestions(day, raw.map(keyed(day, state)), card ? card.selftest : [], state);
   const record = state.days[day] ?? {};

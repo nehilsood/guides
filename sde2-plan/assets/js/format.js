@@ -40,3 +40,20 @@ export const longDate = (dateStr) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(dateStr + "T00:00:00Z"),
   );
+
+// "Days 141 to 164 · …, and Day 81 · Heap" -> text parts, each "Day N" (or a range's "Days N") with its day number.
+export const dayRefs = (text) => {
+  const parts = [];
+  let last = 0;
+  for (const m of text.matchAll(/Days? (\d+)/g)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index) });
+    parts.push({ text: m[0], day: Number(m[1]) });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+};
+
+// A track's name on screen: the short ones spelled out, the rest capitalised ("resolve" -> "Resolve").
+const TRACKS = { dsa: "DSA", hld: "HLD", lld: "LLD", ai: "AI", cs: "CS basics", hard: "DSA hard", catchup: "Catch-up", "ai-build": "AI build", "mock-live": "Live mock" };
+export const trackLabel = (track) => (typeof track === "string" ? TRACKS[track] ?? track.charAt(0).toUpperCase() + track.slice(1) : "");

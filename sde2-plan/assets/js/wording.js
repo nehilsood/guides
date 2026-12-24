@@ -25,3 +25,7 @@ export const textKey = (text) => {
   }
   return h.toString(36);
 };
+
+// "The Revise row, about 15 minutes: …" or "Re-solve problems from the Revise row …": a to-do that works the Revise
+// row itself, so it takes no bookmark (bookmarking it would put the instruction into revision).
+export const worksReviseRow = (text) => /^(?:The Revise row\b|Re-solve (?:problems|one problem) from the Revise row\b)/.test(text);

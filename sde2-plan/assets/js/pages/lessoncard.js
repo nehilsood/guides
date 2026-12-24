@@ -209,10 +209,12 @@ export const takeFocus = (root) => {
 
 // Laptop keys while a lesson card is open in the reader (the day page calls this only on a wide screen): S shows
 // the answer, G or M marks it, 1 2 3 rate. Each presses the card's button for that key, so a key does nothing when
-// its button isn't on screen.
+// its button isn't on screen. Only with focus in the reader, on the open row's own button or on nothing, so a stray
+// key elsewhere in the day list never marks a card (WCAG 2.1.4).
 const CARD_KEYS = new Set(["s", "g", "m", "1", "2", "3"]);
 export const cardKey = (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (e.target !== document.body && !e.target.closest?.(".reader, .row.is-open > .row-t")) return;
   const key = e.key.toLowerCase();
   const button = CARD_KEYS.has(key) && document.querySelector(`.reader [data-key="${key}"]`);
   if (button) {

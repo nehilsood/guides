@@ -143,7 +143,9 @@ const build = (draw) => {
           el("button", { type: "button", class: "btn", "aria-describedby": "undo-t", "data-f": "undo", onclick: restore, text: "Undo delete" }),
         )
       : null,
-    shown.length ? shown.map(([id, story]) => storyCard(id, story, draw)) : el("p", { class: "small", text: "No stories yet. Add one and tag it with the principles it shows." }),
+    shown.length
+      ? shown.map(([id, story]) => storyCard(id, story, draw))
+      : el("p", { class: "small", text: stories.length ? `No stories tagged ${filter} yet.` : "No stories yet. Add one and tag it with the principles it shows." }),
   );
 };
 

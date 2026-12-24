@@ -77,9 +77,8 @@ export const pull = async (cfg) => {
 };
 
 export const push = async (cfg, state, sha) => {
-  const now = cfg.now ?? (() => new Date());
   const res = await request(cfg, "PUT", {
-    message: `progress ${now().toISOString()}`,
+    message: `progress ${new Date().toISOString()}`,
     content: toBase64(exportJSON(state)),
     ...(sha && { sha }),
   });

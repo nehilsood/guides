@@ -14,6 +14,13 @@ const read = (key) => {
     return null;
   }
 };
+// Storage blocked: nothing is kept, and sync stays "not set up".
+const write = (key, value) => {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {}
+};
 
 export const getToken = () => read(TOKEN_KEY) || "";
 export const isValidRepo = (repo) => typeof repo === "string" && /^[\w.-]+\/[\w.-]+$/.test(repo) && !repo.split("/").some((part) => /^\.+$/.test(part));
@@ -21,10 +28,10 @@ export const getRepo = () => {
   const stored = read(REPO_KEY);
   return isValidRepo(stored) ? stored : DEFAULT_REPO;
 };
-export const saveRepo = (repo) => localStorage.setItem(REPO_KEY, repo.trim() || DEFAULT_REPO);
-export const saveToken = (token) => localStorage.setItem(TOKEN_KEY, token.trim());
+export const saveRepo = (repo) => write(REPO_KEY, repo.trim() || DEFAULT_REPO);
+export const saveToken = (token) => write(TOKEN_KEY, token.trim());
 export const forgetToken = () => {
-  localStorage.removeItem(TOKEN_KEY);
+  write(TOKEN_KEY, null);
   setStatus({ kind: "off" });
 };
 
@@ -73,7 +80,7 @@ const runOnce = async () => {
   if (!getToken()) return; // the token was forgotten mid-sync: stay "not set up"
   const at = Date.now();
   const last = result.status === "synced" ? { at, status: "synced" } : { at, status: "error", reason: result.reason };
-  localStorage.setItem(LAST_KEY, JSON.stringify(last));
+  write(LAST_KEY, JSON.stringify(last));
   setStatus({ kind: last.status === "synced" ? "synced" : "error", reason: last.reason, at });
 };
 

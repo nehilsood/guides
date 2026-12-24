@@ -1,11 +1,12 @@
 import { DAYS } from "../dates.js";
 import { dayModel } from "../models.js";
-import { dayFlow, afterChange } from "../dayflow.js";
+import { dayFlow, afterChange, FOLD_DELAY, shortLabel } from "../dayflow.js";
 import { SUBJECTS } from "../subjects.js";
 import { setSolved, setMinutes, setFlag, setResult, setDay, rate, setHelp, showAnswer, hideHelp } from "../store.js";
 import { guideOf, isLastPart, labelOf, skipPart, tickPart } from "../lessons.js";
-import { el, busy, getState, commit, loadData, renderHeader, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
+import { el, busy, getState, commit, loadData, renderHeader, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, dayRefs, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
 import { lessonBody, cardKey, takeFocus } from "./lessoncard.js";
+import { worksReviseRow } from "../wording.js";
 import { icon, ring } from "./icons.js";
 import { PROBLEM_CAP, elapsed, start, pause, clear, clock, isOver, toMinutes, runningId, parseRuns } from "../timer.js";
 
@@ -17,7 +18,6 @@ const requestedDay = () => {
 // A day.html with no ?d= keeps the day it opened on until reload, even across midnight.
 const day = requestedDay();
 
-const FOLD_MS = 450; // --t-fold
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 // From this width the open row reads in a column beside the day list instead of inside it.
 const wide = matchMedia("(min-width: 1100px)");
@@ -150,14 +150,15 @@ const problem = (p, mutate, redraw) => {
   );
 };
 
+// A task's controls are named with its short label ("Done: Install PyTorch, a few minutes"), not its whole text.
 const task = (t, mutate, redraw) => {
-  const name = plain(t.text);
+  const name = shortLabel(t.text);
   const box = t.cap !== null ? minutesBox(t.doneId, t.logged, name) : null;
   return item(
     t.done,
     checkbox(t.done, `Done: ${name}`, tick(t.doneId, box, mutate), `done-${t.doneId}`),
     ext(t.url, rich(t.text)),
-    t.flagId ? reviseToggle(t.flagId, t.flagged, name, mutate) : null,
+    t.flagId && !worksReviseRow(t.text) ? reviseToggle(t.flagId, t.flagged, name, mutate) : null,
     [linkChips(t), helpButton(t, name, mutate), box && !t.done ? timer(t.doneId, name, redraw) : null, box?.input],
   );
 };
@@ -173,11 +174,8 @@ const group = (title, ...content) => [el("h3", { class: "grp", text: title }), c
 const todo = (title, done, items) =>
   el("div", { class: "todo" }, el("h3", { class: "grp" }, title, el("span", { class: "count", text: `${done} of ${items.length} done` })), items);
 
-// "Day 2 · counting with a dict…": the day it names links to that day.
-const dayLink = (text) => {
-  const m = text.match(/^Day (\d+)/);
-  return m ? [el("a", { href: `day.html?d=${m[1]}`, text: m[0] }), rich(text.slice(m[0].length))] : rich(text);
-};
+// "Day 2 · counting with a dict…, and Days 8 to 12 · …": every day it names links to that day (a range to its first).
+const dayLink = (text) => dayRefs(text).map((p) => (p.day === undefined ? rich(p.text) : el("a", { href: `day.html?d=${p.day}`, text: p.text })));
 
 const buildsOn = (text) => el("p", { class: "builds" }, icon("revise"), el("span", {}, "Builds on ", dayLink(text)));
 
@@ -311,7 +309,8 @@ const solveFirstBody = (b, r, mutate, redraw) => {
   return [
     b.builds_on ? buildsOn(b.builds_on) : null,
     b.first.length || early ? group("Before you start", b.first.length ? points(b.first) : null, early ? el("div", { class: "start" }, resource(early)) : null) : null,
-    b.debrief ? null : el("p", { text: `Restate it with a tiny example, list the edge cases and say the brute force before you code. ${b.track === "checkpoint" ? "Stuck? Use Show the answer on its row." : "Stuck on one? Take the help on its row, one step at a time."}` }),
+    // A re-solve block's own points already say how to start, so it leaves out the generic line.
+    b.debrief || b.track === "resolve" ? null : el("p", { text: `Restate it with a tiny example, list the edge cases and say the brute force before you code. ${b.track === "checkpoint" ? "Stuck? Use Show the answer on its row." : "Stuck on one? Take the help on its row, one step at a time."}` }),
     todos(b, mutate, redraw),
     b.debrief
       ? [debriefIdea(b), exampleBox(b), sayBox(b), readings(b, early ? null : b.primary)]
@@ -471,6 +470,7 @@ const row = (r, isCurrent, body, onToggle) => {
           "span",
           { class: "row-name" },
           el("span", { class: "row-title", text: r.title }),
+          r.done ? el("span", { class: "sr-only", text: ", done" }) : null,
           el("span", { class: "row-sub" }, el("span", { class: "subj", text: r.sub ?? SUBJECTS[r.subject] }), isCurrent ? el("span", { class: "now", text: "Now" }) : null),
         ),
         r.minutes ? el("span", { class: "row-mins", text: `${r.minutes} min` }) : null,
@@ -513,12 +513,14 @@ const stickyBar = (m, flow, swept, onTap) => {
   const left = current?.minutes ? current.minutes - Math.round(current.minutes * current.progress) : null;
   const id = runningId(runs);
   const running = id === null ? undefined : timed[id];
+  // Its name says where a tap goes (the open row, else the current one), while it shows the current row's time.
+  const target = flow.rows.find((r) => r.key === (open ?? flow.current));
   return el(
     "div",
     { class: "sticky", "data-k": "sticky", hidden: !stickyShown },
     el(
       "button",
-      { type: "button", class: "sticky-in", "aria-label": current ? `Back to ${current.title}` : `Back to Day ${m.day}`, onclick: onTap },
+      { type: "button", class: "sticky-in", "aria-label": target ? `Back to ${target.title}` : `Back to Day ${m.day}`, onclick: onTap },
       el("span", { class: "daybar mini", "aria-hidden": "true" }, barParts(flow, swept, "mini")),
       el(
         "span",
@@ -713,7 +715,7 @@ loadData()
               for (const part of root.querySelectorAll(".daybar .part")) part.classList.add("is-reset");
               draw();
             }, 0));
-          }, reduced ? 0 : FOLD_MS);
+          }, reduced ? 0 : FOLD_DELAY);
         }, next.delay);
       } else open = next.open;
       rerender(root, () => build(data, m, flow, mutate, draw));

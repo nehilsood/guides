@@ -116,6 +116,8 @@
 
 /* Under 1024px the tab bar is fixed at the bottom: a control reached by keyboard scrolls clear of it. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+/* The day page's sticky bar is fixed at the top: a control reached by Shift+Tab, or a row scrolled to, stops below it. */
+html:has(.sticky) { scroll-padding-top: calc(var(--sticky-h) + env(safe-area-inset-top) + var(--s2)); }
 
 body {
   margin: 0;
@@ -170,6 +172,10 @@ b, strong { font-weight: 600; }
 button, input, select, textarea { font: inherit; color: inherit; }
 input[type="file"] { max-width: 100%; font-size: var(--fs-sm); }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* Hidden until a keyboard reaches it: the first stop on every page, past the header and tabs to the page itself. */
+.skip-link { position: absolute; z-index: 20; top: var(--s2); left: var(--s2); display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s4); border-radius: var(--r-btn); background: var(--ink); color: var(--on-ink); font-weight: 600; text-decoration: none; transform: translateY(-200%); }
+.skip-link:focus { transform: none; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
@@ -553,7 +559,7 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 
 /* The day list: one row per step; only the open row shows its body, on a panel. */
 .daylist { margin: 0 calc(-1 * var(--s3)); }
-.row { scroll-margin-top: calc(var(--sticky-h) + var(--s2)); border-radius: var(--r-panel); transition: background-color var(--t-state) var(--ease); }
+.row { border-radius: var(--r-panel); transition: background-color var(--t-state) var(--ease); }
 .row.is-open { background: var(--panel); }
 .row-t { margin: 0; font: inherit; letter-spacing: normal; }
 .row-h {
@@ -613,6 +619,7 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 .builds a { color: var(--ink); }
 
 .points { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.points + p { margin-top: var(--s4); }
 .points li { position: relative; margin: 0; padding-left: var(--s5); }
 .points li::before { content: ""; position: absolute; left: 0; top: 0.75em; width: 9px; height: 2px; border-radius: 2px; background: var(--s); }
 
@@ -635,7 +642,7 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 .lesson-h::before { content: counter(lesson) ". "; color: var(--s); }
 .lesson p { margin: 0 0 var(--s2); }
 :is(.row, .reader) details.ask { margin: var(--s2) 0 0; padding: 0 var(--s4); border-radius: var(--r-btn); background: color-mix(in srgb, var(--s) var(--tint), var(--ground)); }
-.ask > summary { font-weight: 400; }
+.ask > summary { align-items: baseline; font-weight: 400; }
 .ask .answer { margin: 0; padding: 0 0 var(--s3) var(--s5); }
 .next a { color: var(--ink); }
 div.example { border-radius: var(--r-btn); background: var(--ground); }
@@ -759,6 +766,7 @@ div.example .steps { padding-top: var(--s4); }
 .due-text { margin: 0 0 var(--s2); overflow-wrap: anywhere; }
 .due-meta { display: flex; flex-wrap: wrap; gap: 0 var(--s3); margin: calc(-1 * var(--s1)) 0 var(--s2); }
 .due-meta .tag { margin-left: 0; }
+.due-go { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0 0 var(--s2); }
 
 /* Sticky bar: appears once the heading scrolls away; tapping it goes back to the open row. */
 .sticky {
@@ -787,7 +795,8 @@ div.example .steps { padding-top: var(--s4); }
 .q:first-child, .grp + .q { border-top: 0; }
 :is(.row, .reader) details.q { margin: 0; }
 .q > summary { align-items: baseline; padding: var(--s3) 0; font-weight: 400; }
-.q > summary::before { align-self: flex-start; margin-top: 0.55em; }
+/* A question that wraps keeps its chevron by the first line. */
+.q > summary::before, .ask > summary::before { align-self: flex-start; margin-top: 0.55em; }
 .q-text { flex: 1; min-width: 0; }
 .tag.mark { margin-left: var(--s3); }
 .tag.mark.is-got { color: var(--easy); }
@@ -817,7 +826,8 @@ a.ext svg.icon { width: 14px; height: 14px; margin-left: 3px; vertical-align: -1
 @media (min-width: 1100px) {
   main.page:has(.day-grid), .site-header:has(~ main .day-grid) { max-width: calc(1056px + 2 * var(--gutter)); }
   .day-grid { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 660px); gap: var(--s8); align-items: start; }
-  .day-h { font-size: 4.5rem; }
+  /* "Day 1xx" fits beside both arrows in the 280-340px column at the phone size, on one line. */
+  .day-h { white-space: nowrap; }
   .reader { margin-top: var(--s7); padding: var(--s7) var(--s7) var(--s8); border-radius: 20px; background: var(--panel); scroll-margin-top: var(--s5); }
   .reader-h { margin: 0; font: 700 2rem/1.05 var(--font-display); letter-spacing: -0.025em; text-wrap: balance; }
   .reader-sub { display: flex; gap: var(--s3); align-items: baseline; margin: var(--s3) 0 var(--s6); font-size: var(--fs-sm); color: var(--muted); }
