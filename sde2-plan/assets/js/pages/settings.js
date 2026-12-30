@@ -1,5 +1,5 @@
 import { exportJSON, importJSON } from "../sync.js";
-import { el, getState, commit, renderHeader } from "./common.js";
+import { el, getState, commit, renderHeader, storyBankLink } from "./common.js";
 import { todayIST } from "../dates.js";
 import { isValidRepo, getToken, getRepo, saveRepo, saveToken, forgetToken, syncNow, getStatus, onStatus, describe, lastSync, formatIST } from "./syncwire.js";
 
@@ -125,5 +125,12 @@ document.getElementById("app").replaceChildren(
     el("p", {}, el("button", { type: "button", class: "btn", onclick: download, text: "Export progress" })),
     field("import", "Import a progress file", el("input", { id: "import", type: "file", accept: "application/json,.json", onchange: importFile })),
     backupMessage,
+  ),
+  el(
+    "section",
+    { class: "box" },
+    el("h2", { text: "Story bank" }),
+    el("p", { class: "small", text: "Your own answers for behavioural rounds, kept private. The plan's behavioural days link here too." }),
+    storyBankLink(),
   ),
 );

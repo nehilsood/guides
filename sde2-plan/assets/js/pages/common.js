@@ -4,6 +4,7 @@ import { startSync, scheduleSync, onStatus, getStatus, describe } from "./syncwi
 import { icon } from "./icons.js";
 import { plain, longDate } from "../format.js";
 import { RATING_WORD } from "../lessons.js";
+import { VIEW_KEY, flipView } from "../view.js";
 
 export const today = () => todayIST(new Date());
 export const now = () => Date.now();
@@ -238,10 +239,15 @@ const NAV = [
   ["Today", "day.html", "today"],
   ["Revise", "revise.html", "revise"],
   ["Outline", "outline.html", "outline"],
-  ["Stories", "stories.html", "stories"],
 ];
 
-// Five tabs (a bottom bar on phones, a rail on wide screens); Settings sits top right by the sync status.
+// The Story bank is not a tab: the plan reaches it on its behavioural days, from Day 127. Those blocks and Settings
+// link to it.
+export const storyBankLink = () =>
+  el("p", { class: "story-link" }, icon("stories"), el("a", { class: "more", href: "stories.html", text: "Open your Story bank" }));
+
+// Four tabs (a bottom bar on phones, a rail on wide screens). Sync status and Settings are the site's own controls:
+// one slim row at the top under 1024px, the foot of the rail from there. No title bar: the tab names the site.
 export const renderHeader = (active) => {
   const here = (href) => (href === active ? "page" : null);
   const tabs = el(
@@ -250,13 +256,42 @@ export const renderHeader = (active) => {
     NAV.map(([label, href, name]) => el("a", { href, "aria-current": here(href) }, icon(name), el("span", { text: label }))),
   );
   const settings = el("a", { class: "icon-btn", href: "settings.html", "aria-label": "Settings", "aria-current": here("settings.html") }, icon("settings"));
+  // On the day page, Zen is in the top bar under 1100px; from there it sits on the reading panel (day.js).
+  const zen = active === "day.html" ? zenButton() : null;
+  if (zen) document.addEventListener("keydown", (e) => e.key === "Escape" && zen.getAttribute("aria-pressed") === "true" && zen.click());
   document.getElementById("site-header").append(
     el("a", { class: "skip-link", href: "#app", text: "Skip to content" }),
-    el("a", { class: "brand", href: "index.html" }, icon("mark"), el("span", { text: "SDE2 plan" })),
-    el("div", { class: "top-right" }, syncStatus(), settings),
+    el("div", { class: "site-tools" }, syncStatus(), zen, settings),
+    viewButton("no-menu", "menu", "Hide the menu"),
     tabs,
   );
 };
+
+// A button that puts one part of the view away and brings it back. Each sits on the part it puts away (plan.css).
+// The choice is saved on this device, and theme.js applies it before the next page's first paint. With `text` it is
+// a worded button; without, an icon. A part can have a button in two places, so a click repaints every one.
+export const viewButton = (part, name, title, text) => {
+  const root = document.documentElement;
+  const button = el("button", { type: "button", class: `${text ? "btn" : "icon-btn"} view-${part}`, "data-f": `view-${part}`, title, "aria-label": text ? null : title }, icon(name), text ? el("span", { text }) : null);
+  const paint = () => {
+    const away = String((root.dataset.view ?? "").split(" ").includes(part));
+    for (const b of [button, ...document.querySelectorAll(`.view-${part}`)]) b.setAttribute("aria-pressed", away);
+  };
+  button.onclick = () => {
+    const view = flipView(root.dataset.view ?? "", part);
+    if (view) root.dataset.view = view;
+    else delete root.dataset.view;
+    try {
+      if (view) localStorage.setItem(VIEW_KEY, view);
+      else localStorage.removeItem(VIEW_KEY);
+    } catch { /* storage blocked: the view lasts for this page */ }
+    paint();
+  };
+  paint();
+  return button;
+};
+
+export const zenButton = () => viewButton("zen", "zen", "Show only what you are reading. Esc turns it off.", "Zen");
 
 const SYNC_WORDS = { off: "Off", syncing: "Saving", synced: "Synced", error: "Not synced" };
 

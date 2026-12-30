@@ -63,3 +63,41 @@ def test_build_refuses_a_folder_with_files_in_it(tmp_path):
     assert r.returncode == 1
     assert "isn't empty" in r.stderr
     assert keep.read_text() == "mine" and len(list(tmp_path.iterdir())) == 1
+
+
+@pytest.fixture
+def other_plan(tmp_path):
+    """A second checkout of the plan with one file main's site does not have, as a branch's worktree would be.
+
+    The plan's own checks follow its cards' links into the guide workspaces beside it, so the copy gets links to them.
+    """
+    for workspace in SITE.parent.iterdir():
+        if workspace.is_dir() and workspace.name != "sde2-plan":
+            (tmp_path / workspace.name).symlink_to(workspace)
+    plan = tmp_path / "plan"
+    subprocess.run(["git", "clone", "-q", str(SITE.parent / "sde2-plan"), str(plan)], check=True)
+    (plan / "site" / "zz-plan-from-marker.txt").write_text("from the other checkout")
+    return plan
+
+
+def test_build_reads_the_plan_from_another_checkout(tmp_path, other_plan):
+    # A branch's site can be built and looked at before it is merged: the plan comes from the folder named.
+    out = tmp_path / "site"
+    r = run("--build", str(out), "--plan-from", str(other_plan))
+    assert r.returncode == 0, r.stderr
+    assert (out / "sde2-plan" / "zz-plan-from-marker.txt").read_text() == "from the other checkout"
+
+
+def test_dry_run_counts_the_changed_files_of_each_workspace(other_plan):
+    # A publish sends every workspace's waiting changes, not only the one being worked on: each is named with its count.
+    r = run("--dry-run", "--plan-from", str(other_plan))
+    assert r.returncode == 0, r.stderr
+    assert "Changes by workspace:" in r.stdout
+    counts = dict(reversed(line.split()) for line in r.stdout.split("Changes by workspace:")[1].splitlines() if len(line.split()) == 2 and line.split()[0].isdigit())
+    assert int(counts["sde2-plan"]) >= 1, r.stdout
+
+
+def test_a_publish_never_reads_the_plan_from_another_checkout(tmp_path):
+    r = run("--plan-from", str(tmp_path))
+    assert r.returncode == 2
+    assert "usage" in r.stderr

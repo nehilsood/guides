@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Critic a Group Replaced</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 108 · extra · Day 101 · about 10 minutes</div>
+    <h1>The critic a group replaced</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-76">AI Agent Engineering Interview #76 · The GRPO Free-Lunch Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Every episode of our tool-using agent is expensive to run. Since we swapped PPO for GRPO, training the 8B model finally fits in GPU memory, and the team calls it a free win. What did we give up, and where will the cost come back?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on Day 80. Both methods push up the probability of answers that did better than expected. PPO trains a second network to predict what to expect; GRPO runs the same task several times and takes the average. A <b>rollout</b> is one complete attempt, which for an agent means every tool call from start to finish.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “It's PPO minus a network: the same training on a smaller bill.”</p>
+      <p><strong>Trap B:</strong> “If the signal is noisy, make the group bigger.”</p>
+      <p>Trap A misses what the network was doing. Trap B buys more of the most expensive thing in the system.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“GRPO removed the critic, the trained network that predicts how well an attempt will go. For a full 8B critic that's about 128 GB of weights, gradients and optimiser state. In its place, each task is attempted, say, eight times and scored against the group's average.</p>
+      <p>The bill moves to rollouts and signal. For the same number of episodes I cover fewer tasks. Every step in an episode gets the same score, so a mistake that sinks the episode marks down its good steps too. And if all eight pass or all eight fail, the advantages are zero and those episodes teach nothing.</p>
+      <p>So I'd measure the share of dead groups, keep tasks the agent sometimes solves, drop infrastructure failures instead of scoring them zero, and keep PPO on the table if per-step credit matters more than memory.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A fishing company wants its skippers to learn. One way is to employ a forecaster, who says before and during each trip what a boat should catch from here. Come home with more than forecast and you did something right. The forecaster draws a salary and is sometimes wrong, but can say at noon that the morning's choice of water was a mistake.</p>
+    <p>The other way is to sack the forecaster and send eight boats to the same water on the same day. A boat that beats the fleet's average did well. If all eight come back empty, you've paid for eight trips and learned nothing about who fished better. And one number for the whole day can't say which hour cost the catch.</p>
+    <p>The forecaster is the <b>critic</b>, also called the value model. The fleet is GRPO's <b>group</b>. How far a result lands above or below what was expected is the <b>advantage</b>.</p>
+    <div class="think"><b>Think about it.</b> Your agent solves a task 1 time in 10. You run a group of eight. How often do all eight fail? 0.9 multiplied by itself eight times is 0.43, so 43% of those groups teach nothing.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: what left, and what arrived</h2>
+    <ol>
+      <li><b>What left.</b> The <a href="https://arxiv.org/abs/2402.03300">paper that introduced GRPO</a> says PPO's critic, or value function, is “typically another model of comparable size as the policy model”. It is trained, so it needs an optimiser's memory. <a href="0034-the-optimizer-that-outgrew-the-gpu.html">Guide 34</a> counted 16 bytes per parameter for mixed-precision Adam: 128 GB for 8 billion, before activations, once for the policy and again for the critic.</li>
+      <li><b>What stayed.</b> The policy still trains. The frozen reference model stays if you keep the KL penalty (<a href="0045-the-penalty-that-kept-the-reward-honest.html">guide 45</a>); so does any reward model.</li>
+      <li><b>What arrived: repeat attempts.</b> A budget of 64 episodes can cover 64 different tasks with a critic, but only 8 with groups of eight (our arithmetic).</li>
+      <li><b>One score for the whole episode.</b> GRPO gives every token in an attempt the same advantage. An episode in ALFWorld, a simulated household, can run to 50 steps and over 20,000 tokens, <a href="https://arxiv.org/abs/2505.10978">GiGPO's authors</a> note.</li>
+      <li><b>Dead groups.</b> When every attempt gets the same reward, nobody beats the average. This is a big share of real data: before training its 32B model, <a href="https://arxiv.org/abs/2505.22312">Skywork-OR1</a> tried each maths problem 16 times and dropped 20.7% that never passed and 42.0% that always did.</li>
+    </ol>
+    <p><b>How often a group of eight is dead</b>, if attempts are independent (our arithmetic: all pass plus all fail):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Agent's pass rate on the task</th><th>Dead groups</th></tr></thead>
+        <tbody>
+          <tr><td>2%</td><td class="num">85%</td></tr>
+          <tr><td>10%</td><td class="num">43%</td></tr>
+          <tr><td>50%</td><td class="num">1%</td></tr>
+          <tr><td>90%</td><td class="num">43%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Doubling the group to 16 leaves 72% dead at 2%, 19% at 10%.</p>
+    <p><b>What to do about it.</b></p>
+    <ul>
+      <li><b>Get some per-step credit back.</b> GiGPO finds moments where several attempts stood in the same state, such as the same search page, and compares what each did next. No critic is needed.</li>
+      <li><b>Keep broken tools out of the score.</b> Seven attempts pass and one times out, scored 0. The average is 0.875 and the spread 0.33, so dividing by the spread gives the timeout −2.65 and each pass +0.38. Drop the attempt, or rerun it (our suggestion).</li>
+      <li><b>Choose tasks the agent sometimes solves.</b> Filter before training as Skywork did, or during it: <a href="https://arxiv.org/abs/2503.14476">DAPO</a> keeps sampling until the batch holds only prompts with mixed results.</li>
+      <li><b>Lift the floor.</b> If nearly everything fails, warm up on worked solutions first (<a href="0081-the-warm-start-that-narrowed-the-search.html">guide 81</a>), or give partial credit such as the share of tests passed.</li>
+    </ul>
+    <p><b>Worked example, with real numbers.</b> ALFWorld success rates (%, three seeds), groups of eight for the last two:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Method</th><th>1.5B model</th><th>7B model</th></tr></thead>
+        <tbody>
+          <tr><td>PPO, with a critic</td><td class="num">54.4 ± 3.1</td><td class="num">80.4 ± 2.7</td></tr>
+          <tr><td>GRPO</td><td class="num">72.8 ± 3.6</td><td class="num">77.6 ± 5.2</td></tr>
+          <tr><td>GiGPO</td><td class="num">86.7 ± 1.7</td><td class="num">90.8 ± 1.3</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>GRPO was far ahead on the small model and level with PPO on the larger one. GiGPO's step-by-step comparison beat both.</p>
+    <p><b>Where the premise outruns the evidence.</b> The 128 GB assumes a critic as big as the policy, and every weight trained. InstructGPT ran a 175B policy <a href="https://arxiv.org/abs/2203.02155">with a 6B value function</a>, so a smaller critic is a third option. PPO isn't obsolete for agents either: <a href="https://arxiv.org/abs/2506.15841">MEM1</a> (<a href="0107-the-summary-only-its-author-could-read.html">guide 107</a>) used it because “it computes token-level advantages, bringing stability to the training process”. Nor is the critic a sure judge of each step: the GRPO paper says that usually only the last token gets a reward, which “may complicate” learning a value accurate at each token.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">When would you keep PPO?</p><p>When per-step credit matters and memory allows it. MEM1, an agent trained to keep a constant-size memory, used PPO for its token-level advantages. A critic smaller than the policy cuts the memory cost: InstructGPT used a 6B one for a 175B policy.</p></div>
+      <div class="fu" id="fu-2"><p class="q">Does GRPO always cost more rollouts?</p><p>No. You can run the same number of episodes; they cover fewer tasks, because each task is repeated. The waste comes from groups where every attempt gets the same reward, so track that share.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Half your groups are all failures. What do you change first?</p><p>The task mix. Postpone tasks the agent never solves, add easier ones, and give partial credit where a program can measure it. If nearly everything fails, warm up on worked solutions first.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>What does GRPO remove from PPO, and what does it use instead?</summary><p>The critic, or value model: a second trained network, often about the policy's size, that predicts how well an attempt will go. GRPO attempts each task several times and measures each attempt against the group's average.</p></details>
+      <details class="cy" id="cy-2"><summary>All eight attempts at a task fail. What does GRPO learn from them?</summary><p>Nothing useful. Every reward equals the group average, so every advantage is zero and the eight episodes push no action up or down. The same happens when all eight pass.</p></details>
+      <details class="cy" id="cy-3"><summary>In a group of eight, seven pass and one hits a network timeout scored as 0. What goes wrong?</summary><p>The timeout gets an advantage of about −2.65 against +0.38 for each pass, so the strongest push in the group punishes actions that may have been fine. Exclude or rerun attempts that failed for infrastructure reasons.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2402.03300">DeepSeekMath</a> (2024): Section 4.1, why GRPO drops the value model.</li>
+      <li><a href="https://arxiv.org/abs/2505.10978">GiGPO</a> (2025): Figure 1 and Table 1, per-step credit without a critic.</li>
+      <li><a href="https://arxiv.org/abs/2505.22312">Skywork Open Reasoner 1</a> (2025): Section 6.2, filtering by pass rate.</li>
+      <li><a href="https://arxiv.org/abs/2503.14476">DAPO</a> (2025): Section 3.2, refilling the batch as you train.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-76">AI Interview Prep, AI Agent Engineering Interview #76</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

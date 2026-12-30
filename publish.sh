@@ -4,6 +4,10 @@
 #   ./publish.sh                  sync, check, show the diff, ask, commit, push
 #   ./publish.sh --dry-run        sync and check into a temporary copy, show the diff; this repo is left as it is
 #   ./publish.sh --build <folder> sync and check into <folder> (new or empty), to look at the site before publishing
+#   --plan-from <checkout>        after --dry-run or --build: take the SDE2 plan from another checkout of it, such as
+#                                 a branch's worktree, to see that branch's site before it is merged. The checkout
+#                                 sits beside the guide workspaces, as a worktree here does: its checks follow links
+#                                 into them
 #
 # Sources are the sibling folders in ~/personal/study-guides. They are only read, never written.
 set -euo pipefail
@@ -11,12 +15,19 @@ set -euo pipefail
 SITE="$(cd "$(dirname "$0")" && pwd)"
 SRC="$(dirname "$SITE")"
 MODE=publish
+PLAN="$SRC/sde2-plan"
+usage() { echo "usage: publish.sh [--dry-run | --build <folder>] [--plan-from <checkout>]" >&2; exit 2; }
 case "${1:-}" in
   "") ;;
-  --dry-run) MODE=dry ;;
-  --build) MODE=build; OUT="${2:?usage: publish.sh --build <folder>}" ;;
-  *) echo "usage: publish.sh [--dry-run | --build <folder>]" >&2; exit 2 ;;
+  --dry-run) MODE=dry; shift ;;
+  --build) MODE=build; OUT="${2:?usage: publish.sh --build <folder>}"; shift 2 ;;
+  *) usage ;;
 esac
+# A publish always takes the plan from its own checkout: only a look at the site may take it from elsewhere.
+if [[ $# -gt 0 ]]; then
+  [[ $1 == --plan-from && $# -eq 2 ]] || usage
+  PLAN="$2"
+fi
 
 # Where the site is assembled: this repo for a publish, otherwise a copy of its last commit.
 DEST="$SITE"
@@ -48,7 +59,7 @@ done
 python3 "$SITE/tools/flow_privacy.py" "$SRC/resume-mastery"
 
 echo "check: sde2-plan card rules and tests"
-(cd "$SRC/sde2-plan" && .githooks/pre-commit) || {
+(cd "$PLAN" && .githooks/pre-commit) || {
   echo "sde2-plan checks failed; fix them there, then publish again" >&2
   exit 1
 }
@@ -66,7 +77,7 @@ echo "sync: agent-questions"
 sync --exclude README.md --exclude docs/ --exclude tools/ --exclude tests/ --exclude .superpowers/ --exclude .pytest_cache/ --exclude .git/ --exclude .gitignore "$SRC/agent-questions/" "$DEST/agent-questions/"
 
 echo "sync: sde2-plan"
-sync "$SRC/sde2-plan/site/" "$DEST/sde2-plan/"
+sync "$PLAN/site/" "$DEST/sde2-plan/"
 
 python3 "$SITE/tools/check.py" "$DEST"
 
@@ -74,6 +85,13 @@ if [[ $MODE == build ]]; then
   echo "Built $DEST"
   exit 0
 fi
+
+# What is staged: a count of files for each workspace, so one that is waiting unnoticed is seen, then the list's end.
+show_changes() {
+  echo "Changes by workspace:"
+  git -C "$SITE" diff --cached --name-only | cut -d/ -f1 | sort | uniq -c
+  git -C "$SITE" diff --cached --stat | tail -25
+}
 
 # A dry run compares the copy with the last publish through a scratch index, so this repo's index and files stay as
 # they are.
@@ -83,7 +101,7 @@ if [[ $MODE == dry ]]; then
   if git -C "$SITE" diff --cached --quiet; then
     echo "Nothing changed since the last publish."
   else
-    git -C "$SITE" diff --cached --stat | tail -25
+    show_changes
     echo "Dry run: nothing committed."
   fi
   unset GIT_INDEX_FILE
@@ -105,7 +123,7 @@ if git diff --cached --quiet; then
   echo "Nothing changed since the last publish."
   exit 0
 fi
-git diff --cached --stat | tail -25
+show_changes
 
 read -r -p "Publish these changes as $email? [y/N] " answer
 if [[ "$answer" != [yY] ]]; then

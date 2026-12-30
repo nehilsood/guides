@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Summary Only Its Author Could Read</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 107 · extra · Day 99 · about 10 minutes</div>
+    <h1>The summary only its author could read</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-67">AI Agent Engineering Interview #67 · The Self-Compression Paradox</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Our agent solves more tasks since we trained it to compress its own context. How would you show the summaries deserve the credit? And what could it have been trained on, when nobody can say what the right summary was?”
+      <small>Senior AI Engineer interview, Google DeepMind</small>
+    </div>
+    <p>This builds on <a href="0007-the-step-it-did-twice.html">guide 7</a>, where an agent <b>compacts</b>: when its history gets long, it swaps the old part for a summary and carries on. There the summary came from a prompt. Here the summariser is trained, with the reinforcement learning (RL) of Day 80: attempts that earn a reward become likelier.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “Get a stronger model to write reference summaries and train ours to match them.”</p>
+      <p><strong>Trap B:</strong> “Reward the agent for finishing tasks. If more tasks pass, the summaries improved.”</p>
+      <p>Trap A rewards sounding like the stronger model, which never had to finish the task from its own summary, so nothing checks that the next step can run. Trap B trains on the right thing and then reads too much into it: when one model writes the summary and also acts on it, training changes both jobs at once.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Training changed two jobs at once, writing the summary and acting on it, so a higher score can't say which improved. I'd cross old and new: each summariser, old and trained, feeding each agent, old and trained, on the same tasks. If the new summaries help the old agent too, they're better summaries. If they only help the agent they were trained with, it's a private shorthand. I'd also count steps, since rework can eat the saving, and compare with hiding old tool outputs and with not compressing.</p>
+      <p>To train without a right summary, I'd reward the outcome. The agent works until its context is nearly full, writes a summary, continues from that summary alone, and the task's pass or fail trains the summary's tokens along with the actions. I'd force the compaction at a token limit, or charge for tokens, so that keeping everything never pays.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>In a rally, the co-driver reads out <b>pace notes</b>: miles of road squeezed into a few words per bend, such as “left four, tightens”. Nobody can mark a set of pace notes right or wrong at a desk. You find out by driving on them.</p>
+    <p>A crew spends a winter practising together, and their times drop. Were the notes better, or the driving? The stopwatch can't tell you, because both changed over the same winter. So the team borrows last year's driver and hands them the new notes. If they go faster too, the notes improved. If they're lost by the third bend, the notes only work for the one driver who knows what the co-driver means.</p>
+    <p>The notes are the summary, the driver is the <b>actor</b> (the agent when it chooses its next action), and the co-driver is the <b>compressor</b>. Lending the notes to another driver is a <b>swap test</b>.</p>
+    <div class="think"><b>Think about it.</b> A trained agent goes from 40% to 58% of tasks solved. You give its new summaries to the old agent, which scores 41%, against 40% on its own summaries. Did the notes improve? Not for the old driver.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: train on the result, then find the cause</h2>
+    <ol>
+      <li><b>Let the task grade the summary.</b> <a href="https://arxiv.org/abs/2510.06727">SUPO</a> (2025) resets the context to the original prompt plus a summary whenever it passes a limit, then trains the tool calls and the summaries together from the final reward, with a relative of Day 80's GRPO. On 100 held-out web-research questions, its agent went from 31% to 53%. Plain GRPO, with one context of the same size and no summaries, went from 28% to 39%.</li>
+      <li><b>Don't let “keep everything” win.</b> If compacting is optional and only success pays, the safe habit is to never compact. SUPO removes the choice: compaction fires at 95% of the working context. <a href="https://arxiv.org/abs/2506.15841">MEM1</a> (2025) goes further and drops earlier turns at every step, leaving the agent an internal note it rewrites. If your agent may choose, put a price on tokens in the reward (our suggestion).</li>
+      <li><b>Cross old with new.</b> Run all four pairs of summariser and actor on the same tasks.</li>
+      <li><b>Or hold the actor still from the start.</b> <a href="https://arxiv.org/abs/2510.00615">ACON</a> (2025) keeps the agent fixed. It finds tasks solved with the full context but failed with the compressed one, asks a model what the summary lost, and rewrites the summariser's instructions. In its main tests the agent stays GPT-4.1, so a gain points to the summaries. Smaller models trained to imitate the improved summariser kept over 95% of its performance. With gpt-5-chat in both jobs, the same instructions scored 62.5%, against 58.9% for a plain prompt and 66.7% for no compression.</li>
+      <li><b>Keep the cheap rivals in the table.</b> Compare with no compression, with keeping only the latest turns, and with hiding old tool outputs (<a href="0006-the-summary-that-cost-more.html">guide 6</a>).</li>
+    </ol>
+    <p><b>Real numbers for step 5</b>, from ACON's 168 AppWorld tasks (everyday phone-app chores):</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>History handling</th><th>Accuracy (%)</th><th>Steps</th><th>Peak tokens (longest context reached)</th></tr></thead>
+        <tbody>
+          <tr><td>No compression</td><td class="num">56.0</td><td class="num">16.1</td><td class="num">9,930</td></tr>
+          <tr><td>Keep the latest turns only</td><td class="num">45.8</td><td class="num">28.5</td><td class="num">6,730</td></tr>
+          <tr><td>Plain “summarise this” prompt</td><td class="num">43.5</td><td class="num">24.0</td><td class="num">6,930</td></tr>
+          <tr><td>ACON's improved instructions</td><td class="num">56.5</td><td class="num">22.8</td><td class="num">7,330</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Peak tokens alone would crown the second row, which takes 76% more steps and fails more often. Even ACON's best row takes 41% more steps than no compression.</p>
+    <p><b>Worked example, an illustration with my own numbers:</b> the swap, 400 tasks per cell.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Old summaries</th><th>Trained summaries</th></tr></thead>
+        <tbody>
+          <tr><td>Old actor</td><td class="num">40%</td><td class="num">41%</td></tr>
+          <tr><td>Trained actor</td><td class="num">50%</td><td class="num">58%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Of the 18 points gained, 10 come from the actor alone and 1 from the summaries alone. The other 7 appear only when the trained pair work together. Chance moves the gap between two cells by about 3.5 points, so the 1 could be nothing; it moves that 7 by about 5, so run more tasks before calling it private shorthand.</p>
+    <p><b>Where the premise outruns the evidence.</b> The private-shorthand risk is sound reasoning, not a measured result: neither SUPO nor MEM1 reports a swap test. SUPO does show sample summaries that improved in a way anyone could use. After training, one also noted the last pair compared, so the next stretch knew where to restart. And MEM1's context stays nearly constant with no reward for it, because its design discards old turns.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">You can't afford RL. What's the cheaper route?</p><p>Improve the summariser's instructions instead. ACON compares runs that passed with full context and failed with compressed context, asks a model what went missing, and edits the prompt. Smaller models then learned to imitate the result, keeping over 95% of its performance.</p></div>
+      <div class="fu" id="fu-2"><p class="q">The agent model is being replaced next quarter. Does the trained compressor survive?</p><p>Test it: put the new agent on the old compressor's summaries and compare with the new agent's own. Plain-language instructions have weak evidence of carrying over: ACON's, tuned with GPT-4.1, scored 62.5% with gpt-5-chat in both jobs, against 58.9% for a plain prompt and 66.7% for no compression. Trained weights need the swap test.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>There is no correct summary to copy. What do you train a compressor on?</summary><p>Whether the agent finishes the task when it continues from the summary. The pass or fail reward trains the summary's tokens, with compaction forced at a token limit or tokens priced in, so keeping everything doesn't win.</p></details>
+      <details class="cy" id="cy-2"><summary>One model writes the summaries and acts on them, and success rises after training. Name three possible causes.</summary><p>It writes better summaries, it acts better whatever the summary says, or it has learned to read its own shorthand. Pairing old and trained summarisers with old and trained actors on the same tasks separates them.</p></details>
+      <details class="cy" id="cy-3"><summary>Peak tokens fall by a third but steps per task rise by three quarters. Is that a saving?</summary><p>Not by itself. The agent may be redoing work it forgot. Compare total tokens and success per task, not the peak: in ACON's AppWorld test, keeping only the latest turns cut the peak, took 76% more steps and solved fewer tasks.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2510.06727">SUPO</a> (2025): Section 3 for training through summaries, Table 2 for summaries before and after.</li>
+      <li><a href="https://arxiv.org/abs/2510.00615">ACON</a> (2025): Section 3.3 for learning from paired runs, Table 1 for the baselines.</li>
+      <li><a href="https://arxiv.org/abs/2506.15841">MEM1</a> (2025): an agent trained to work from one rewritten note.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-67">AI Interview Prep, AI Agent Engineering Interview #67</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

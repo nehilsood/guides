@@ -34,3 +34,6 @@ export const dayNumber = (dateStr) => {
 export const dateOf = (day) => format(DAY_ZERO + (day > LAST_DAY_BEFORE_BREAK ? day + BREAK_DAYS : day) * MS_PER_DAY);
 
 export const addDays = (dateStr, n) => format(parse(dateStr) + n * MS_PER_DAY);
+
+// Monday is 1, Sunday is 7: the outline's calendar column.
+export const weekday = (dateStr) => new Date(parse(dateStr)).getUTCDay() || 7;

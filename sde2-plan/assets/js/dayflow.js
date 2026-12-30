@@ -101,6 +101,11 @@ export const dayFlow = (m) => {
   };
 };
 
+// The subject you are on, which colours Home's Today stop: the first unfinished row that belongs to a subject.
+// Practice rows (revise, self-test, close the day) never colour it, so it stays on the next block while you
+// revise, and turns neutral once every subject row is done.
+export const currentSubject = (flow) => flow.rows.find((r) => !r.done && r.subject !== "gen")?.subject ?? "gen";
+
 const doneIn = (flow, key) => flow.rows.find((r) => r.key === key)?.done === true;
 
 // Which row is open after a change: the current one on first draw; none, after a beat, when the day just
@@ -115,4 +120,13 @@ export const afterChange = (before, after, open, local = true) => {
     return after.rows.find((r) => r.key === open).holdsOpen ? { open, delay: 0 } : { open: after.current, delay: FOLD_DELAY };
   }
   return { open, delay: 0 };
+};
+
+// Some of the day's work is saved: Home's map and the outline call such a past day partly done.
+export const started = (flow) => flow.minutesDone > 0 || flow.rows.some((r) => r.done);
+
+// The tracks whose every block is finished, for the outline's ticks.
+export const doneTracks = (flow) => {
+  const blocks = flow.rows.filter((r) => r.kind === "block");
+  return new Set(blocks.filter((r) => blocks.every((o) => o.track !== r.track || o.done)).map((r) => r.track));
 };

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Examples That Were Right by Luck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 110 · extra · Day 106 · about 10 minutes</div>
+    <h1>The examples that were right by luck</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-71">AI Agent Engineering Interview #71 · The Outcome-Only Metric Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “Would you release this prompt? A few of its worked examples have the correct label under an explanation that doesn't support it. No person wrote them: an optimiser ran the pipeline and saved whichever runs the metric passed. On the dev set the prompt is 6 points better than the old one.”
+      <small>Senior AI Engineer interview, Google</small>
+    </div>
+    <p>This builds on <a href="0070-the-optimizer-that-only-saw-the-scores.html">guide 70</a>, where an optimiser rewrote a prompt from its scores, and on Day 101, where the examples in a prompt taught more than the rules did. Here a program picks those examples, and each one carries its reasoning as well as its answer. The <b>dev set</b> is the labelled data used to choose between versions.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “A right label means a good example, and these examples work. Ship.”</p>
+      <p><strong>Trap B:</strong> “Take out the bad ones and ship the rest.”</p>
+      <p>Trap A treats a right label as proof of a sound method. Trap B leaves the filter that let them in, and the 6 points were measured with those examples in the prompt, so they no longer describe what you're shipping.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“Not yet. The filter only looked at the final label, so it can't tell sound runs from lucky guesses. With three labels, a pure guess passes one time in three.</p>
+      <p>I wouldn't claim the bad examples must hurt: one study found models kept most of the benefit of worked examples even when the reasoning in them was invalid. But I can't tell whether my 6 points are skill or a shortcut the dev set happens to reward. The best test is a comparison on data the optimiser never saw, some of it from another source: the baseline, the current prompt, and one whose examples a person has read. To build that third one, I'd make the metric also require reasoning that supports the label, and run the optimiser again. I'd ship it only if it still beats the baseline.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>A well-digging firm builds its training manual from old job sheets. The rule is simple: if the crew struck water, the sheet goes in. One sheet reads, “Rock slopes towards the stream, reeds growing on the low side, dug there.” Another reads, “The hazel rod twitched, dug there.” Both struck water, so both go in.</p>
+    <p>In that valley there's water under most fields. The rod was right because almost any spot was right. New diggers do well from the manual while they stay in the valley. Then the firm wins a contract in dry country.</p>
+    <p>The job sheets are the optimiser's saved runs, or <b>traces</b>: the input, the reasoning and the answer. “Did they strike water?” is an <b>outcome-only metric</b>. Building examples from your own passing runs is called <b>bootstrapping</b>.</p>
+    <div class="think"><b>Think about it.</b> What would you add to the firm's rule? Not “ban hazel rods”. Ask of every sheet: does its reason explain why there was water here?</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: where luck gets in, and how to keep most out</h2>
+    <ol>
+      <li><b>How the examples are chosen.</b> <a href="https://arxiv.org/abs/2310.03714">DSPy</a>, a library that builds prompts from code, runs the pipeline on training inputs and uses the metric “to filter for multi-stage traces that together help the pipeline pass the metric”. That is rejection sampling, as in <a href="0029-the-filter-that-only-learned-from-wins.html">guide 29</a>. If the metric reads only the last step, so does the filter.</li>
+      <li><b>How much luck gets through.</b> An illustration with my own numbers: 300 tickets, three labels. The model truly works out 180 and guesses the other 120, so about 40 guesses pass. Of the 220 saved runs, 40 are luck: 18%. Pick four at random as examples, and there's a 55% chance that at least one is a lucky one.</li>
+      <li><b>Put the reasoning into the metric.</b> DSPy hands the metric the whole trace and lets it be a program of its own. Require both: the label is right, and the reasoning supports it. Use code where code can check, such as “the quoted sentence is in the ticket”, and a model as judge for the rest, tested first against examples you've marked by hand (<a href="0030-the-judge-that-could-be-pleased.html">guide 30</a>).</li>
+      <li><b>Optimise again, then compare three prompts</b> on held-out data: the baseline, the outcome-only winner and the checked one, read by a person. Include some data from another source, where a shortcut may stop working. A checked prompt that still beats the baseline can ship; if the gain shrinks by more than chance, it probably leaned on the bad examples. Score every prompt on the same examples: if only the new one is right on 24 of 200 and only the old one on 10, the gain is 7 points, give or take 6.</li>
+      <li><b>Don't let small batches name the winner.</b> At 70% accuracy, a score from 35 examples moves by about 8 points by chance, so the best of 20 equally good prompts will score about 84% on average (our arithmetic): the winner's curse of <a href="0032-the-score-that-only-went-down.html">guide 32</a>. <a href="https://arxiv.org/abs/2406.11695">MIPRO</a>, another optimiser, searches on small batches but rescores its best averages on the full set.</li>
+    </ol>
+    <div class="flows">
+      <div class="flow">
+        <div class="flow-label">The metric with a second gate</div>
+        <div class="strip"><span class="box">Run the pipeline</span><span class="arrow">→</span><span class="box">Label right?</span><span class="arrow">→</span><span class="box">Reasoning supports it?</span><span class="arrow">→</span><span class="box">Save as an example</span></div>
+      </div>
+    </div>
+    <p><b>Worked example, with real numbers: does bad reasoning in examples hurt?</b> <a href="https://arxiv.org/abs/2212.10001">Wang et al.</a> (2022) rewrote the examples in a maths prompt and tested text-davinci-002 on grade-school word problems:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Examples in the prompt</th><th>Answers right</th></tr></thead>
+        <tbody>
+          <tr><td>Answers only, no reasoning</td><td class="num">15.4%</td></tr>
+          <tr><td>Sound reasoning</td><td class="num">48.5%</td></tr>
+          <tr><td>Invalid reasoning, still about the question</td><td class="num">39.5%</td></tr>
+          <tr><td>Reasoning not about the question</td><td class="num">11.0%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Invalid steps cost 9 points and kept most of the benefit. Reasoning about something else entirely was worse than none.</p>
+    <p><b>Where the premise outruns the evidence.</b> That study, on an older model, found invalid reasoning hurt less than you'd guess. The stronger worry is a shared shortcut. <a href="https://arxiv.org/abs/2305.04388">Turpin et al.</a> (2023) reordered the choices in a prompt's examples so that the right answer was always “(A)”. Models drifted towards A, yet across the biases tested only 1 of 426 explanations they reviewed mentioned the cause. A dev set sharing the shortcut rewards it, and a reasoning check can miss it.</p>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">A prompt won its search on batches of 35, 5 points up, and shows no gain live. Why, and what's the cheap fix?</p><p>Probably the winner's curse: at 70% accuracy such a score moves by about 8 points by chance, and the top of many is partly luck. Search on small batches, rescore the few best in full, then run the finalist and the baseline on the same held-out examples. If only the new prompt is right on 24 of 200 and only the old one on 10, the gain is 7 points, give or take 6.</p></div>
+      <div class="fu" id="fu-2"><p class="q">With the reasoning check in place, the gain drops from 6 points to 1. Now what?</p><p>If that 5-point difference is bigger than chance on held-out data, most of the gain probably came from examples whose reasoning didn't hold up. Look for the shortcut in the cases only the old prompt gets right. Then decide whether 1 point is worth a longer prompt.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>Why does an outcome-only metric save examples with nonsense reasoning?</summary><p>It checks only the final label, and a guess is sometimes right: one time in three with three equally likely labels. Every lucky run passes the filter looking just like a sound one.</p></details>
+      <details class="cy" id="cy-2"><summary>What did Wang et al. find when the reasoning in a maths prompt's examples was invalid?</summary><p>Accuracy fell from 48.5% to 39.5%, still far above the 15.4% with no reasoning at all. When the reasoning wasn't about the question, it fell to 11.0%, worse than showing none.</p></details>
+      <details class="cy" id="cy-3"><summary>You delete the bad examples by hand. Why can't you quote the old 6-point gain?</summary><p>It was measured with those examples in the prompt. The edited prompt is a new version and needs its own score on held-out data, and the filter will let the same kind of example back in on the next run.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2212.10001">Towards Understanding Chain-of-Thought Prompting</a> (Wang et al., 2022): Section 4, the invalid-reasoning test.</li>
+      <li><a href="https://arxiv.org/abs/2310.03714">DSPy</a> (2023): Section 4, how passing runs become examples.</li>
+      <li><a href="https://arxiv.org/abs/2305.04388">Language Models Don't Always Say What They Think</a> (Turpin et al., 2023): explanations that hide the real cause.</li>
+      <li><a href="https://arxiv.org/abs/2406.11695">MIPRO</a> (2024): Section 4.3, small batches for the search, full scores for the finalists.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-71">AI Interview Prep, AI Agent Engineering Interview #71</a>, with a follow-up from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-72">#72</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>

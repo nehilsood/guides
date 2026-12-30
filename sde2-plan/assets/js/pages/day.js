@@ -4,7 +4,7 @@ import { dayFlow, afterChange, FOLD_DELAY, shortLabel } from "../dayflow.js";
 import { SUBJECTS } from "../subjects.js";
 import { setSolved, setMinutes, setFlag, setResult, setDay, rate, setHelp, showAnswer, hideHelp } from "../store.js";
 import { guideOf, isLastPart, labelOf, skipPart, tickPart } from "../lessons.js";
-import { el, busy, getState, commit, loadData, renderHeader, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, dayRefs, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
+import { el, busy, getState, commit, loadData, renderHeader, viewButton, zenButton, storyBankLink, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, dayRefs, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
 import { lessonBody, cardKey, takeFocus } from "./lessoncard.js";
 import { worksReviseRow } from "../wording.js";
 import { icon, ring } from "./icons.js";
@@ -450,6 +450,8 @@ let lastFlow = null;
 let advance = null;
 // Set by the reader's own change, so the next draw may move rows; a sync redraw leaves them where they are.
 let local = false;
+// The first draw is marked, so the line draws in once and a redraw does not replay it.
+let drawn = false;
 // When the day is marked done, the bar's sweep waits until the reader is back at the top to see it.
 let sweepPending = false;
 
@@ -480,11 +482,14 @@ const row = (r, isCurrent, body, onToggle) => {
   );
 };
 
-// The open row on a wide screen: its title, subject and minutes, then its body.
+// The open row on a wide screen: its title, subject and minutes, then its body. The two buttons sit on its corners:
+// the day's list is put away from the edge nearest the list, and Zen from the far corner.
 const reader = (r, body, dayDone) =>
   el(
     "article",
-    { class: `reader${r ? ` s-${r.subject}` : ""}`, "data-k": "reader" },
+    { class: `anim reader${r ? ` s-${r.subject}${r.done ? " is-done" : ""}` : ""}`, "data-k": "reader", style: { "--fill": String(r?.progress ?? 0) } },
+    viewButton("no-list", "rows", "Hide the day's list"),
+    zenButton(),
     r
       ? [
           el("h2", { class: "reader-h", tabindex: "-1", text: r.title }),
@@ -618,16 +623,26 @@ const build = (data, m, flow, mutate, redraw) => {
   const bodyOf = (r) =>
     r.kind === "revise" ? reviseBody(m, mutate)
     : r.kind === "lesson" ? lessonBody(lessons.get(r.key), mutate, redraw)
-    : r.kind === "block" ? blockBody(blocks.get(r.key), r, mutate, redraw)
+    : r.kind === "block" ? [r.track === "behavioural" ? storyBankLink() : null, blockBody(blocks.get(r.key), r, mutate, redraw)]
     : r.kind === "agent" ? agentBody(m.agent, mutate)
     : r.kind === "toread" ? toReadBody(m, mutate)
     : r.kind === "selftest" ? m.selftest.map((q) => question(q, m.baseline, mutate))
     : r.kind === "close" ? closeBody(m, mutate)
     : null;
+  // A row opened from deep in another would leave the reader as deep in the new one: the row above folds away (or
+  // the reading panel swaps what it holds) and the page stays scrolled where it was. Once that has settled, bring
+  // the opened row's start back under the bar. A row whose start is still in view stays where it is.
   const toggle = (key) => () => {
     clearTimeout(advance);
     open = open === key ? null : key;
     redraw();
+    if (!open) return;
+    const reduced = reducedMotion();
+    advance = setTimeout(() => {
+      const target = openTarget(document, key);
+      const bar = document.querySelector(".sticky:not([hidden])")?.getBoundingClientRect().bottom ?? 0;
+      if (target.getBoundingClientRect().top < bar) target.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+    }, reduced || wide.matches ? 0 : FOLD_DELAY);
   };
   const backToRow = () => {
     const key = open ?? flow.current;
@@ -637,18 +652,18 @@ const build = (data, m, flow, mutate, redraw) => {
   const swept = flow.done && !sweepPending;
   const side = wide.matches;
   const openRow = flow.rows.find((r) => r.key === open);
+  const first = !drawn;
+  drawn = true;
   return el(
     "div",
-    { class: "day-grid" },
+    { class: `day-grid${first ? " is-arriving" : ""}` },
     stickyBar(m, flow, swept, backToRow),
     el(
       "div",
       { class: "day-lead" },
-      heading(m, flow),
+      el("div", { class: "day-top" }, heading(m, flow), dayBar(flow, swept), summary(m, flow)),
       m.cardReadyBy ? el("div", { class: "box notice" }, el("p", {}, `Card ready by ${longDate(m.cardReadyBy)}. Until then each block shows its outline topic and DSA problems.`)) : null,
-      dayBar(flow, swept),
-      summary(m, flow),
-      el("div", { class: "daylist" }, flow.rows.map((r) => row(r, r.key === flow.current, side ? null : bodyOf(r), toggle(r.key)))),
+      el("div", { class: `anim daylist${swept ? " is-swept" : ""}`, "data-k": "daylist" }, flow.rows.map((r) => row(r, r.key === flow.current, side ? null : bodyOf(r), toggle(r.key)))),
     ),
     side ? reader(openRow, openRow && bodyOf(openRow), flow.done) : null,
   );
@@ -676,6 +691,14 @@ const whenIdle = (fn, delay) => {
 renderHeader("day.html");
 document.body.append(liveNote);
 document.addEventListener("keydown", (e) => wide.matches && cardKey(e));
+// Safari leaves a control that takes focus where it is when it is already in the window, even under the pinned bar
+// (the page's scroll-padding only counts when Safari has to scroll). Bring it out from under the bar.
+document.addEventListener("focusin", ({ target }) => {
+  const bar = document.querySelector(".sticky:not([hidden])");
+  if (!bar || bar.contains(target)) return;
+  const under = bar.getBoundingClientRect().bottom - target.getBoundingClientRect().top;
+  if (under > 0) scrollBy({ top: -under - 8, behavior: "instant" });
+});
 loadData()
   .then((data) => {
     const root = document.getElementById("app");

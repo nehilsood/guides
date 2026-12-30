@@ -81,7 +81,7 @@ const storyCard = (id, story, draw) => {
   };
   return el(
     "details",
-    { class: "box", "data-k": id, open: id === openId },
+    { class: "box story", "data-k": id, open: id === openId },
     el("summary", { text: story.title || "Untitled story" }),
     el("label", { class: "field", for: `${id}-title`, text: "Title" }),
     el("input", { id: `${id}-title`, class: "text-input", type: "text", value: story.title ?? "", oninput: (e) => saveLater({ title: e.target.value }), onblur: flushPending }),

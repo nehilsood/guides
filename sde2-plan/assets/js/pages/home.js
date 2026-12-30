@@ -1,12 +1,20 @@
 import { DAYS, dayNumber } from "../dates.js";
 import { homeModel, dayModel } from "../models.js";
-import { dayFlow } from "../dayflow.js";
+import { dayFlow, currentSubject, started } from "../dayflow.js";
 import { icon } from "./icons.js";
 import { SUBJECTS, subjectOf } from "../subjects.js";
 import { el, getState, loadData, renderHeader, showError, guarded, onExternalChange, today, todayDayClamped, longDate, fullDate, plain, sentence, barParts } from "./common.js";
 
 const SHOWN = ["hld", "lld", "ai", "cs"];
 const LEGEND = [["done", "done"], ["partial", "partly done"], ["today", "today"], ["missed", "missed"], ["catchup", "catch-up day"]];
+
+// The first draw is marked, so the line draws in once and a redraw (progress synced in) does not replay it.
+let drawn = false;
+const arriving = () => {
+  const first = !drawn;
+  drawn = true;
+  return first ? "home is-arriving" : "home";
+};
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -36,7 +44,6 @@ const heading = (m) =>
   : `Starts in ${m.daysToStart} days`;
 
 // Some of the day's work is saved: a minute counted or a row finished.
-const started = (flow) => flow.minutesDone > 0 || flow.rows.some((r) => r.done);
 
 // The day to do now (Day 0 before the start, Day 180 after the end): how far through it is, and the way in.
 const todayCard = (m, d, flow) => {
@@ -44,7 +51,7 @@ const todayCard = (m, d, flow) => {
   const action = outside || flow.done ? `Open Day ${d.day}` : started(flow) ? `Continue Day ${d.day}` : `Start Day ${d.day}`;
   return el(
     "section",
-    { class: "panel today-card", "aria-labelledby": "today-t" },
+    { class: `today-card s-${currentSubject(flow)}`, "aria-labelledby": "today-t" },
     el("h2", { id: "today-t", class: "today-t", text: plain(d.title) }),
     el("p", { class: "day-meta" }, el("b", { text: `${flow.minutesDone} of ${flow.totalMinutes} minutes` }), flow.done ? ` done. Day ${d.day} done.` : ` done. Next: ${sentence(plain(flow.next))}`),
     el("span", { class: "daybar mini", "aria-hidden": "true" }, barParts(flow, false, "mini")),
@@ -83,23 +90,28 @@ const render = ({ outline, cardsByDay, schedule, problemsById, lessonIndex }) =>
   const m = homeModel(outline, state, now, new Set(past.filter((day) => started(flowOf(day)))), cardsByDay);
   const due = m.dueCount + m.lessonVisits;
   const d = dayModel(todayDayClamped(), outline, cardsByDay, schedule, problemsById, state, now, lessonIndex);
+  const flow = dayFlow(d);
   return el(
     "div",
-    {},
+    { class: arriving() },
     el("h1", { text: heading(m) }),
     el("p", { class: "day-meta" }, m.phase === "finished" ? `${fullDate(now)}.` : `${fullDate(now)}. On track to finish ${dayMonth(m.expectedFinish)}.`),
-    todayCard(m, d, dayFlow(d)),
-    map(m),
-    el("h2", { text: "Progress" }),
-    bar("dsa", m.dsa.solved, m.dsa.total, `${m.dsa.solved}/${m.dsa.total}${m.dsa.cold ? ` · ${m.dsa.cold} cold` : ""}`),
-    m.tracks.filter((t) => SHOWN.includes(t.track)).map((t) => bar(t.track, t.done, t.total)),
-    due || m.toRead
+    todayCard(m, d, flow),
+    el("div", { class: "home-map" }, map(m)),
+    el(
+      "div",
+      { class: "home-more" },
+      el("h2", { text: "Progress" }),
+      bar("dsa", m.dsa.solved, m.dsa.total, `${m.dsa.solved}/${m.dsa.total}${m.dsa.cold ? ` · ${m.dsa.cold} cold` : ""}`),
+      m.tracks.filter((t) => SHOWN.includes(t.track)).map((t) => bar(t.track, t.done, t.total)),
+      due || m.toRead
       ? [
           el("h2", { text: "Revision" }),
           due ? el("p", { class: "due-link" }, icon("bookmark"), el("b", { text: `${plural(due, "item")} due for revision` }), el("a", { class: "more", href: "revise.html", text: "Revise" })) : null,
-          m.toRead ? el("p", { class: "due-link" }, icon("article"), el("b", { text: `${plural(m.toRead, "part")} still to read` }), el("a", { class: "more", href: "day.html", text: "Today" })) : null,
-        ]
-      : null,
+            m.toRead ? el("p", { class: "due-link" }, icon("article"), el("b", { text: `${plural(m.toRead, "part")} still to read` }), el("a", { class: "more", href: "day.html", text: "Today" })) : null,
+          ]
+        : null,
+    ),
   );
 };
 

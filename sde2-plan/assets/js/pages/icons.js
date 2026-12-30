@@ -1,4 +1,4 @@
-// Line icons, drawn inline. Path data from Lucide (lucide.dev, ISC licence), except `mark`, the site's own.
+// Line icons, drawn inline. Path data from Lucide (lucide.dev, ISC licence).
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -23,8 +23,9 @@ export const PATHS = {
   timer: ["M10 2h4", "M12 14l3-3", "M4 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0"],
   play: ["M6 3 20 12 6 21 6 3z"],
   pause: ["M15 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z", "M7 4h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"],
-  // A day bar inside a rounded square: two finished segments and the one in progress.
-  mark: ["M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z", "M7 12h2", "M12 12h2", "M17 12h0"],
+  menu: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M9 3v18"],
+  rows: ["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M21 9H3", "M21 15H3"],
+  zen: ["M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M3 7V5a2 2 0 0 1 2-2h2", "M17 3h2a2 2 0 0 1 2 2v2", "M21 17v2a2 2 0 0 1-2 2h-2", "M7 21H5a2 2 0 0 1-2-2v-2"],
 };
 
 const svgNode = (tag, attrs) => {

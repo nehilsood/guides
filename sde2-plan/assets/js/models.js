@@ -22,7 +22,7 @@ const phaseOf = (todayDay) =>
   todayDay < 0 ? "before" : todayDay === 0 ? "baseline" : todayDay <= DAYS ? "running" : "finished";
 
 // started: the days with some work saved (the home page works it out from each day's cards).
-const cellStatus = (entry, state, todayDay, started) => {
+export const cellStatus = (entry, state, todayDay, started) => {
   if (entry.day === todayDay) return "today";
   if (entry.day > todayDay) return "future";
   if (isDone(state, entry.day)) return "done";

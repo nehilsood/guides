@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23243b55%27/%3E%3Cpath d=%27M9 9h6a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H9zM23 9h-6a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h7z%27 fill=%27none%27 stroke=%27%23fff%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Examples That Drowned Out the Question</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,750&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="../assets/aq.css">
+
+</head>
+<body>
+<nav class="crumb"><a href="../index.html">Agent Questions</a></nav>
+<main>
+  <header>
+    <div class="eyebrow">Agent question 109 · extra · Day 103 · about 10 minutes</div>
+    <h1>The examples that drowned out the question</h1>
+    <div class="meta">Original: <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-70">AI Agent Engineering Interview #70 · The Prompt Order Trap</a></div>
+  </header>
+
+  <section>
+    <h2 id="the-question"><span class="n">1</span>The question</h2>
+    <div class="ask">
+      “You must launch a classifier prompt today with nothing labelled to score it on. What could go badly wrong with the order of its worked examples, and how would you settle on one? On an earlier task, shuffling the same examples moved accuracy by 8 points.”
+      <small>Senior ML Engineer interview, Meta</small>
+    </div>
+    <p>This builds on Day 101, where three to five examples in the prompt taught the model a format and its edge cases. That is <b>few-shot</b> prompting. Day 101 warned that four examples with one label pull the model towards that label. Here the labels are mixed, and the order alone does the damage.</p>
+  </section>
+
+  <section>
+    <h2 id="the-trap"><span class="n">2</span>The trap</h2>
+    <div class="trap">
+      <p><strong>Trap A:</strong> “No labels, no measurement. Pick an order at random and move on.”</p>
+      <p><strong>Trap B:</strong> “Put more examples in. With enough of them the order stops mattering.”</p>
+      <p>Trap A gives up too soon: accuracy needs labels, but the worst failure shows up without them. A 2021 study tested Trap B on GPT-2, and the swings stayed.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="your-30-second-answer"><span class="n">3</span>Your 30-second answer</h2>
+    <div class="say">
+      <p>“The danger is label collapse: the model leans on the last or most common example label and gives nearly every input the same answer, whatever it says. That shows up today, without labels, even though accuracy doesn't.</p>
+      <p>So I'd sample a couple of dozen orders, run each over a few hundred unlabelled real inputs, and count the labels that come out. I reject any order that never uses one of the labels, or whose counts are far from the mix I expect in production. If I expect a balanced mix, that's the same as preferring the most even spread. I'd ship one of the survivors, label a small sample this week to choose between them properly, and rerun the search whenever the model changes, because a good order for one model may be bad for the next.”</p>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="the-idea-in-plain-words"><span class="n">4</span>The idea in plain words</h2>
+    <p>Before a customs officer's first shift, a colleague shows her four example suitcases: two to wave through, two to search. If the two searches come last, they're fresh in her mind, and she starts stopping everybody.</p>
+    <p>Her supervisor can't see inside the bags, so he can't say which of her decisions were right. But he has the tally: 97 of 100 passengers searched, on a route where it's normally about ten. He doesn't need to open a suitcase to know that she has stopped looking at them. So he shows the next recruit the same four cases in another order, and checks the tally again.</p>
+    <p>The four cases are the prompt's <b>examples</b>, and the tally is the <b>count of predicted labels</b>. An officer who searches everyone is <b>label collapse</b>: one answer for nearly every input. Leaning on whatever came last is <b>recency bias</b>.</p>
+    <div class="think"><b>Think about it.</b> A normal tally doesn't prove she's good. What if she searched exactly ten people in every hundred, chosen at random? The count would look perfect and the decisions would be useless. The tally catches one failure, and only that one.</div>
+  </section>
+
+  <section>
+    <h2 id="how-it-works"><span class="n">5</span>How it works: count labels, not mistakes</h2>
+    <ol>
+      <li><b>How much order can matter.</b> <a href="https://arxiv.org/abs/2102.09690">Zhao et al.</a> (2021) gave GPT-3 2.7B four labelled film reviews and changed only their order. Accuracy ran from 54.3%, close to guessing, to 93.4%.</li>
+      <li><b>Why.</b> They found the model favours labels that are frequent in the prompt and labels near its end. With three positive examples followed by one negative, nearly 90% of its predictions were negative: the last example outweighed the majority.</li>
+      <li><b>What a bad order looks like.</b> <a href="https://arxiv.org/abs/2104.08786">Lu et al.</a> (2021) examined orders that did badly, and “the majority of failing prompts suffer from highly unbalanced predicted label distributions”.</li>
+      <li><b>Turn it into a score.</b> Run each order over the same unlabelled inputs, called a <b>probing set</b>, and count the predicted labels. Lu et al. score the counts by <b>entropy</b>, which is high when labels are evenly spread and zero when only one appears. They call it GlobalE. It uses only the final labels, so it works through any API.</li>
+      <li><b>Sample the orders.</b> Four examples have 24 orders; eight have 40,320. Lu et al. never tried more than 24. Keeping the top four by GlobalE gave 13% better accuracy on average, relative to using all the orders, over eleven classification tasks.</li>
+    </ol>
+    <p>With no real traffic yet, let the model write the probing inputs itself and throw away the labels it attaches, as they did. And don't carry an order to another model: one fell from 88.7% to 51.6% between two sizes of GPT-2, and GPT-3 2.7B and 175B ranked the same 24 orders almost unrelatedly (correlation 0.05).</p>
+    <p>There's a second repair, <b>calibration</b>. Zhao et al. feed the prompt an empty input such as “N/A”, see which label the model leans towards, and adjust its probabilities (if your API returns them) to cancel the lean. Average accuracy rose by up to 30 points and results varied less between prompts, but Lu et al., on GPT-2, found the spread between orders stayed high.</p>
+    <p><b>Worked example, an illustration with my own numbers.</b> A support inbox where about 10% of messages are urgent. Three orders of the same examples, each run on the same 100 unlabelled messages:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Normal</th><th>Urgent</th><th>Entropy (bits)</th><th>Gap from the expected 10 urgent</th></tr></thead>
+        <tbody>
+          <tr><td>A</td><td class="num">100</td><td class="num">0</td><td class="num">0.00</td><td class="num">10</td></tr>
+          <tr><td>B</td><td class="num">88</td><td class="num">12</td><td class="num">0.53</td><td class="num">2</td></tr>
+          <tr><td>C</td><td class="num">55</td><td class="num">45</td><td class="num">0.99</td><td class="num">35</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Entropy rejects A but prefers C, which calls almost half the inbox urgent. The gap rejects C but ranks A above it, so also drop any order that never uses a label, given enough inputs to expect several. Entropy assumes every label is equally common. When yours aren't, compare with the mix you expect: B is the one to ship.</p>
+    <p><b>Where the premise outruns the evidence.</b></p>
+    <ul>
+      <li><b>These are old models.</b> Both papers tested GPT-2 and GPT-3. Lu et al. saw the problem shrink with size without vanishing. Measure the swing on your own model before you build anything.</li>
+      <li><b>An 8-point swing needn't be collapse.</b> Two orders can produce the same label counts and still differ in accuracy.</li>
+      <li><b>The average hides the weak cases.</b> On two tasks that compare a pair of sentences, GPT-2 stayed at the level of guessing whichever order was picked.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="follow-ups"><span class="n">6</span>Follow-ups they'll ask</h2>
+    <div>
+      <div class="fu" id="fu-1"><p class="q">Could you correct the bias instead of hunting for an order?</p><p>Partly. Calibration measures which label the model leans towards on an empty input and cancels it. It raised average accuracy by up to 30 points in Zhao et al.'s tests. But it needs label probabilities, which not every API returns, and in Lu et al.'s tests on GPT-2 the spread between orders stayed high.</p></div>
+      <div class="fu" id="fu-2"><p class="q">We're moving to a bigger model. Can the order come along?</p><p>Don't assume so. Lu et al. ranked the same 24 orders on different models, and between GPT-3 2.7B and 175B the rankings barely agreed: a correlation of 0.05. One order fell from 88.7% to 51.6% between two sizes of GPT-2. Rerun the search on the new model.</p></div>
+      <div class="fu" id="fu-3"><p class="q">Tomorrow you get 200 labelled messages. What changes?</p><p>Now accuracy decides. Score the few surviving orders on the same labelled messages and keep some messages back for one final check, since the best of several scores is partly luck (<a href="0032-the-score-that-only-went-down.html">guide 32</a>).</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="check-yourself"><span class="n">7</span>Check yourself</h2>
+    <div>
+      <details class="cy" id="cy-1"><summary>With no labels, what can you still learn about an example order?</summary><p>Whether it has collapsed. Run it over unlabelled inputs and count the predicted labels: if nearly everything gets one label, the model is following the examples and ignoring the input.</p></details>
+      <details class="cy" id="cy-2"><summary>Fraud is 2% of your traffic. Why not choose the order with the highest label entropy?</summary><p>Entropy peaks at an even split, so with two labels it favours calling half your traffic fraud. Run enough inputs to expect several frauds (500 gives about 10), compare with that 2%, and reject any order that never says fraud: its gap is only 2 points.</p></details>
+      <details class="cy" id="cy-3"><summary>A prompt ends with three positive examples and then one negative. What did GPT-3 2.7B do?</summary><p>It predicted negative nearly 90% of the time, although three of the four examples were positive. The last example outweighed the majority, which is recency bias.</p></details>
+    </div>
+  </section>
+
+  <section>
+    <h2 id="go-deeper"><span class="n">8</span>Go deeper</h2>
+    <ul>
+      <li><a href="https://arxiv.org/abs/2104.08786">Fantastically Ordered Prompts</a> (Lu et al., 2021): Section 3, the probing set and the entropy scores.</li>
+      <li><a href="https://arxiv.org/abs/2102.09690">Calibrate Before Use</a> (Zhao et al., 2021): Section 4, the three biases behind the swings.</li>
+    </ul>
+  </section>
+
+  <footer>Question idea from <a href="https://aiinterviewprep.substack.com/p/ai-agent-engineering-interview-70">AI Interview Prep, AI Agent Engineering Interview #70</a>. The explanation and answer here are my own, written from the sources above.</footer>
+</main>
+
+</body>
+</html>
