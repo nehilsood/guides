@@ -1,5 +1,6 @@
 import { subjectOf } from "../subjects.js";
-import { el, getState, loadData, renderHeader, showError, guarded, rerender, onExternalChange, today, longDate, trackLabel } from "./common.js";
+import { el, getState, loadData, showError, guarded, rerender, onExternalChange, today, longDate, trackLabel } from "./common.js";
+import { renderHeader } from "./header.js";
 import { dayNumber, weekday } from "../dates.js";
 import { cellStatus, dayModel } from "../models.js";
 import { dayFlow, doneTracks, started } from "../dayflow.js";

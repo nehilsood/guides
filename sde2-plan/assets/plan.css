@@ -57,7 +57,6 @@
   --gut: 2.375rem;
   --ring-y: 1.875rem; /* a ring's centre, from the top of its row */
   --sticky-h: 4rem;
-  --rail: 13rem;
   --tap: 44px;
 
   --r-panel: 18px;
@@ -130,7 +129,7 @@
 /* Under 1024px the tab bar is fixed at the bottom: a control reached by keyboard scrolls clear of it. */
 /* The root size is the reader's own up to a 1600px window, then grows with the width (about 18px at 1920, 22px at 2560,
    capped at 22px), so on a large monitor what you are reading is larger, with nothing added around it. */
-html { font-size: clamp(100%, 0.625vw + 0.375rem, 137.5%); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
+html { font-size: clamp(100%, 0.625vw + 0.375rem, 137.5%); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(var(--sticky-h) + var(--s2)); scroll-padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom)); }
 /* The day page's sticky bar is fixed at the top: a control reached by Shift+Tab, or a row scrolled to, stops below it. */
 html:has(.sticky) { scroll-padding-top: calc(var(--sticky-h) + env(safe-area-inset-top) + var(--s2)); }
 
@@ -536,17 +535,20 @@ details[open] > summary::before { transform: rotate(45deg); }
 
 /* ---------- shell ---------- */
 
-/* The site's own controls: sync status, Zen on the day page, Settings. Under 1024px they are one slim row at the
-   top, status on the left. From 1024px there is no top row at all: they sit at the foot of the menu (the rail,
-   below), and the page starts at the top of the window. */
-/* Under 1024px: one slim row. Its buttons keep inside the page's edge, so the one for the page you are on does not
-   stand out past the content; the status word's dot still lines up with that edge. */
-.site-header { max-width: calc(var(--col) + 2 * var(--gutter)); margin: 0 auto; padding: var(--s2) var(--gutter) 0; }
-@media (max-width: 1023px) { .site-tools .sync-dot { margin-left: calc(-1 * var(--s2)); } }
+/* The site's header. Under 1024px: one slim row with Zen (on the day page) and Settings, and the tabs as a floating bar
+   at the bottom. Its buttons keep inside the page's edge, so the one for the page you are on does not stand out past
+   the content. From 1024px: one bar across the top, its ends on the edges of the widest pages. */
+.site-header {
+  position: sticky; z-index: 12; top: 0;
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--s2);
+  padding: var(--s2) max(var(--gutter), (100% - var(--col)) / 2) var(--s1);
+  border-bottom: 1px solid var(--line); background: var(--ground);
+}
+/* A day page is for reading: its header leaves with the scroll, and the lesson's own bar is the only one. */
+.site-header:has(~ main > .day-grid) { position: relative; }
 .site-header .icon-btn { color: var(--muted); }
 .site-header .icon-btn:hover, .site-header .icon-btn[aria-current="page"] { background: var(--well); color: var(--ink); }
 .site-tools { display: flex; align-items: center; gap: var(--s1); min-height: var(--tap); }
-.site-tools .sync-dot { margin-right: auto; }
 .sync-dot {
   display: inline-flex; align-items: center; gap: var(--s2);
   min-height: var(--tap); padding: 0 var(--s2);
@@ -558,8 +560,67 @@ details[open] > summary::before { transform: rotate(45deg); }
 .sync-dot[data-kind="synced"] .dot { background: var(--easy); }
 .sync-dot[data-kind="syncing"] .dot { background: var(--accent); }
 .sync-dot[data-kind="error"] .dot { background: var(--alert); }
+/* On Settings, where there is no room for the word, only what needs a look: a ring while saving, a "!" when a sync
+   failed. */
+.site-header a.icon-btn { position: relative; }
+.sync-mark { position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border: 2px solid var(--ground); border-radius: 50%; box-sizing: content-box; margin: -2px; }
+.sync-mark:is([data-kind="off"], [data-kind="synced"]) { display: none; }
+.sync-mark[data-kind="syncing"] { background: var(--ground); box-shadow: inset 0 0 0 2px var(--accent); }
+.sync-mark[data-kind="error"] { top: 3px; right: 3px; width: 16px; height: 16px; background: var(--alert); }
+.sync-mark[data-kind="error"]::before { content: "!"; display: block; color: var(--on-ink); font: 700 12px/16px var(--font-body); text-align: center; }
+@media (max-width: 1023px) { .sync-dot { display: none; } }
 
-/* Tabs: a floating bar under 1024px, a left rail from 1024px up. The active tab is ink on a soft pill. */
+/* Search in the header: it looks like the field it opens. */
+.find {
+  display: flex; align-items: center; gap: var(--s2); flex: 1; min-width: 0; min-height: var(--tap); padding: 0 var(--s3);
+  border: 0; border-radius: var(--r-btn); background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font: inherit; font-size: var(--fs-sm); text-align: left;
+  transition: color var(--t-state) var(--ease);
+}
+.find:hover { color: var(--ink); }
+.find-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+.find-more, .find kbd { display: none; }
+.find kbd { padding: 1px 0.5rem; border-radius: var(--r-box); background: var(--ground); box-shadow: inset 0 0 0 1px var(--line); font: 500 0.8125rem/1.5 var(--font-body); }
+
+/* The search window: the whole screen on a phone, a panel under the header from 600px. */
+html:has(.search[open]) .find { visibility: hidden; } /* one search field on screen */
+.search {
+  --well: var(--ground); --surface: var(--panel);
+  flex-direction: column; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: env(safe-area-inset-top) 0 0;
+  border: 0; background: var(--panel); color: var(--ink);
+}
+.search[open] { display: flex; }
+.search::backdrop { background: rgb(20 16 12 / 0.45); }
+.search-top { display: flex; align-items: center; gap: var(--s3); flex: none; padding: var(--s2) var(--s2) var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
+.search-top .icon { color: var(--muted); }
+/* The field is the window's top line, so it has no box; the line under it says it has the focus. */
+.search-top:has(.search-in:focus) { border-bottom-color: var(--accent); }
+.search-top .search-in { flex: 1; width: auto; min-width: 0; height: var(--tap); margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-size: var(--fs-base); }
+.search-in::placeholder { color: var(--muted); opacity: 1; }
+.search-close { font-size: var(--fs-sm); }
+.search-note { padding: var(--s5) var(--s4); color: var(--muted); overflow-wrap: anywhere; }
+.search-count { flex: none; margin: 0; padding: var(--s2) var(--s4) calc(var(--s2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-sm); }
+.search-count:empty, .search-note:not([hidden]) ~ .search-count { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; }
+.search-note p { margin: 0; }
+.search-retry { margin-top: var(--s4); }
+.search-list { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; padding: 0 var(--s2) var(--s3); scrollbar-width: thin; }
+.search-list:empty { display: none; }
+.search-h { margin: 0; padding: var(--s4) var(--s2) var(--s1); color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+.search-r { display: flex; align-items: baseline; gap: var(--s3); min-height: var(--tap); padding: 0.625rem var(--s2); border-radius: var(--r-btn); color: inherit; line-height: 1.4; text-decoration: none; cursor: pointer; }
+.search-r[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.search-r i { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; box-shadow: inset 0 0 0 3px var(--s); }
+.search-b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.search-t, .search-s { display: block; }
+.search-s { margin-top: 2px; color: var(--muted); font-size: var(--fs-sm); }
+.search-b mark { background: none; color: inherit; font-weight: 700; }
+.search-m { flex: none; color: var(--muted); font-size: var(--fs-sm); }
+.search-m .icon { width: 0.875rem; height: 0.875rem; margin-left: var(--s1); vertical-align: -1px; }
+.search-more { padding-left: calc(var(--s2) + 0.75rem + var(--s3)); color: var(--accent); font-weight: 500; }
+@media (min-width: 600px) {
+  .search { width: min(42rem, 100% - 2 * var(--gutter)); height: fit-content; max-height: min(44rem, 100dvh - 2 * var(--sticky-h)); margin: calc(var(--sticky-h) + var(--s2)) auto auto; padding-top: 0; border-radius: var(--r-panel); }
+}
+
+/* Tabs: a floating bar at the bottom under 1024px, the left of the top bar from there. The active tab is ink on a soft
+   pill. */
 .tabs {
   position: fixed; z-index: 10; left: var(--s3); right: var(--s3); bottom: calc(var(--s3) + env(safe-area-inset-bottom));
   display: grid; grid-template-columns: repeat(4, 1fr);
@@ -585,39 +646,33 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 
 @media (min-width: 1024px) {
   html { scroll-padding-bottom: 0; }
-  body { padding-left: var(--rail); }
+  .site-header {
+    gap: var(--s4); justify-content: space-between;
+    height: var(--sticky-h); padding: 0 max(var(--gutter), (100% - var(--wide)) / 2);
+  }
   .tabs {
-    top: 0; left: 0; right: auto; bottom: 0; width: var(--rail); max-width: none; height: auto; margin: 0;
-    display: flex; flex-direction: column; gap: var(--s1);
-    padding: 76px var(--s3) var(--s4);
-    border: 0; border-right: 1px solid var(--line); border-radius: 0;
-    background: var(--ground);
+    position: static; display: flex; gap: var(--s1); max-width: none; height: auto; margin: 0;
+    border: 0; border-radius: 0; background: none;
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
-  .tabs a {
-    flex-direction: row; justify-content: flex-start; gap: var(--s3);
-    min-height: var(--tap); padding: 0 var(--s3);
-    border-radius: var(--r-btn);
-    font-size: var(--fs-sm);
-  }
+  .tabs a { flex-direction: row; gap: var(--s2); min-height: var(--tap); padding: 0 0.875rem; border-radius: var(--r-btn); font-size: var(--fs-sm); }
   .tabs a:hover { background: var(--panel); }
   .tabs a[aria-current="page"]::before { inset: 0; border-radius: var(--r-btn); }
+  .find { max-width: 26rem; }
+  .find kbd { display: block; }
+  .sync-mark { display: none; }
   main.page { padding-bottom: var(--s8); }
-  .site-header { max-width: none; margin: 0; padding: 0; }
-  /* Between 1024 and 1100px Zen shares the foot with the status and Settings. A long status ("Not synced") then
-     takes a line of its own, and Zen and Settings keep to the right under it. */
-  .site-tools { position: fixed; z-index: 11; left: var(--s3); bottom: var(--s4); width: calc(var(--rail) - 2 * var(--s3)); flex-wrap: wrap; justify-content: flex-end; }
 }
+
+@media (min-width: 1280px) { .find-more { display: inline; } }
 
 /* ---------- putting things away ---------- */
 
-/* Each view button sits on the thing it puts away, and stays there when that thing is away. The menu's is at the
-   top of the menu (from 1024px, where the menu is beside the page). The list's and Zen's are on the reading panel's
-   top bar from 1100px (below). Under those widths the tab bar and the day's rows are the only way around, so they stay,
-   and only Zen is offered, in the top bar. */
-.view-no-menu { display: none; }
-:is(.view-no-menu, .view-no-list)[aria-pressed="true"] { background: var(--well); }
-:is(.view-no-menu, .view-no-list)[aria-pressed="true"] svg { fill: none; }
+/* Each view button sits on the thing it puts away, and stays there when that thing is away: the list's and Zen's are on
+   the reading panel's top bar from 1100px (below). Under that the day's rows are the only way around, so they stay, and
+   only Zen is offered, in the header. */
+.view-no-list[aria-pressed="true"] { background: var(--well); }
+.view-no-list[aria-pressed="true"] svg { fill: none; }
 .view-zen { min-height: 36px; padding: 0 var(--s3); gap: 6px; background: none; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
 /* 36px tall to sit quietly; an invisible band takes its tap area up to 44px. */
 .view-zen::before { content: ""; position: absolute; inset: -4px 0; }
@@ -625,22 +680,11 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 /* "No such day" has nothing to read. */
 :root:has(#app > .notice) .site-header .view-zen { display: none; }
 .view-zen:hover, .view-zen[aria-pressed="true"] { background: var(--well); color: var(--ink); }
-@media (min-width: 1024px) {
-  /* On the line of the reader's bar, so the three view buttons are level once that bar is at the top of the window. */
-  .view-no-menu { display: inline-grid; position: fixed; z-index: 11; top: calc((var(--sticky-h) - var(--tap)) / 2); left: var(--s3); }
-  /* With the menu away the page keeps a strip clear at the left for the button that brings it back. */
-  [data-view~="no-menu"] body { padding-inline: calc(var(--tap) + var(--s3)); }
-  [data-view~="no-menu"] :is(.tabs, .site-tools > :not(.view-zen)) { display: none; }
-  [data-view~="no-menu"] .sticky { left: calc(var(--tap) + var(--s3)); }
-}
-
 /* Zen, on the day page: only what is being read, and the button that turns Zen off. When no block is open there is
    nothing to read, so the day's list stays. */
-:root[data-view~="zen"]:has(.day-grid) :is(.tabs, .sync-dot, .sticky, .site-header .icon-btn, .view-no-list) { display: none; }
-:root[data-view~="zen"]:has(.day-grid) body { padding-left: 0; }
+:root[data-view~="zen"]:has(.day-grid) :is(.tabs, .sync-dot, .sticky, .find, .site-header .icon-btn, .view-no-list) { display: none; }
 /* Under 1100px the Zen button keeps its row at the top right, whatever the width. */
-:root[data-view~="zen"]:has(.day-grid) .site-header { max-width: calc(var(--col) + 2 * var(--gutter)); margin: 0 auto; padding: var(--s2) var(--gutter) 0; }
-:root[data-view~="zen"]:has(.day-grid) .site-tools { position: static; width: auto; justify-content: flex-end; }
+:root[data-view~="zen"]:has(.day-grid) .site-header { justify-content: flex-end; border-bottom: 0; }
 :root[data-view~="zen"] .day-lead:has(.row.is-open) :is(.day-top, .row:not(.is-open)) { display: none; }
 :root[data-view~="zen"] .day-lead:has(.row.is-open) .row.is-open::before, :root[data-view~="zen"] .day-lead:has(.row.is-open) .row.is-open::after { top: var(--ring-y); }
 
@@ -934,7 +978,6 @@ div.example .steps { padding-top: var(--s4); }
 .sticky-name, .sticky-timer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sticky-name { font-weight: 500; }
 .sticky-timer:empty { display: none; }
-@media (min-width: 1024px) { .sticky { left: var(--rail); } }
 
 /* Self-test questions: the question is the summary; the answer and the marks open under it. */
 .q { border-top: 1px solid var(--line); }
@@ -969,7 +1012,7 @@ a.ext svg.icon { width: 0.875rem; height: 0.875rem; margin-left: 3px; vertical-a
 
 /* ---------- laptop and desktop ---------- */
 
-/* From 1100px the day page has three zones: the rail, the day's timeline in a column that stays put (when the
+/* From 1100px the day page has two zones: the day's timeline in a column that stays put (when the
    window is tall enough to hold it), and the open row read in a panel on the right. The open row is a card on the
    timeline, joined to the panel by a short branch in its subject colour; the panel carries the line on, with the
    block's sections and steps as its stops. */
@@ -997,7 +1040,7 @@ a.ext svg.icon { width: 0.875rem; height: 0.875rem; margin-left: 3px; vertical-a
   .row.is-open .row-t::after { content: ""; position: absolute; left: 100%; top: 50%; width: var(--s8); height: 4px; margin-top: -2px; background: var(--s); }
   .reader {
     --well: var(--ground); --surface: var(--panel);
-    position: relative; min-height: calc(100dvh - 2 * var(--s7)); margin-top: var(--s7);
+    position: relative; min-height: calc(100dvh - var(--sticky-h) - 2 * var(--s7)); margin-top: var(--s7);
     padding: var(--s7) var(--s7) var(--s8) calc(var(--s7) + var(--gut));
     border-radius: 24px; background: var(--panel); scroll-margin-top: var(--s5);
   }

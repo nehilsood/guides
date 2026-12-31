@@ -1,6 +1,6 @@
 import { load, save, merge, empty, KEY } from "../store.js";
 import { todayIST, dayNumber, DAYS } from "../dates.js";
-import { startSync, scheduleSync, onStatus, getStatus, describe } from "./syncwire.js";
+import { startSync, scheduleSync } from "./syncwire.js";
 import { icon } from "./icons.js";
 import { plain, longDate } from "../format.js";
 import { RATING_WORD } from "../lessons.js";
@@ -218,7 +218,7 @@ const loadCardFile = async (name) => {
   return [];
 };
 
-export const loadData = async () => {
+const fetchData = async () => {
   const [outline, schedule, problems] = await Promise.all(
     ["outline", "dsa-schedule", "problems"].map((name) => getJson(`data/${name}.json`)),
   );
@@ -234,38 +234,14 @@ export const loadData = async () => {
   return { outline, schedule, problems, problemsById: Object.fromEntries(problems.map((p) => [p.id, p])), cardsByDay, lessonIndex };
 };
 
-const NAV = [
-  ["Home", "index.html", "home"],
-  ["Today", "day.html", "today"],
-  ["Revise", "revise.html", "revise"],
-  ["Outline", "outline.html", "outline"],
-];
+// The page and its search share one download. A failed one is forgotten, so the next try starts again.
+let loading = null;
+export const loadData = () => (loading ??= fetchData().catch((err) => ((loading = null), Promise.reject(err))));
 
 // The Story bank is not a tab: the plan reaches it on its behavioural days, from Day 127. Those blocks and Settings
 // link to it.
 export const storyBankLink = () =>
   el("p", { class: "story-link" }, icon("stories"), el("a", { class: "more", href: "stories.html", text: "Open your Story bank" }));
-
-// Four tabs (a bottom bar on phones, a rail on wide screens). Sync status and Settings are the site's own controls:
-// one slim row at the top under 1024px, the foot of the rail from there. No title bar: the tab names the site.
-export const renderHeader = (active) => {
-  const here = (href) => (href === active ? "page" : null);
-  const tabs = el(
-    "nav",
-    { class: "tabs", "aria-label": "Main" },
-    NAV.map(([label, href, name]) => el("a", { href, "aria-current": here(href) }, icon(name), el("span", { text: label }))),
-  );
-  const settings = el("a", { class: "icon-btn", href: "settings.html", "aria-label": "Settings", "aria-current": here("settings.html") }, icon("settings"));
-  // On the day page, Zen is in the top bar under 1100px; from there it sits on the reading panel (day.js).
-  const zen = active === "day.html" ? zenButton() : null;
-  if (zen) document.addEventListener("keydown", (e) => e.key === "Escape" && zen.getAttribute("aria-pressed") === "true" && zen.click());
-  document.getElementById("site-header").append(
-    el("a", { class: "skip-link", href: "#app", text: "Skip to content" }),
-    el("div", { class: "site-tools" }, syncStatus(), zen, settings),
-    viewButton("no-menu", "menu", "Hide the menu"),
-    tabs,
-  );
-};
 
 // A button that puts one part of the view away and brings it back. Each sits on the part it puts away (plan.css).
 // The choice is saved on this device, and theme.js applies it before the next page's first paint. With `text` it is
@@ -292,25 +268,6 @@ export const viewButton = (part, name, title, text) => {
 };
 
 export const zenButton = () => viewButton("zen", "zen", "Show only what you are reading. Esc turns it off.", "Zen");
-
-const SYNC_WORDS = { off: "Off", syncing: "Saving", synced: "Synced", error: "Not synced" };
-
-const syncStatus = () => {
-  const word = el("span");
-  const link = el("a", { class: "sync-dot", href: "settings.html" }, el("span", { class: "dot", "aria-hidden": "true" }), word);
-  // The name starts with the visible word, so "click Off" works by voice: "Off. Sync not set up…", "Synced at 10:02".
-  const paint = (st) => {
-    const shown = SYNC_WORDS[st.kind] ?? "";
-    const long = describe(st);
-    link.dataset.kind = st.kind;
-    link.title = long;
-    link.setAttribute("aria-label", long.startsWith(shown) ? long : `${shown}. ${long}`);
-    word.textContent = shown;
-  };
-  onStatus(paint);
-  paint(getStatus());
-  return link;
-};
 
 export const showError = (err) => {
   document.getElementById("app").replaceChildren(

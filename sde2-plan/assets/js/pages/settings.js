@@ -1,5 +1,6 @@
 import { exportJSON, importJSON } from "../sync.js";
-import { el, getState, commit, renderHeader, storyBankLink } from "./common.js";
+import { el, getState, commit, storyBankLink } from "./common.js";
+import { renderHeader } from "./header.js";
 import { todayIST } from "../dates.js";
 import { isValidRepo, getToken, getRepo, saveRepo, saveToken, forgetToken, syncNow, getStatus, onStatus, describe, lastSync, formatIST } from "./syncwire.js";
 

@@ -3,7 +3,8 @@ import { homeModel, dayModel } from "../models.js";
 import { dayFlow, currentSubject, started } from "../dayflow.js";
 import { icon } from "./icons.js";
 import { SUBJECTS, subjectOf } from "../subjects.js";
-import { el, getState, loadData, renderHeader, showError, guarded, onExternalChange, today, todayDayClamped, longDate, fullDate, plain, sentence, barParts } from "./common.js";
+import { el, getState, loadData, showError, guarded, onExternalChange, today, todayDayClamped, longDate, fullDate, plain, sentence, barParts } from "./common.js";
+import { renderHeader } from "./header.js";
 
 const SHOWN = ["hld", "lld", "ai", "cs"];
 const LEGEND = [["done", "done"], ["partial", "partly done"], ["today", "today"], ["missed", "missed"], ["catchup", "catch-up day"]];

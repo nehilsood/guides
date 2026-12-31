@@ -1,7 +1,8 @@
 import { dayNumber } from "../dates.js";
 import { reviseModel } from "../models.js";
 import { lessonName, lessonQueue, nextVisit } from "../lessons.js";
-import { el, getState, commit, loadData, renderHeader, showError, guarded, today, now, rerender, onExternalChange, dueRow, reviseRow, longDate } from "./common.js";
+import { el, getState, commit, loadData, showError, guarded, today, now, rerender, onExternalChange, dueRow, reviseRow, longDate } from "./common.js";
+import { renderHeader } from "./header.js";
 import { rate } from "../store.js";
 
 const HOW =

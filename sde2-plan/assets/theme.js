@@ -7,8 +7,7 @@
   if (value === "light" || value === "dark") document.documentElement.setAttribute("data-theme", value);
 })();
 
-/* Applies the saved view before first paint: the menu or the day's list put away, or Zen. The top bar's buttons
-   write the key (js/view.js). */
+/* Applies the saved view before first paint: the day's list put away, or Zen. Their buttons write the key (js/view.js). */
 (function () {
   var value = null;
   try { value = window.localStorage.getItem("sde2:v1:view"); } catch (e) { /* storage blocked: show everything */ }

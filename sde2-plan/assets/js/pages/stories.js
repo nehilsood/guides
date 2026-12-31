@@ -1,4 +1,5 @@
-import { el, getState, commit, renderHeader, rerender, onExternalChange, debounced, flushPending, guarded, now } from "./common.js";
+import { el, getState, commit, rerender, onExternalChange, debounced, flushPending, guarded, now } from "./common.js";
+import { renderHeader } from "./header.js";
 import { setStory, setStoryDeleted } from "../store.js";
 
 const LEADERSHIP_PRINCIPLES = [

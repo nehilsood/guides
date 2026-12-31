@@ -4,7 +4,8 @@ import { dayFlow, afterChange, FOLD_DELAY, shortLabel } from "../dayflow.js";
 import { SUBJECTS } from "../subjects.js";
 import { setSolved, setMinutes, setFlag, setResult, setDay, rate, setHelp, showAnswer, hideHelp } from "../store.js";
 import { guideOf, isLastPart, labelOf, skipPart, tickPart } from "../lessons.js";
-import { el, busy, getState, commit, loadData, renderHeader, viewButton, zenButton, storyBankLink, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, dayRefs, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
+import { el, busy, getState, commit, loadData, viewButton, zenButton, storyBankLink, showError, guarded, today, now, rerender, onExternalChange, debounced, flushPending, safeHref, formatViews, codeParts, dayRefs, leadIn, plain, sentence, longDate, fullDate, trackLabel, todayDayClamped, reviseRow, barParts, chip, liveNote, say, MARK_WORD } from "./common.js";
+import { renderHeader } from "./header.js";
 import { lessonBody, cardKey, takeFocus } from "./lessoncard.js";
 import { worksReviseRow } from "../wording.js";
 import { icon, ring } from "./icons.js";
@@ -445,6 +446,8 @@ const closeBody = (m, mutate) => [
 ];
 
 // Page memory: which row is open, and the flow it was drawn from (to spot a row that just finished).
+// The row the address asks for (a search result), until the first draw; a name the day has no row for opens as usual.
+let asked = new URLSearchParams(location.search).get("row");
 let open = null;
 let lastFlow = null;
 let advance = null;
@@ -509,18 +512,17 @@ const focusTarget = (root, key) =>
 const dayBar = (flow, swept) =>
   el("div", { class: "daybar", role: "img", "aria-label": swept ? "Day done" : `${flow.minutesDone} of ${flow.totalMinutes} minutes done` }, barParts(flow, swept, "seg"));
 
-// Shown while the heading is off screen: the mini bar, what is current and how long it has left. The heading is the
-// day's; beside the list it is the open block's title, and the bar is the reader's own.
+// Shown while the heading is off screen: the mini bar, the block being read and how long it has left. The heading is
+// the day's; beside the list it is the open block's title, and the bar is the reader's own.
 let stickyShown = false;
 let headingWatch = null;
 
 const stickyBar = (m, flow, swept, onTap) => {
-  const current = flow.rows.find((r) => r.key === flow.current);
-  const left = current?.minutes ? current.minutes - Math.round(current.minutes * current.progress) : null;
+  // The open row, which is also where a tap goes; the current one only when nothing is open.
+  const target = flow.rows.find((r) => r.key === (open ?? flow.current));
+  const left = target?.minutes && !target.done ? target.minutes - Math.round(target.minutes * target.progress) : null;
   const id = runningId(runs);
   const running = id === null ? undefined : timed[id];
-  // Its name says where a tap goes (the open row, else the current one), while it shows the current row's time.
-  const target = flow.rows.find((r) => r.key === (open ?? flow.current));
   return el(
     "div",
     { class: "sticky", "data-k": "sticky", hidden: !stickyShown },
@@ -531,10 +533,10 @@ const stickyBar = (m, flow, swept, onTap) => {
       el(
         "span",
         { class: "sticky-line" },
-        el("span", { class: "sticky-name", text: current ? current.title : `Day ${m.day} done` }),
+        el("span", { class: "sticky-name", text: target ? target.title : `Day ${m.day} done` }),
         left !== null ? el("span", { class: "row-mins", text: `${left} min left` }) : null,
         // The running timer, filled by paintTimers; named when it sits in another row.
-        running && running.row !== flow.current ? el("span", { class: "sticky-timer-name", text: running.name }) : null,
+        running && running.row !== target?.key ? el("span", { class: "sticky-timer-name", text: running.name }) : null,
         el("span", { class: "sticky-timer" }),
       ),
     ),
@@ -698,14 +700,6 @@ const whenIdle = (fn, delay) => {
 renderHeader("day.html");
 document.body.append(liveNote);
 document.addEventListener("keydown", (e) => wide.matches && cardKey(e));
-// Safari leaves a control that takes focus where it is when it is already in the window, even under the pinned bar
-// (the page's scroll-padding only counts when Safari has to scroll). Bring it out from under the bar.
-document.addEventListener("focusin", ({ target }) => {
-  const bar = document.querySelector(".sticky:not([hidden])");
-  if (!bar || target.closest(".sticky, .reader-top")) return;
-  const under = bar.getBoundingClientRect().bottom - target.getBoundingClientRect().top;
-  if (under > 0) scrollBy({ top: -under - 8, behavior: "instant" });
-});
 loadData()
   .then((data) => {
     const root = document.getElementById("app");
@@ -722,6 +716,9 @@ loadData()
       // A row ticked on another device or tab ends its run here too.
       for (const id of Object.keys(timed)) if (timed[id].done && runs[id]) endRun(id);
       const flow = dayFlow(m);
+      const wanted = flow.rows.some((r) => r.key === asked) ? asked : null;
+      open ??= wanted;
+      asked = null;
       const next = afterChange(lastFlow, flow, open, local);
       local = false;
       if (!flow.done) sweepPending = false;
@@ -750,6 +747,7 @@ loadData()
       } else open = next.open;
       rerender(root, () => build(data, m, flow, mutate, draw));
       takeFocus(root);
+      if (wanted) openTarget(root, wanted).scrollIntoView({ block: wide.matches ? "nearest" : "start", behavior: "instant" });
       watchHeading(root);
       paintTimers();
     });
