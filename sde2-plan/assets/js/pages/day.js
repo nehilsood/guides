@@ -482,14 +482,14 @@ const row = (r, isCurrent, body, onToggle) => {
   );
 };
 
-// The open row on a wide screen: its title, subject and minutes, then its body. The two buttons sit on its corners:
-// the day's list is put away from the edge nearest the list, and Zen from the far corner.
-const reader = (r, body, dayDone) =>
+// The open row on a wide screen: its title, subject and minutes, then its body. Its top bar rides at the top of the
+// window through a long block. The two buttons are on it from the start: the day's list is put away from the edge
+// nearest the list, and Zen from the far corner. `bar` comes in between them once the title has gone under it.
+const reader = (r, body, dayDone, bar) =>
   el(
     "article",
     { class: `anim reader${r ? ` s-${r.subject}${r.done ? " is-done" : ""}` : ""}`, "data-k": "reader", style: { "--fill": String(r?.progress ?? 0) } },
-    viewButton("no-list", "rows", "Hide the day's list"),
-    zenButton(),
+    el("div", { class: "reader-top" }, viewButton("no-list", "rows", "Hide the day's list"), bar, zenButton()),
     r
       ? [
           el("h2", { class: "reader-h", tabindex: "-1", text: r.title }),
@@ -509,7 +509,8 @@ const focusTarget = (root, key) =>
 const dayBar = (flow, swept) =>
   el("div", { class: "daybar", role: "img", "aria-label": swept ? "Day done" : `${flow.minutesDone} of ${flow.totalMinutes} minutes done` }, barParts(flow, swept, "seg"));
 
-// Shown while the heading is off screen: the mini bar, what is current and how long it has left.
+// Shown while the heading is off screen: the mini bar, what is current and how long it has left. The heading is the
+// day's; beside the list it is the open block's title, and the bar is the reader's own.
 let stickyShown = false;
 let headingWatch = null;
 
@@ -542,12 +543,17 @@ const stickyBar = (m, flow, swept, onTap) => {
 
 const watchHeading = (root) => {
   headingWatch?.disconnect();
-  const heading = root.querySelector(".day-h");
-  if (!heading) return;
-  headingWatch = new IntersectionObserver(([entry]) => {
-    stickyShown = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+  const top = root.querySelector(".reader-top");
+  const heading = root.querySelector(top ? ".reader-h" : ".day-h");
+  const show = (on) => {
+    stickyShown = on;
     const bar = root.querySelector(".sticky");
-    if (bar) bar.hidden = !stickyShown;
+    if (bar) bar.hidden = !on;
+  };
+  if (!heading) return show(false);
+  // The reader's bar holds its place at the top of the window, so its title is gone once it is under that.
+  headingWatch = new IntersectionObserver(([entry]) => show(!entry.isIntersecting && entry.boundingClientRect.top < entry.rootBounds.top), {
+    rootMargin: `${-(top?.offsetHeight ?? 0)}px 0px 0px`,
   });
   headingWatch.observe(heading);
 };
@@ -654,10 +660,11 @@ const build = (data, m, flow, mutate, redraw) => {
   const openRow = flow.rows.find((r) => r.key === open);
   const first = !drawn;
   drawn = true;
+  const bar = stickyBar(m, flow, swept, backToRow);
   return el(
     "div",
     { class: `day-grid${first ? " is-arriving" : ""}` },
-    stickyBar(m, flow, swept, backToRow),
+    side ? null : bar,
     el(
       "div",
       { class: "day-lead" },
@@ -665,7 +672,7 @@ const build = (data, m, flow, mutate, redraw) => {
       m.cardReadyBy ? el("div", { class: "box notice" }, el("p", {}, `Card ready by ${longDate(m.cardReadyBy)}. Until then each block shows its outline topic and DSA problems.`)) : null,
       el("div", { class: `anim daylist${swept ? " is-swept" : ""}`, "data-k": "daylist" }, flow.rows.map((r) => row(r, r.key === flow.current, side ? null : bodyOf(r), toggle(r.key)))),
     ),
-    side ? reader(openRow, openRow && bodyOf(openRow), flow.done) : null,
+    side ? reader(openRow, openRow && bodyOf(openRow), flow.done, bar) : null,
   );
 };
 
@@ -695,7 +702,7 @@ document.addEventListener("keydown", (e) => wide.matches && cardKey(e));
 // (the page's scroll-padding only counts when Safari has to scroll). Bring it out from under the bar.
 document.addEventListener("focusin", ({ target }) => {
   const bar = document.querySelector(".sticky:not([hidden])");
-  if (!bar || bar.contains(target)) return;
+  if (!bar || target.closest(".sticky, .reader-top")) return;
   const under = bar.getBoundingClientRect().bottom - target.getBoundingClientRect().top;
   if (under > 0) scrollBy({ top: -under - 8, behavior: "instant" });
 });

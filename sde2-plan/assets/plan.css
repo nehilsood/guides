@@ -612,8 +612,8 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 /* ---------- putting things away ---------- */
 
 /* Each view button sits on the thing it puts away, and stays there when that thing is away. The menu's is at the
-   top of the menu (from 1024px, where the menu is beside the page). The list's and Zen's are on the reading panel
-   from 1100px (below). Under those widths the tab bar and the day's rows are the only way around, so they stay,
+   top of the menu (from 1024px, where the menu is beside the page). The list's and Zen's are on the reading panel's
+   top bar from 1100px (below). Under those widths the tab bar and the day's rows are the only way around, so they stay,
    and only Zen is offered, in the top bar. */
 .view-no-menu { display: none; }
 :is(.view-no-menu, .view-no-list)[aria-pressed="true"] { background: var(--well); }
@@ -626,7 +626,8 @@ main.page { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + v
 :root:has(#app > .notice) .site-header .view-zen { display: none; }
 .view-zen:hover, .view-zen[aria-pressed="true"] { background: var(--well); color: var(--ink); }
 @media (min-width: 1024px) {
-  .view-no-menu { display: inline-grid; position: fixed; z-index: 11; top: var(--s4); left: var(--s3); }
+  /* On the line of the reader's bar, so the three view buttons are level once that bar is at the top of the window. */
+  .view-no-menu { display: inline-grid; position: fixed; z-index: 11; top: calc((var(--sticky-h) - var(--tap)) / 2); left: var(--s3); }
   /* With the menu away the page keeps a strip clear at the left for the button that brings it back. */
   [data-view~="no-menu"] body { padding-inline: calc(var(--tap) + var(--s3)); }
   [data-view~="no-menu"] :is(.tabs, .site-tools > :not(.view-zen)) { display: none; }
@@ -1052,14 +1053,28 @@ a.ext svg.icon { width: 0.875rem; height: 0.875rem; margin-left: 3px; vertical-a
 @media (min-width: 1100px) {
   .site-header .view-zen { display: none; }
   /* It sits on the page, not the panel, so its hover and pressed fill is the panel's colour. */
-  .reader > .view-no-list { --well: var(--panel); position: absolute; top: 0; right: calc(100% + var(--s2)); }
-  .reader > .view-zen { position: absolute; z-index: 3; top: var(--s5); right: var(--s5); }
+  /* The reader's top bar rides at the top of the window through a long block, and takes no room of its own: the
+     title starts where the panel's padding ends. The two buttons are on it from the start. Its ground, with the
+     block's name on the text's own left edge and the day's bar along its foot, comes in under the title. */
+  .reader-top {
+    position: sticky; z-index: 9; top: 0; display: flex; align-items: center; justify-content: flex-end;
+    height: var(--sticky-h); padding-right: var(--s5); pointer-events: none;
+    margin: calc(-1 * var(--s7)) calc(-1 * var(--s7)) calc(var(--s7) - var(--sticky-h)) calc(-1 * (var(--s7) + var(--gut)));
+  }
+  .reader-top > * { pointer-events: auto; }
+  /* A solid ground: Safari draws no blur behind a bar placed here, and the lesson would show under the name. */
+  .reader-top > .sticky { position: absolute; z-index: 0; inset: 0; padding: 0; border-bottom: 0; background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .reader-top .sticky-in { justify-content: center; max-width: none; height: 100%; padding: 0 calc(var(--s5) + 5rem + var(--s4)) 0 calc(var(--s7) + var(--gut)); }
+  .reader-top .daybar.mini { position: absolute; inset: auto 0 0; width: auto; height: 4px; }
+  .reader-top .daybar.mini .part { height: 4px; border-radius: 0; background: color-mix(in srgb, var(--s) 34%, var(--panel)); }
+  .reader-top > .view-no-list { --well: var(--panel); position: absolute; z-index: 1; top: calc((var(--sticky-h) - var(--tap)) / 2); right: calc(100% + var(--s1)); }
+  .reader-top > .view-zen { position: relative; z-index: 1; }
   .reader-h { padding-right: 5rem; }
   :root:is([data-view~="no-list"], [data-view~="zen"]) .day-grid:has(.reader-h) { grid-template-columns: minmax(0, 1fr); max-width: 52rem; margin-inline: auto; }
   :root:is([data-view~="no-list"], [data-view~="zen"]) .day-grid:has(.reader-h) > .day-lead { display: none; }
   /* In Zen the button rides at the window's top corner, clear of the text, so Zen can be turned off from anywhere. */
   :root[data-view~="zen"]:has(.day-grid) .site-header { display: none; }
-  :root[data-view~="zen"] .reader > .view-zen { position: fixed; top: var(--s4); right: var(--s4); }
+  :root[data-view~="zen"] .reader-top > .view-zen { position: fixed; top: var(--s4); right: var(--s4); }
   :root[data-view~="zen"] .reader-h { padding-right: 0; }
 }
 
@@ -1092,9 +1107,6 @@ a.ext svg.icon { width: 0.875rem; height: 0.875rem; margin-left: 3px; vertical-a
     position: sticky; top: var(--s4); margin-top: var(--s4); max-height: calc(100dvh - var(--s4)); padding-bottom: var(--s4); overflow-y: auto; scrollbar-width: thin;
     padding-inline: var(--s3) var(--s8); margin-inline: calc(-1 * var(--s3)) 0;
   }
-  /* Pinned, the day's heading and bar never leave the window, so the sticky bar has nothing to stand in for. Without
-     this, scrolling the list inside its column hides the heading and brings the bar in over the reader's title. */
-  .sticky { display: none; }
 }
 
 /* ---------- motion that arrives with the page ---------- */
